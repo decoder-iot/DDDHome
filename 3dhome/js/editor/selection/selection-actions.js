@@ -1,4 +1,6 @@
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
+import { selectionState } from '../../core/state/selection-state.js';
 import { visibleEditingRect } from '../placement/placement-space.js';
 import { getEditorSelection } from './editor-selection.js';
 import { canEditKind } from '../canvas-layers.js';
@@ -27,8 +29,8 @@ function selection() {
 
 function addOpening(selected, kind) {
   const wall = selected.value;
-  if (state.currentTool !== 'select' || state.selected !== wall || wall.userData.kind !== 'wall'
-    || !canEditKind('wall') || !canEditKind(kind) || state.transformDragging) return;
+  if (editorState.currentTool !== 'select' || selectionState.selected !== wall || wall.userData.kind !== 'wall'
+    || !canEditKind('wall') || !canEditKind(kind) || editorState.transformDragging) return;
   const snap = centeredWallOpening(wall, collectOpeningsForWall(wall), kind);
   if (!snap) {
     toast(kind === 'window' ? '这面墙没有足够空间添加窗户' : '这面墙没有足够空间添加门', 'warn');
@@ -38,7 +40,7 @@ function addOpening(selected, kind) {
 }
 
 export function initSelectionActions(options) {
-  hooks = { ...options, snap: () => setSnapEnabled(!state.snapEnabled),
+  hooks = { ...options, snap: () => setSnapEnabled(!editorState.snapEnabled),
     'add-door': selected => addOpening(selected, 'door'), 'add-window': selected => addOpening(selected, 'window') };
   bar = document.createElement('div');
   bar.id = 'selection-actions';
@@ -103,7 +105,7 @@ export function syncSelectionActions(force = false) {
     layoutTimer = null;
     lastLayout = now;
     const toast = document.getElementById('toast-container');
-    if (state.editMode && toast.childElementCount) {
+    if (editorState.editMode && toast.childElementCount) {
       const area = visibleEditingRect();
       if (area) {
         const pickBar = document.getElementById('collection-pick-bar');
@@ -112,11 +114,11 @@ export function syncSelectionActions(force = false) {
         toast.style.left = `${(area.left + area.right) / 2}px`;
         toast.style.maxWidth = `${Math.max(100, Math.min(380, area.right - area.left - 16))}px`;
       }
-    } else if (!state.editMode && toast.hasAttribute('style')) toast.removeAttribute('style');
+    } else if (!editorState.editMode && toast.hasAttribute('style')) toast.removeAttribute('style');
   }
   const selected = selection();
-  const key = state.editMode && !state.showAllFloors && state.currentTool === 'select' && selected
-    ? `${state.activeFloorId}:${selected.kind}:${selected.id}:${innerWidth >= 768}` : '';
+  const key = editorState.editMode && !floorState.showAllFloors && editorState.currentTool === 'select' && selected
+    ? `${floorState.activeFloorId}:${selected.kind}:${selected.id}:${innerWidth >= 768}` : '';
   if (key !== lastKey) {
     setExpanded(false);
     lastKey = key;
@@ -126,13 +128,13 @@ export function syncSelectionActions(force = false) {
   const kind = selected?.kind === 'entity' ? selected.value.userData.kind : selected?.kind;
   const nearby = innerWidth >= 768;
   const frame = (kind === 'wall' || nearby && ['furniture', 'device'].includes(kind)) && document.getElementById('selection-frame');
-  const dragging = state.transformDragging || document.body.classList.contains('device-dragging');
+  const dragging = editorState.transformDragging || document.body.classList.contains('device-dragging');
   const hidden = !key || !canEditKind(kind) || !!document.querySelector('dialog[open], #modal-overlay:not(.hidden)')
     || nearby && dragging || kind === 'wall' && !!frame && (frame.hidden || frame.dataset.entityId !== selected.id);
   if (bar.hidden !== hidden) { bar.hidden = hidden; layoutDue = true; }
   if (hidden) return;
   const furniture = selected.kind === 'entity' && selected.value.userData.kind === 'furniture';
-  const object = state.selected?.userData.id === selected.id ? state.selected : null;
+  const object = selectionState.selected?.userData.id === selected.id ? selectionState.selected : null;
   const rotatable = !!object && !object.userData.modelHidden && ['furniture', 'device', 'wall'].includes(object.userData.kind);
   const visible = {
     move: selected.kind !== 'zone', snap: kind === 'wall' || furniture, 'rotate-mode': rotatable,
@@ -149,16 +151,16 @@ export function syncSelectionActions(force = false) {
     const action = button.dataset.action;
     const show = !!visible[action] && (!nearby || action === 'more' || secondary.has(action) === expanded);
     if (button.hidden === show) button.hidden = !show;
-    if (action === 'duplicate' && button.disabled !== !!state.transformDragging) button.disabled = !!state.transformDragging;
+    if (action === 'duplicate' && button.disabled !== !!editorState.transformDragging) button.disabled = !!editorState.transformDragging;
     if (action === 'add-door' || action === 'add-window') {
-      const disabled = !canEditKind('opening') || state.transformDragging;
+      const disabled = !canEditKind('opening') || editorState.transformDragging;
       if (button.disabled !== disabled) button.disabled = disabled;
     }
     if (action === 'snap' && force) button.title = furniture
       ? '拖动时贴墙或对齐附近家具边缘 (N)' : '延伸墙体时吸附到墙端和交点 (N)';
     if (action === 'move' || action === 'rotate-mode' || action === 'snap') {
-      const active = action === 'snap' ? state.snapEnabled : action === 'rotate-mode' ? rotatable && state.gizmoMode === 'rotate'
-        : selected.kind !== 'zone' && state.gizmoMode !== 'rotate';
+      const active = action === 'snap' ? editorState.snapEnabled : action === 'rotate-mode' ? rotatable && editorState.gizmoMode === 'rotate'
+        : selected.kind !== 'zone' && editorState.gizmoMode !== 'rotate';
       button.classList.toggle('active', active);
       if (button.getAttribute('aria-pressed') !== String(active)) button.setAttribute('aria-pressed', String(active));
     }

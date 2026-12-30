@@ -3,7 +3,7 @@
  */
 import * as THREE from "three";
 import { scene, amb, hemi, key, fill, rim, SCENE_BG, applySceneFog, requestRender } from "../scene/scene.js";
-import { state } from "../../core/state/state.js";
+import { viewState } from '../../core/state/view-state.js';
 
 export const DEFAULT_DAYLIGHT_TIME = 22;
 let currentTime = DEFAULT_DAYLIGHT_TIME;
@@ -54,7 +54,7 @@ export function applyDaylight(hour = currentTime) {
   rim.intensity = (0.12 - noon * 0.02) * sceneCorrection;
   scene.environmentIntensity = (0.055 + noon * 0.225) * sceneCorrection;
 
-  applySceneFog(state.viewMode, 1 - noon);
+  applySceneFog(viewState.viewMode, 1 - noon);
   requestRender();
 }
 

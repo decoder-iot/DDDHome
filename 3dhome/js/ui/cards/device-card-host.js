@@ -1,4 +1,6 @@
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
+import { viewState } from '../../core/state/view-state.js';
 
 const byId = id => document.getElementById(id);
 const cards = {
@@ -24,8 +26,8 @@ export function createCardHost(dock) {
   const dismiss = () => { if (active) byId(cards[active.id][2]).click(); };
   function restoreDeck(previous) {
     const handle = byId('room-deck-handle');
-    if (!previous || !handle || handle.hidden || state.editMode || state.showAllFloors || state.viewMode !== '3d' ||
-        state.currentMode !== previous.mode || state.activeFloorId !== previous.floor || document.querySelector('dialog:modal')) return;
+    if (!previous || !handle || handle.hidden || editorState.editMode || floorState.showAllFloors || viewState.viewMode !== '3d' ||
+        viewState.currentMode !== previous.mode || floorState.activeFloorId !== previous.floor || document.querySelector('dialog:modal')) return;
     // Only restore a compact modal if that's where this card came from. Never
     // toggle the user's desktop sidebar on a viewport/orientation change.
     if (previous.compact && handle.hasAttribute('aria-haspopup')) {
@@ -104,7 +106,7 @@ export function createCardHost(dock) {
     dock.classList.add('device-card-open');
     if (!dialog.open) {
       origin = {
-        mode: state.currentMode, floor: state.activeFloorId, compact: deckDialog.open,
+        mode: viewState.currentMode, floor: floorState.activeFloorId, compact: deckDialog.open,
         scroll: deck.scrollTop, focus: deck.contains(document.activeElement) ? document.activeElement : null,
       };
       if (deckDialog.open) deckDialog.close();

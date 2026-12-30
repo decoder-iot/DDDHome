@@ -101,6 +101,15 @@ test('dragging unselected canvas models and markers navigates; tap then drag edi
           await tap(await page.evaluate(() => window.center('other')));
           const other = await page.evaluate(() => window.read('other'));
           assert.equal(other.selected, 'other');
+          if (view === '3d') {
+            // Placement focus hides other labels by design. Expose the bulb
+            // through the layer menu before testing a drag on it.
+            await page.waitForFunction(() => document.body.dataset.editorFocus === 'placement');
+            assert.equal(await page.isVisible(selector), false);
+            await page.click('#editor-layers-toggle');
+            await page.click('#editor-task-focus[aria-pressed=true]');
+            await page.click('#editor-layers-toggle');
+          }
           await drag(await point());
           const after = await page.evaluate(() => window.read('other'));
           assert.deepEqual(after, { ...other, camera: after.camera }, name + ': retains previous selection');

@@ -1,4 +1,4 @@
-import { state } from '../core/state/state.js';
+import { editorState } from '../core/state/editor-state.js';
 import { canvasLayers, FREEZE_GROUPS, isKindVisible, setCanvasLayer, setKindFrozen, setKindVisible } from './canvas-layers.js';
 import { getActiveFloorMeta, isFloorSceneReady } from '../features/floors/floors.js';
 import { syncFreezeControls, unfreezeAll } from './freeze-layers.js';
@@ -85,7 +85,7 @@ export function initCanvasLayerUi(before) {
     setFocus(focus.getAttribute('aria-pressed') !== 'true');
     document.dispatchEvent(new Event('editor-focus-change'));
   };
-  document.addEventListener('device-edit-mode-change', () => { if (!state.editMode) setFocus(true); });
+  document.addEventListener('device-edit-mode-change', () => { if (!editorState.editMode) setFocus(true); });
   footer.before(filter, createLabelToggle(), focus);
   const switches = panel.querySelectorAll('[data-setting="visible"]');
   before.before(menu);
@@ -102,7 +102,7 @@ export function initCanvasLayerUi(before) {
   }
 
   function sync() {
-    const ready = state.editMode && isFloorSceneReady();
+    const ready = editorState.editMode && isFloorSceneReady();
     if (!ready) menu.open = false;
     trigger.inert = !ready;
     trigger.setAttribute('aria-disabled', String(!ready));

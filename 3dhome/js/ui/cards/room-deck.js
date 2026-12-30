@@ -1,4 +1,6 @@
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
+import { viewState } from '../../core/state/view-state.js';
 import { currentDeviceRecords, furnitureDeviceRecord } from '../../devices/device-runtime.js';
 import { matchesDevicePreviewLayer } from '../../domain/devices/device-organization.js';
 import { getPreviewFloorSlide, getPreviewFloorStack, isFloorSceneReady } from '../../features/floors/floors.js';
@@ -113,7 +115,7 @@ export function tickRoomDeck(dt) {
 const inHeading = entry => entry.key === 'temperature' || entry.key === 'humidity';
 
 function smallRoom(devices, area) {
-  if (devices.length > 2 || state.currentMode === 'env' && area) return false;
+  if (devices.length > 2 || viewState.currentMode === 'env' && area) return false;
   if (!area) return true;
   const metrics = area.entries.filter(inHeading);
   return metrics.length === 1 && metrics[0].simulated && metrics[0].text.length <= 6;
@@ -126,7 +128,7 @@ function roomsFor(devices, environments) {
     if (!rooms.has(id)) rooms.set(id, []);
     rooms.get(id).push(device);
   }
-  if (state.currentMode === 'env') {
+  if (viewState.currentMode === 'env') {
     for (const id of environments.keys()) if (!rooms.has(id)) rooms.set(id, []);
   }
   // Wide groups go first, then pairs of smaller groups. Keep the DOM and tab
@@ -155,7 +157,7 @@ function frameWorkspace(deck, scenes, dock, open, sceneOpen, animate, stack, tit
   const right = sceneOpen ? insetRight : 0;
   let scale = 1, shift = 0, lift = 0;
   orthoCamera.clearViewOffset();
-  if (state.showAllFloors) {
+  if (floorState.showAllFloors) {
     // Reserve a right gutter for the projected floor names. Keep the camera
     // pivot on the building while rotating, panning and resizing.
     const gutter = right + Math.min(width * .25, 174);
@@ -167,13 +169,13 @@ function frameWorkspace(deck, scenes, dock, open, sceneOpen, animate, stack, tit
     const inset = right || deck.offsetLeft + deck.offsetWidth + 12;
     scale = Math.min(1, (width - inset) / Math.min(width, height));
     shift = (right ? -inset : inset) / 2;
-  } else if (width >= 768 && dock && !state.showAllFloors) {
+  } else if (width >= 768 && dock && !floorState.showAllFloors) {
     // Both editor panels use the same width, so changing contents keeps the projection.
-    const left = state.editMode ? document.getElementById('edit-toolbar').getBoundingClientRect().right : 0;
+    const left = editorState.editMode ? document.getElementById('edit-toolbar').getBoundingClientRect().right : 0;
     const free = dock.left - left;
     if (free > 200 && dock.height > height / 3) {
       shift = (left + dock.left - width) / 2;
-      lift = state.editMode ? 30 : 0;
+      lift = editorState.editMode ? 30 : 0;
       scale = Math.min(1, (free - 24) / Math.min(width, height));
       const planScale = Math.min(1, (free - 24) / Math.min(width, height * 1.23));
       orthoCamera.setViewOffset(width * planScale, height * planScale, (planScale - 1) * width / 2 - shift,
@@ -185,7 +187,7 @@ function frameWorkspace(deck, scenes, dock, open, sceneOpen, animate, stack, tit
     scale = Math.min(scale, planScale);
   }
   const frame = { panels, scale, shift, lift, from: { ...orbit.frame },
-    plan: insetRight && !dock && !state.showAllFloors ? { width, height, inset: insetRight, down, planScale } : null };
+    plan: insetRight && !dock && !floorState.showAllFloors ? { width, height, inset: insetRight, down, planScale } : null };
   if (stack) {
     stackMotion = { ...frame, stack, titles,
       headingAlpha: Number(titles[0].style.opacity || 1),
@@ -205,7 +207,7 @@ function paintRooms(deck, groups, environments, openPower) {
   if (!groups.length) {
     const empty = document.createElement('p');
     empty.className = 'room-deck-empty';
-    empty.textContent = state.currentMode === 'env'
+    empty.textContent = viewState.currentMode === 'env'
       ? '本层暂无环境设备。可在编辑模式为区域绑定传感器和地暖，或添加空调、恒温器。'
       : '本层暂无此类设备';
     fragment.append(empty);
@@ -215,7 +217,7 @@ function paintRooms(deck, groups, environments, openPower) {
     const name = devices[0]?.room?.trim() || area?.name || '未分区';
     const section = document.createElement('section');
     section.dataset.room = name;
-    const entries = state.currentMode === 'env' && area?.entries;
+    const entries = viewState.currentMode === 'env' && area?.entries;
     if (smallRoom(devices, area)) section.classList.add('small-area');
     section.innerHTML = '<h2><span></span><i></i><small></small></h2><div class="room-cards"></div>';
     const title = section.querySelector('h2 span');
@@ -298,7 +300,7 @@ export function initRoomDeck(hooks, schedule) {
       if (wide.matches && expanded) return;
     }
     if (!wide.matches) {
-      if (handle.hidden || state.viewTweening || !isFloorSceneReady()) return;
+      if (handle.hidden || viewState.viewTweening || !isFloorSceneReady()) return;
       dialog.append(deck);
       deck.inert = false;
       deck.style.transform = deck.style.opacity = '';
@@ -326,9 +328,9 @@ export function initRoomDeck(hooks, schedule) {
   new MutationObserver(schedule).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   const tile = event => event.target.closest('.room-tile');
   function activate(b, details) {
-    if (!deck.contains(b) || deck.hidden || deck.inert || state.editMode || state.viewMode !== '3d'
-      || !isFloorSceneReady() || deck.dataset.floor !== state.activeFloorId) return;
-    const device = currentDeviceRecords().find(d => d.id === b.dataset.device && matchesDevicePreviewLayer(d, state.currentMode));
+    if (!deck.contains(b) || deck.hidden || deck.inert || editorState.editMode || viewState.viewMode !== '3d'
+      || !isFloorSceneReady() || deck.dataset.floor !== floorState.activeFloorId) return;
+    const device = currentDeviceRecords().find(d => d.id === b.dataset.device && matchesDevicePreviewLayer(d, viewState.currentMode));
     if (!device) return;
     if (device.kind === 'furniture') hooks.openFurnitureControls(device.object);
     else if (!details && isSwitch(device) && hooks.canControl(device)) hooks.toggleDevicePower(device.id);
@@ -349,14 +351,14 @@ export function initRoomDeck(hooks, schedule) {
   });
 
   function paintDevices(devices, environments) {
-    const next = JSON.stringify([state.activeFloorId, state.currentMode,
+    const next = JSON.stringify([floorState.activeFloorId, viewState.currentMode,
       devices.map(d => [d.id, d.areaId, d.room, d.type, d.name, d.modelId, d.sensorIcon]),
       [...environments].map(([id, { name, entries }]) => [id, name, entries.map(entry => entry.key)])]);
     if (signature !== next) {
       cancelPress();
       signature = next;
-      deck.dataset.floor = state.activeFloorId;
-      deck.dataset.mode = state.currentMode;
+      deck.dataset.floor = floorState.activeFloorId;
+      deck.dataset.mode = viewState.currentMode;
       ({ cards, readings } = paintRooms(deck, roomsFor(devices, environments), environments, power.open));
       deck.scrollTop = 0;
     }
@@ -399,26 +401,26 @@ export function initRoomDeck(hooks, schedule) {
     const stack = getPreviewFloorStack();
     const sceneOpen = scenes.sync();
     // Keep the perspective endpoint framed until the switch is complete.
-    const preview = !state.editMode && !state.showAllFloors && (state.viewMode === '3d' || state.viewTweening);
-    const devices = records.filter(d => matchesDevicePreviewLayer(d, state.currentMode));
+    const preview = !editorState.editMode && !floorState.showAllFloors && (viewState.viewMode === '3d' || viewState.viewTweening);
+    const devices = records.filter(d => matchesDevicePreviewLayer(d, viewState.currentMode));
     const environments = new Map();
     if (preview) {
       const samples = demoSamplesByArea(records);
       for (const area of areas) {
         if (!area.environment && !samples.has(area.id)) continue;
         const entries = zoneReadings(area, hooks.ha, samples.get(area.id));
-        if (!entries.length || (state.currentMode !== 'env' && !entries.some(inHeading))) continue;
+        if (!entries.length || (viewState.currentMode !== 'env' && !entries.some(inHeading))) continue;
         environments.set(area.id, { name: area.name, entries });
       }
     }
     // Use the same right-hand viewport even when only one of the floors
     // has devices in this category. A collapsed deck still stays collapsed.
     const available = preview && !stage.classList.contains('workspace-has-dock')
-      && (state.currentMode === 'env' || devices.length > 0 || state.floorsStore.some(floor => floor.id !== state.activeFloorId &&
-        (floor.devices.some(d => matchesDevicePreviewLayer(d, state.currentMode)) ||
-          floor.furniture.some(f => matchesDevicePreviewLayer(furnitureDeviceRecord(f), state.currentMode)))));
+      && (viewState.currentMode === 'env' || devices.length > 0 || floorState.floorsStore.some(floor => floor.id !== floorState.activeFloorId &&
+        (floor.devices.some(d => matchesDevicePreviewLayer(d, viewState.currentMode)) ||
+          floor.furniture.some(f => matchesDevicePreviewLayer(furnitureDeviceRecord(f), viewState.currentMode)))));
     const sidebar = available && wide.matches;
-    const compact = available && !wide.matches && !state.viewTweening && !slide && !stack;
+    const compact = available && !wide.matches && !viewState.viewTweening && !slide && !stack;
     if ((!compact || sceneOpen) && dialog.open) dialog.close();
     if (!dialog.open && dialog.contains(deck)) {
       cancelPress();
@@ -427,7 +429,7 @@ export function initRoomDeck(hooks, schedule) {
       if (dialog.contains(toast)) toastHome.after(toast);
     }
     tagControls.hidden = !preview;
-    if (!preview || state.viewTweening) closeStyles();
+    if (!preview || viewState.viewTweening) closeStyles();
     tags.setAttribute('aria-pressed', String(showTags));
     stage.classList.toggle('without-markers', preview && !showTags);
     handle.hidden = !sidebar && !compact;
@@ -445,11 +447,11 @@ export function initRoomDeck(hooks, schedule) {
     // The inspector can be hidden while the catalog borrows the same gutter.
     // Measure its visible replacement, including when the inspector was collapsed.
     const inspector = document.getElementById('panel-dock');
-    const panel = state.editMode && inspector.inert ? document.getElementById('editor-library') : inspector;
+    const panel = editorState.editMode && inspector.inert ? document.getElementById('editor-library') : inspector;
     const dock = !panel.hidden && !panel.classList.contains('device-card-open') && document.getElementById('model-focus-return')?.hidden !== false
       ? panel.getBoundingClientRect() : null;
     // Only a docked sidebar reserves space in the 3D projection.
-    const key = [sidebar, compact, state.editMode, state.showAllFloors, dock?.left, dock?.height, wrap.clientWidth, wrap.clientHeight].join('/');
+    const key = [sidebar, compact, editorState.editMode, floorState.showAllFloors, dock?.left, dock?.height, wrap.clientWidth, wrap.clientHeight].join('/');
     if (frameKey !== key || deckOpen !== open || scenesOpen !== sceneOpen || stack !== lastStack) {
       // A callout can be pressed just as the stack settles, before the next
       // layout pass clears lastStack. Its drawer still gets a full slide.
@@ -483,7 +485,7 @@ export function initRoomDeck(hooks, schedule) {
     if (slide && !motion) {
       if (fade?.slide !== slide) {
         fade = { parts: floorParts, slide, startAlpha: Number(deck.style.opacity || 1),
-          returning: deck.dataset.floor === state.activeFloorId };
+          returning: deck.dataset.floor === floorState.activeFloorId };
       }
       deck.inert = true;
       if (!fade.returning && slide.progress < .5) {

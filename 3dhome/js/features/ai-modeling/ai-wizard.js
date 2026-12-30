@@ -9,7 +9,7 @@ import { turnFurniture, changeFurnitureType } from '../../domain/furniture/furni
 import { createAiPreview, furnitureMetrics } from './ai-preview.js';
 import { createPlanCanvas } from './ai-plan-canvas.js';
 import { renderAiInspector } from './ai-inspector.js';
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
 import { setTool, setEditMode } from '../../editor/editor.js';
 import { prepareAiFloorAppend, applyLayout } from '../floors/floors.js';
 import { appendAiFloor, hasPendingAiAppend } from '../../integrations/storage/storage.js';
@@ -132,10 +132,10 @@ async function ensureDraftSaved() {
   throw new Error(draftConflict ? '请先处理草稿同步冲突' : '草稿尚未保存，请检查修改并重试保存');
 }
 function syncButtons() {
-  const busy = processing || isRunning() || state.aiApplying;
+  const busy = processing || isRunning() || editorState.aiApplying;
   const pending = hasPendingAiAppend();
-  $('ai-review').inert = pending || processing || !!state.aiApplying;
-  $('ai-visuals').inert = pending || processing || !!state.aiApplying;
+  $('ai-review').inert = pending || processing || !!editorState.aiApplying;
+  $('ai-visuals').inert = pending || processing || !!editorState.aiApplying;
   const blocker = uploadBlocker();
   $('ai-generate').disabled = !sourceCanvas || busy || !!blocker;
   $('ai-connection-hint').textContent = blocker;
@@ -166,14 +166,14 @@ function syncButtons() {
   $('ai-use-dimension').disabled = $('ai-dimension').value === '';
   $('ai-apply').disabled = busy || !compiled?.canApply || !['ready', 'applied'].includes(job?.status) || draftConflict;
   $('ai-cancel-job').hidden = !isRunning();
-  $('ai-cancel-job').disabled = processing || state.aiApplying;
+  $('ai-cancel-job').disabled = processing || editorState.aiApplying;
   $('ai-file').disabled = busy; $('ai-pdf-page').disabled = busy;
   for (const id of ['ai-rotate', 'ai-crop-select', 'ai-crop-apply']) $(id).disabled = busy || !sourceCanvas;
-  $('ai-close').disabled = !!state.aiApplying;
+  $('ai-close').disabled = !!editorState.aiApplying;
   $('ai-draft-undo').disabled = !undo.length || busy; $('ai-draft-redo').disabled = !redo.length || busy;
   for (const button of dialog.querySelectorAll('[data-ai-step]')) {
     const value = Number(button.dataset.aiStep);
-    button.disabled = processing || savingSettings || !!state.aiApplying || pending || (value === 3 && !recognition);
+    button.disabled = processing || savingSettings || !!editorState.aiApplying || pending || (value === 3 && !recognition);
     button.setAttribute('aria-current', value === step ? 'step' : 'false');
   }
   $('ai-generate').hidden = step !== 2 || isRunning() || !sourceCanvas || ['failed','interrupted','cancelled'].includes(job?.status);
@@ -305,7 +305,7 @@ function refresh({ reset = false } = {}) {
       ? '已标定 ' + calibration.metres + ' 米 · 层高请按实物核对'
       : calibrationPoints.length === 1 ? '已选起点，请点选终点。'
         : calibrationPoints.length === 2 ? '请核对图上红线与实际距离。' : '在图上点一段已知长度的两端，建议选择长墙。';
-    if (!state.aiApplying && !hasPendingAiAppend() && step === 3 && job?.status === 'ready') {
+    if (!editorState.aiApplying && !hasPendingAiAppend() && step === 3 && job?.status === 'ready') {
       if (!calibration) message('请先确认一段真实长度，确定整层比例。');
       else if (!compiled.canApply) message(compiled.issues.find(item => item.level === 'error')?.message || '请检查楼层参数。', true);
       else if (errors) message('有 ' + errors + ' 项待校正，仍可生成新楼层，进入编辑器后继续调整。', true);
@@ -544,8 +544,8 @@ async function restoreJob() {
   return true;
 }
 async function apply() {
-  if (!compiled?.canApply || state.aiApplying || !job || !['ready', 'applied'].includes(job.status)) return;
-  state.aiApplying = true; syncButtons(); message('正在加入本地项目…');
+  if (!compiled?.canApply || editorState.aiApplying || !job || !['ready', 'applied'].includes(job.status)) return;
+  editorState.aiApplying = true; syncButtons(); message('正在加入本地项目…');
   logEvent('正在将当前编辑和新楼层一起保存到本地项目');
   try {
     if (!hasPendingAiAppend()) await ensureDraftSaved();
@@ -565,16 +565,16 @@ async function apply() {
     message('新楼层已加入本地项目');
     logEvent('新楼层已加入本地项目', 'success');
     $('ai-apply').textContent = '已新增楼层';
-    state.aiApplying = false; await close();
+    editorState.aiApplying = false; await close();
   } catch (error) {
     if (error.code === 'draft_conflict') showDraftConflict();
     message(hasPendingAiAppend() ? `${error.message}。新建结果尚未确认，请重试查询；期间已暂停布局写入` : error.message, true);
     logEvent(hasPendingAiAppend() ? '新建结果尚未确认，请点击“确认新建结果”继续；已暂停其他布局写入' : '暂未新增楼层，草稿已保留；请查看下方错误提示', 'warning');
   }
-  finally { state.aiApplying = false; syncButtons(); }
+  finally { editorState.aiApplying = false; syncButtons(); }
 }
 async function close() {
-  if (state.aiApplying || closing) return;
+  if (editorState.aiApplying || closing) return;
   if (hasPendingAiAppend()) { message('新建结果尚未确认，请点击“确认新建结果”，或刷新页面重新同步', true); return; }
   closing = true; void flushDraft(); stopPolling(); view.cancel();
   preview?.dispose(); preview = null; dialog.close(); returnFocus?.focus({ preventScroll: true }); closing = false;

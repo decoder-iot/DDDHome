@@ -1,4 +1,6 @@
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
+import { layoutState } from '../../core/state/layout-state.js';
 import { $, hidePanel } from '../../ui/utils.js';
 import { requestRender } from '../../renderer/scene/scene.js';
 import { floorsInDisplayOrder } from '../../domain/layout/floor-data.js';
@@ -34,8 +36,8 @@ export function initSceneDeck({ ha, sceneRunner }, schedule) {
   const list = deck.querySelector('.scene-deck-list');
   const portrait = matchMedia('(max-width: 650px) and (orientation: portrait)');
   let selection, origin, signature;
-  const valid = () => selection && !state.editMode && selection.all === state.showAllFloors &&
-    (selection.all || selection.floorId === state.activeFloorId);
+  const valid = () => selection && !editorState.editMode && selection.all === floorState.showAllFloors &&
+    (selection.all || selection.floorId === floorState.activeFloorId);
 
   function close() {
     if (!selection) return;
@@ -45,18 +47,18 @@ export function initSceneDeck({ ha, sceneRunner }, schedule) {
   }
 
   function show(floorId, trigger) {
-    if (state.editMode || (floorId && !state.floorsStore.some(floor => floor.id === floorId))) return;
+    if (editorState.editMode || (floorId && !floorState.floorsStore.some(floor => floor.id === floorId))) return;
     if (valid() && selection.floorId === floorId) return close();
     for (const panel of document.querySelectorAll('#panel-dock > .panel:not(.hidden)')) hidePanel(panel.id);
-    selection = { all: state.showAllFloors, floorId };
+    selection = { all: floorState.showAllFloors, floorId };
     origin = trigger;
     list.scrollTop = 0;
     schedule();
   }
-  toggle.addEventListener('click', () => show(state.showAllFloors ? null : state.activeFloorId, toggle));
+  toggle.addEventListener('click', () => show(floorState.showAllFloors ? null : floorState.activeFloorId, toggle));
   $('floor-callouts').addEventListener('click', event => {
     const button = event.target.closest('.floor-callout');
-    if (button && state.showAllFloors) show(button.dataset.floorId, button);
+    if (button && floorState.showAllFloors) show(button.dataset.floorId, button);
   });
   $('scene-deck-close').addEventListener('click', close);
   for (const event of ['device-layer-change', 'device-edit-mode-change', 'panel-shown']) {
@@ -71,10 +73,10 @@ export function initSceneDeck({ ha, sceneRunner }, schedule) {
 
   function selectedFloors() {
     const { floorId, all } = selection;
-    if (!floorId) return floorsInDisplayOrder(state.floorsStore).filter(floor => floor.sceneTags?.length);
-    const floor = state.floorsStore.find(item => item.id === floorId);
+    if (!floorId) return floorsInDisplayOrder(floorState.floorsStore).filter(floor => floor.sceneTags?.length);
+    const floor = floorState.floorsStore.find(item => item.id === floorId);
     if (!floor) return [];
-    return [all ? floor : { id: floor.id, name: floor.name, sceneTags: state.sceneTags, zones: state.zones }];
+    return [all ? floor : { id: floor.id, name: floor.name, sceneTags: layoutState.sceneTags, zones: layoutState.zones }];
   }
 
   function render() {

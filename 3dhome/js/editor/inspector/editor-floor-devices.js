@@ -1,4 +1,5 @@
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
 import { onHistoryChange } from '../../core/history/undo.js';
 import { getActiveFloorMeta, isFloorSceneReady } from '../../features/floors/floors.js';
 import { currentDeviceRecords } from '../../devices/device-runtime.js';
@@ -72,10 +73,10 @@ export function createFloorDevices({ select, showProperties, closeLibrary }) {
   const rows = new Map();
 
   function refresh() {
-    if (panel.hidden || !state.editMode) return;
+    if (panel.hidden || !editorState.editMode) return;
     const ready = isFloorSceneReady();
-    if (floorId !== state.activeFloorId) {
-      floorId = state.activeFloorId;
+    if (floorId !== floorState.activeFloorId) {
+      floorId = floorState.activeFloorId;
       search.value = '';
       list.scrollTop = 0;
       rows.clear();
@@ -124,8 +125,8 @@ export function createFloorDevices({ select, showProperties, closeLibrary }) {
   // Resolve again on activation: redraws and floor switches may reuse the same ID.
   list.addEventListener('click', event => {
     const button = event.target.closest('button');
-    if (!button || button.disabled || panel.hidden || !state.editMode || !isFloorSceneReady()
-        || state.activeFloorId !== floorId || document.body.classList.contains('collection-picking')) return;
+    if (!button || button.disabled || panel.hidden || !editorState.editMode || !isFloorSceneReady()
+        || floorState.activeFloorId !== floorId || document.body.classList.contains('collection-picking')) return;
     const { id, kind } = button.closest('li').dataset;
     const record = currentDeviceRecords().find(item => item.id === id && item.kind === kind);
     if (!record || !isCanvasItemVisible(record)) return refresh();

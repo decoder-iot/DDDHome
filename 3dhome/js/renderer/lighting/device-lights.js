@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { state } from '../../core/state/state.js';
+import { floorState } from '../../core/state/floor-state.js';
 import { home, deviceLights, requestRender } from '../scene/scene.js';
 import { requestFrame } from '../scene/frame-loop.js';
 import { lightSource, deviceLightHeight } from '../../domain/devices/light-source.js';
@@ -128,7 +128,7 @@ export function syncDeviceLight(dev) {
   // All-floor labels use qualified IDs; keep the same light through the handoff.
   if (!pl) {
     for (const [key, existing] of deviceLights) {
-      if (existing.userData.floorId === (dev.floorId || state.activeFloorId)
+      if (existing.userData.floorId === (dev.floorId || floorState.activeFloorId)
           && existing.userData.sourceId === (dev.sourceId || dev.id)) {
         pl = existing;
         deviceLights.delete(key);
@@ -148,7 +148,7 @@ export function syncDeviceLight(dev) {
   pl.color.copy(deviceLightColor(dev));
   pl.userData.stripLength = source.length;
   pl.userData.stripYaw = source.yaw;
-  pl.userData.floorId = dev.floorId || state.activeFloorId;
+  pl.userData.floorId = dev.floorId || floorState.activeFloorId;
   pl.userData.sourceId = dev.sourceId || dev.id;
   pl.userData.rawIntensity = source.level * DEVICE_LIGHT_INTENSITY;
   markLightFeedbackDirty();

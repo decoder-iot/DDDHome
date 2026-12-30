@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
+import { viewState } from '../../core/state/view-state.js';
 import { home, furnitureGroup } from '../scene/scene.js';
 import { entityEditorLayer } from '../../editor/editor-layers.js';
 import { matchesPreviewLayer } from '../../domain/devices/device-organization.js';
@@ -22,7 +24,7 @@ function matches(object, selectedId) {
   const data = object.userData;
   // A selected model already owns its yellow highlight.
   if (data.id === selectedId) return false;
-  if (!object.visible || data.modelHidden || !matchesPreviewLayer(entityEditorLayer(object), state.currentMode)) return false;
+  if (!object.visible || data.modelHidden || !matchesPreviewLayer(entityEditorLayer(object), viewState.currentMode)) return false;
   if (data.kind === 'furniture' && kitchenSpec(data.type)) return Object.keys(kitchenBindingsOf(data)).length > 0;
   if (typeof data.entityId !== 'string' || !/^[^.\s]+\.[^.\s]+$/.test(data.entityId)) return false;
   if (data.kind === 'device') return isDeviceBindingCompatible(data);
@@ -47,8 +49,8 @@ function highlight(object) {
 }
 
 export function syncBindingHighlights(ready) {
-  const enabled = ready && !state.editMode && !state.showAllFloors && !state.viewTweening && furnitureGroup.visible
-    && state.currentMode === 'devices';
+  const enabled = ready && !editorState.editMode && !floorState.showAllFloors && !viewState.viewTweening && furnitureGroup.visible
+    && viewState.currentMode === 'devices';
   const selectedId = enabled ? getSelectionScanState().id : null;
   let changed = false;
   for (const [object, group] of active) {

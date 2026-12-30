@@ -32,7 +32,7 @@ import {
   createNewFloor,
   updateFloorBadge,
   switchToFloor,
-  autoSave,
+  autoSave, scheduleAutoSave,
   tickFloorTween,
   interruptFloorTransition,
   isFloorSceneReady,
@@ -88,7 +88,7 @@ import { DEVICE_LAYERS, previewLayerId } from './domain/devices/device-organizat
 import { initCollectionPanel, openCollectionPanel, closeCollectionPanel } from './editor/collections/collection-panel.js';
 import { initCollectionCard } from './ui/cards/collection-card.js';
 import { initCollectionMemberEditor, openCollectionMemberEditor, startCollectionSelection } from './editor/collections/device-collection-create.js';
-import { registerDeviceLabels } from './core/state/device-state.js';
+import { registerDeviceEffects } from './core/state/device-state.js';
 import { projectCollectionCanvas } from './editor/collections/collection-canvas.js';
 import { projectEditorDeviceLocator } from './editor/inspector/editor-device-locate.js';
 import { initLayoutTransfer } from './features/layout/layout-transfer.js';
@@ -98,7 +98,7 @@ import { selectDeviceObject, beginPlaceholderEntityDrag } from './editor/editor.
 import { deviceCategory } from './domain/devices/device-presentation.js';
 import { initDevicePlaceholders } from './editor/placement/device-placeholders.js';
 import { initPlanDeviceNames, projectPlanDeviceNames } from './ui/labels/plan-device-layout.js';
-import { clearSceneMode, registerSceneHooks, runDemoScene } from "./features/scenes/scenes.js";
+import { refreshQuickStats, clearSceneMode, registerSceneHooks, runDemoScene } from "./features/scenes/scenes.js";
 import { rebuildZoneMeshes, tickZonePulse, registerZoneHooks } from "./renderer/scene/zones.js";
 import { tickFurnitureAnimations } from "./furniture/furniture.js";
 import { tickApplianceEffects, canSpinFan } from './renderer/effects/appliance-effects.js';
@@ -139,7 +139,13 @@ import { initHomeHub } from './ui/home-hub.js';
 const readLightDevices = () => lightOrganization().devices;
 // ---------------------------------------------------------------------------
 
-registerDeviceLabels({ rebuild: rebuildDeviceLabels, update: updateAllLabels });
+registerDeviceEffects({
+  rebuild: rebuildDeviceLabels, update: updateAllLabels, zones: rebuildZoneMeshes, save: scheduleAutoSave,
+  notify() {
+    refreshQuickStats();
+    document.dispatchEvent(new Event('deviceviewschange'));
+  },
+});
 registerZoneHooks({ getEntityState: id => ha.ready && ha.status === 'connected' ? ha.getState(id) : undefined });
 ha.onState((entityId, remote, _previous, meta) => {
   // Inactive floors must retain each event too: a later unavailable/deleted

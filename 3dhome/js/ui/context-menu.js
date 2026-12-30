@@ -1,7 +1,7 @@
 /**
  * Right-click context menu for 3D entities.
  */
-import { state } from "../core/state/state.js";
+import { editorState } from '../core/state/editor-state.js';
 import { $ } from "./utils.js";
 import { canvas } from "../renderer/scene/scene.js";
 
@@ -110,7 +110,7 @@ export function initContextMenu() {
   if (!menuEl) return;
 
   canvas.addEventListener("contextmenu", (e) => {
-    if (!state.editMode) return;
+    if (!editorState.editMode) return;
     e.preventDefault();
     hideMenu();
   });

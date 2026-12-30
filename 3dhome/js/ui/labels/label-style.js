@@ -1,4 +1,4 @@
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
 import { LABEL_STYLES, paintLabelFace, paintEditorFace } from './label-faces.js';
 
 let selected = LABEL_STYLES[0];
@@ -6,7 +6,7 @@ let selected = LABEL_STYLES[0];
 // During a perspective/plan transition the visible labels change halfway
 // through the animation, not when the user clicks the destination view.
 export function previewLabelStyle() {
-  if (state.editMode) return 'editor';
+  if (editorState.editMode) return 'editor';
   return document.body.classList.contains('view-plan') ? '' : selected.id;
 }
 

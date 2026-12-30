@@ -1,4 +1,4 @@
-import { state } from '../core/state/state.js';
+import { editorState } from '../core/state/editor-state.js';
 import { setTool, setSnapEnabled } from './editor.js';
 import { setFurnitureCatalogWorkspace } from '../furniture/furniture-catalog.js';
 import { setDeviceCatalogCategory } from '../devices/device-catalog.js';
@@ -18,7 +18,7 @@ export function setEditorWorkspace(next, { openCatalog = false } = {}) {
   if (['furnish', 'appliances'].includes(next)) setFurnitureCatalogWorkspace(next);
   if (['lighting', 'sensors'].includes(next)) setDeviceCatalogCategory(next);
   document.dispatchEvent(new CustomEvent('editor-workspace-change', { detail: { workspace: next } }));
-  if (!openCatalog || !state.editMode) return;
+  if (!openCatalog || !editorState.editMode) return;
   setTool('select');
   if (next === 'collections') openDeviceList({ scope: 'collections' });
   else openExclusivePanel(workspacePanels[next]);
@@ -51,8 +51,8 @@ function initQuickTools(layout) {
   delete snap.dataset.drawAction;
   snap.id = 'plan-snap-toggle';
   snap.title = '绘制、延伸墙体和拖动家具时自动吸附 (N)';
-  snap.setAttribute('aria-pressed', String(state.snapEnabled));
-  snap.addEventListener('click', () => setSnapEnabled(!state.snapEnabled));
+  snap.setAttribute('aria-pressed', String(editorState.snapEnabled));
+  snap.addEventListener('click', () => setSnapEnabled(!editorState.snapEnabled));
   bar.lastElementChild.before(snap);
   document.getElementById('plan-tool-stack').prepend(bar);
 }
@@ -110,9 +110,9 @@ export function initEditorMenu() {
   });
 
   const sync = () => {
-    if (state.currentTool === 'furniture' && !['furnish', 'appliances'].includes(workspace)) setEditorWorkspace('furnish');
-    else if (state.currentTool === 'device' && !['lighting', 'sensors'].includes(workspace)) setEditorWorkspace('lighting');
-    else if (['wall', 'door', 'window', 'zone', 'rect'].includes(state.currentTool) && workspace !== 'layout') setEditorWorkspace('layout');
+    if (editorState.currentTool === 'furniture' && !['furnish', 'appliances'].includes(workspace)) setEditorWorkspace('furnish');
+    else if (editorState.currentTool === 'device' && !['lighting', 'sensors'].includes(workspace)) setEditorWorkspace('lighting');
+    else if (['wall', 'door', 'window', 'zone', 'rect'].includes(editorState.currentTool) && workspace !== 'layout') setEditorWorkspace('layout');
   };
   document.addEventListener('editor-tool-updated', sync);
   setEditorWorkspace(workspace);

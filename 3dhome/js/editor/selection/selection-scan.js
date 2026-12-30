@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
 import { scene, requestRender } from '../../renderer/scene/scene.js';
 
 const bounds = new THREE.Box3();
@@ -95,7 +96,7 @@ export function clearSelectionScan() {
 export function setSelectionScan(root) {
   if (selection?.root === root) return;
   clearSelectionScan();
-  if (!root || state.editMode || state.showAllFloors || !isAttached(root)) return;
+  if (!root || editorState.editMode || floorState.showAllFloors || !isAttached(root)) return;
   const meshes = [];
   root.traverse(node => {
     if (node.isMesh && !node.userData.selectionScan && node.geometry?.attributes.position && node.visible) meshes.push(node);
@@ -106,7 +107,7 @@ export function setSelectionScan(root) {
     uPhase: { value: 0 }, uStatic: { value: 1 },
   };
   const materials = createMaterials(uniforms);
-  selection = { root, meshes, uniforms, materials, effects: [], floorId: state.activeFloorId };
+  selection = { root, meshes, uniforms, materials, effects: [], floorId: floorState.activeFloorId };
 
   meshes.forEach(mesh => {
     const surface = markEffect(new THREE.Mesh(mesh.geometry, materials[0]));
@@ -119,8 +120,8 @@ export function setSelectionScan(root) {
 
 export function tickSelectionScan(now = performance.now()) {
   if (!selection) return false;
-  if (state.editMode || state.showAllFloors || !isAttached(selection.root)
-    || selection.floorId !== state.activeFloorId) {
+  if (editorState.editMode || floorState.showAllFloors || !isAttached(selection.root)
+    || selection.floorId !== floorState.activeFloorId) {
     clearSelectionScan();
     return false;
   }

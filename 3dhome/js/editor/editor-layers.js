@@ -2,7 +2,7 @@ import { DEVICE_LAYERS, defaultDeviceLayer } from '../domain/devices/device-orga
 import { canEditKind, isKindFrozen, matchesDeviceFilter } from './canvas-layers.js';
 import { snapshotsEqual } from '../core/history/edit-history.js';
 import { furnitureDeviceType } from '../domain/furniture/defaults.js';
-import { state } from '../core/state/state.js';
+import { deviceState } from '../core/state/device-records.js';
 import { followsPosition } from '../domain/areas/areas.js';
 
 export const isDeviceLayer = mode => DEVICE_LAYERS.some(layer => layer.id === mode);
@@ -34,7 +34,7 @@ export function historyTouchesFrozen(action, entities) {
     // Renaming/deleting a zone may also restore manual assignments. Derived
     // names of auto-assigned devices must not block unrelated zone edits.
     const manual = device => followsPosition(device) ? null : JSON.stringify([device.zoneId, device.room]);
-    const live = new Map(state.devices.map(device => [device.id, manual(device)]));
+    const live = new Map(deviceState.devices.map(device => [device.id, manual(device)]));
     if (action.value.assignments.some(saved => live.has(saved.id) && live.get(saved.id) !== manual(saved))) return true;
   }
   if (action.type === 'addEntities') return action.ids.some(id => isKindFrozen(entities.get(id)?.userData.kind));

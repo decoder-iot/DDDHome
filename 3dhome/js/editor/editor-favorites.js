@@ -1,4 +1,6 @@
-import { state } from '../core/state/state.js';
+import { editorState } from '../core/state/editor-state.js';
+import { floorState } from '../core/state/floor-state.js';
+import { selectionState } from '../core/state/selection-state.js';
 import { entities, furnitureGroup } from '../renderer/scene/scene.js';
 import { furnitureBaseType } from '../domain/furniture/defaults.js';
 import { modelWorkspace } from './editor-categories.js';
@@ -42,15 +44,15 @@ export function initEditorFavorites() {
 
   function refresh() {
     frame = 0;
-    if (floor !== state.activeFloorId) {
-      floor = state.activeFloorId;
+    if (floor !== floorState.activeFloorId) {
+      floor = floorState.activeFloorId;
       recent = recentByFloor.get(floor) || [];
     }
-    if (!state.editMode || !roomy.matches || !isFloorSceneReady()) {
+    if (!editorState.editMode || !roomy.matches || !isFloorSceneReady()) {
       section.hidden = true;
       return;
     }
-    const selected = available(state.selected) ? state.selected.userData.id : null;
+    const selected = available(selectionState.selected) ? selectionState.selected.userData.id : null;
     recent = recent.filter(id => id !== selected && available(entities.get(id)));
     if (selected) recent = [selected, ...recent].slice(0, 3);
     recentByFloor.set(floor, recent);
@@ -91,16 +93,16 @@ export function initEditorFavorites() {
   }
 
   function pick(id) {
-    if (!state.editMode || floor !== state.activeFloorId || !isFloorSceneReady() || !canEditKind('furniture')) return;
+    if (!editorState.editMode || floor !== floorState.activeFloorId || !isFloorSceneReady() || !canEditKind('furniture')) return;
     const object = entities.get(id);
     if (!available(object)) return;
-    if (state.currentTool !== 'select') setTool('select');
+    if (editorState.currentTool !== 'select') setTool('select');
     document.dispatchEvent(new Event('editor-library-close'));
     selectEntity(object);
   }
 
   function schedule() {
-    if (!state.editMode || !roomy.matches) {
+    if (!editorState.editMode || !roomy.matches) {
       if (!section.hidden) section.hidden = true;
       return;
     }

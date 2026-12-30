@@ -1,6 +1,6 @@
 import { $, showConfirm, toast } from '../../ui/utils.js';
 import { listVersions, fetchVersion, resolveSavedLayout } from '../../integrations/storage/storage.js';
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
 import { serializeLayout, isFloorSceneReady } from '../floors/floors.js';
 
 function preview(floor) {
@@ -35,7 +35,7 @@ export function initVersions(restore) {
   box.addEventListener('close', () => { if (!box.open) { serial++; snapshot = null; } });
   box.querySelector('header button').onclick=()=>box.close();
   async function apply(floor) {
-    if (!snapshot || !isFloorSceneReady() || !state.editMode) return;
+    if (!snapshot || !isFloorSceneReady() || !editorState.editMode) return;
     const name=floor ? '楼层「'+floor.name+'」' : '全部楼层';
     const layout=floor ? serializeLayout() : snapshot;
     if (floor) {

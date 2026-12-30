@@ -1,4 +1,6 @@
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
+import { selectionState } from '../../core/state/selection-state.js';
 import { wrap, entities } from '../../renderer/scene/scene.js';
 import { currentDeviceRecords } from '../../devices/device-runtime.js';
 import { canEditKind, canvasLayerVisible, compactCanvas } from '../canvas-layers.js';
@@ -24,7 +26,7 @@ function chooseOverlapping(event) {
   }
   if (hits.length<2) return false;
   event.preventDefault();
-  const floor=state.activeFloorId, box=document.createElement('dialog');
+  const floor=floorState.activeFloorId, box=document.createElement('dialog');
   box.className='home-dialog';
   box.id='device-candidates';
   box.setAttribute('aria-label','选择重叠设备');
@@ -35,7 +37,7 @@ function chooseOverlapping(event) {
     button.textContent=[record.room,record.name,'高度 '+Number(record.y).toFixed(2)+' m'].filter(Boolean).join(' · ');
     button.onclick=()=>{
       box.close();
-      if (state.activeFloorId!==floor || !isFloorSceneReady() || !canEditKind(record.kind)) return;
+      if (floorState.activeFloorId!==floor || !isFloorSceneReady() || !canEditKind(record.kind)) return;
       if (record.kind==='device') hooks.open?.(record.sourceId);
       else hooks.select?.(entities.get(record.sourceId));
     };
@@ -54,7 +56,7 @@ export function initDevicePlaceholders(options) {
 export function projectDevicePlaceholders(navigating, obstacles, glide) {
   markerPositions.clear();
   if (!host) return;
-  const visible = state.editMode && isFloorSceneReady() && canvasLayerVisible('models');
+  const visible = editorState.editMode && isFloorSceneReady() && canvasLayerVisible('models');
   if (host.hidden === visible) host.hidden = !visible;
   if (!visible) {
     if (markers.size) { host.replaceChildren(); markers.clear(); }
@@ -75,25 +77,25 @@ export function projectDevicePlaceholders(navigating, obstacles, glide) {
   const viewport = wrap.getBoundingClientRect();
   // Markers take priority. Reading the positions of a later label pass here
   // would make a label and its own marker move each other on alternate frames.
-  const avoid = state.currentTool === 'select';
+  const avoid = editorState.currentTool === 'select';
   const hold = navigating || document.body.classList.contains('device-dragging');
   const blocked = avoid && !hold ? obstacles.slice() : null;
   const limit = viewport.width <= 1100 ? 104 : 60;
   for (const record of records) {
-    const editable = canEditKind(record.kind) && state.currentTool === 'select';
+    const editable = canEditKind(record.kind) && editorState.currentTool === 'select';
     let marker = markers.get(record.id);
     if (!marker) {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'device-placeholder';
       button.dataset.id = record.id;
       button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span class="marker-caption" aria-hidden="true"></span>';
       button.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || !canEditKind(record.kind) || state.currentTool !== 'select') return;
+        if (event.button !== 0 || !canEditKind(record.kind) || editorState.currentTool !== 'select') return;
         if (event.pointerType === 'touch' && !event.isPrimary) return;
         event.stopPropagation();
         const current = currentDeviceRecords().find(item => item.id === record.id);
         if (!current) return;
         const selected = current.kind === 'device'
-          ? state.selectedDeviceId === current.sourceId : state.selected === entities.get(current.sourceId);
+          ? selectionState.selectedDeviceId === current.sourceId : selectionState.selected === entities.get(current.sourceId);
         if (!selected || event.shiftKey) {
           return forwardSelectionPress(event, release => {
             if (!canEditKind(current.kind) || chooseOverlapping(release)) return;
@@ -104,7 +106,7 @@ export function projectDevicePlaceholders(navigating, obstacles, glide) {
         // The overlap chooser has already resolved which item to move.
         // Reopening it on the next press would make stacked items immovable.
         if (current.kind === 'device') {
-          state.selectionSource = 'model';
+          selectionState.selectionSource = 'model';
           beginLabelDrag(event, { kind: 'device', id: current.sourceId });
         } else {
           event.preventDefault(); hooks.dragFurniture?.(event, entities.get(current.sourceId));
@@ -114,7 +116,7 @@ export function projectDevicePlaceholders(navigating, obstacles, glide) {
       button.addEventListener('click', event => {
         event.stopPropagation();
         if (document.querySelector('#device-candidates[open]')) return;
-        if (!canEditKind(record.kind) || state.currentTool !== 'select' || (event.detail && button.dataset.suppressClick === 'true')) return;
+        if (!canEditKind(record.kind) || editorState.currentTool !== 'select' || (event.detail && button.dataset.suppressClick === 'true')) return;
         if (record.kind === 'device') hooks.open?.(record.sourceId);
         else hooks.select?.(entities.get(record.sourceId));
       });
@@ -158,7 +160,7 @@ export function projectDevicePlaceholders(navigating, obstacles, glide) {
     const info = record.kind === 'device' ? hooks.deviceInfo?.(record) ?? record : hooks.furnitureInfo?.(record.object);
     // Folded members still identify themselves on hover/focus. Ordinary
     // captions live in the label layer, not beside the floor marker.
-    const memberName = record.collectionId && !state.expandedCollectionId && canvasLayerVisible('labels')
+    const memberName = record.collectionId && !selectionState.expandedCollectionId && canvasLayerVisible('labels')
       && record.label?.visible !== false && record.label?.showName !== false
       ? info?.name || record.name : '';
     if (marker.caption.textContent !== memberName) marker.caption.textContent = memberName;
@@ -169,7 +171,7 @@ export function projectDevicePlaceholders(navigating, obstacles, glide) {
     }
     button.classList.toggle('lit', !!info?.on && info.value !== '离线');
     button.classList.toggle('offline', info?.value === '离线');
-    button.classList.toggle('selected', state.selectedDeviceId === record.sourceId || state.selected?.userData.id === record.sourceId);
+    button.classList.toggle('selected', selectionState.selectedDeviceId === record.sourceId || selectionState.selected?.userData.id === record.sourceId);
     if (button.dataset.deviceType !== record.type) button.dataset.deviceType = record.type;
   }
 }

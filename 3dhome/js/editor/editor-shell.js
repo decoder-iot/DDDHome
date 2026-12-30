@@ -1,4 +1,5 @@
-import { state } from '../core/state/state.js';
+import { editorState } from '../core/state/editor-state.js';
+import { floorState } from '../core/state/floor-state.js';
 import { onHistoryChange } from '../core/history/undo.js';
 import { hasFrozenLayers } from './canvas-layers.js';
 import { initCanvasLayerUi } from './canvas-layer-ui.js';
@@ -15,10 +16,10 @@ let compactNavigation;
 let shortcuts, shortcutKey = '';
 
 function syncFloorShortcuts() {
-  shortcuts.hidden = !state.editMode || innerWidth < 768 || state.floorsStore.length < 2;
+  shortcuts.hidden = !editorState.editMode || innerWidth < 768 || floorState.floorsStore.length < 2;
   if (shortcuts.hidden) { shortcutKey = ''; return; }
   // The management list reads from the roof down. The strip reads from the ground up.
-  const floors = floorsInDisplayOrder(state.floorsStore).reverse();
+  const floors = floorsInDisplayOrder(floorState.floorsStore).reverse();
   const key = JSON.stringify(floors.map(({ id, name }) => [id, name]));
   const rebuild = key !== shortcutKey;
   if (rebuild) {
@@ -29,18 +30,18 @@ function syncFloorShortcuts() {
       button.textContent = button.title = name;
       button.dataset.floorId = id;
       button.addEventListener('click', () => {
-        if (state.editMode && (id !== state.activeFloorId || state.showAllFloors)) switchToFloor(id);
+        if (editorState.editMode && (id !== floorState.activeFloorId || floorState.showAllFloors)) switchToFloor(id);
       });
       return button;
     }));
   }
   for (const button of shortcuts.children) {
-    const current = !state.showAllFloors && button.dataset.floorId === state.activeFloorId;
+    const current = !floorState.showAllFloors && button.dataset.floorId === floorState.activeFloorId;
     if (current && (rebuild || !button.hasAttribute('aria-current'))) {
       button.setAttribute('aria-current', 'true');
       requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
     } else if (!current) button.removeAttribute('aria-current');
-    button.disabled = deleting || clearing || !isFloorSceneReady() && !state.showAllFloors;
+    button.disabled = deleting || clearing || !isFloorSceneReady() && !floorState.showAllFloors;
   }
 }
 
@@ -84,7 +85,7 @@ function initFloorRename() {
   let floorId;
   $('btn-rename-floor').addEventListener('click', () => {
     const floor = getActiveFloorMeta();
-    if (!state.editMode || !floor || !isFloorSceneReady()) return;
+    if (!editorState.editMode || !floor || !isFloorSceneReady()) return;
     floorId = floor.id;
     $('editor-floor-menu').open = false;
     $('editor-floor-menu').querySelector('summary').focus({ preventScroll: true });
@@ -116,7 +117,7 @@ function move(node, parent) {
 
 export function syncEditorShell() {
   if (!bar) return;
-  const edit = state.editMode;
+  const edit = editorState.editMode;
   bar.hidden = !edit;
   syncFloorShortcuts();
   $('btn-edit-toggle').classList.toggle('tab-item', !edit);
@@ -139,8 +140,8 @@ export function syncEditorShell() {
     $('btn-clear-floor').title = frozen ? '请先解除本层冻结' : '清空本层内容，可撤销';
     for (const button of [$('btn-delete-floor'), ...$('floor-switcher').querySelectorAll('.floor-delete')]) {
       const protectedFloor = hasFrozenLayers(button.dataset.deleteFloorId);
-      button.disabled = busy || protectedFloor || state.floorsStore.length <= 1;
-      button.title = protectedFloor ? '请先解除该楼层的冻结' : state.floorsStore.length <= 1
+      button.disabled = busy || protectedFloor || floorState.floorsStore.length <= 1;
+      button.title = protectedFloor ? '请先解除该楼层的冻结' : floorState.floorsStore.length <= 1
         ? '至少保留一个楼层，可使用清空移除本层内容' : '删除该楼层及全部内容（无法撤销）';
     }
   } else {
@@ -152,14 +153,14 @@ export function syncEditorShell() {
     const transferField = $('layout-file').closest('.field');
     if (transferField.classList.contains('editor-transfer-moved')) transferField.classList.remove('editor-transfer-moved');
   }
-  const name = state.showAllFloors ? '全楼层预览' : state.floorsStore.find(floor => floor.id === state.activeFloorId)?.name || '楼层';
+  const name = floorState.showAllFloors ? '全楼层预览' : floorState.floorsStore.find(floor => floor.id === floorState.activeFloorId)?.name || '楼层';
   if ($('editor-floor-name').textContent !== name) $('editor-floor-name').textContent = name;
   const trigger = $('editor-floor-menu').querySelector('summary');
   trigger.title = name;
   const all = $('floor-switcher').querySelector('.all-btn .text');
   const allText = edit ? '全部楼层' : 'All';
   if (all && all.textContent !== allText) all.textContent = allText;
-  $('editor-floor-popup').querySelector('p').hidden = state.floorsStore.length < 2;
+  $('editor-floor-popup').querySelector('p').hidden = floorState.floorsStore.length < 2;
   const viewport = window.visualViewport;
   const height = viewport?.height || innerHeight;
   document.documentElement.style.setProperty('--sheet-default-height', `${Math.round(height * .4)}px`);
@@ -246,33 +247,33 @@ export function initEditorShell({ setTool, deselect, showGuide }) {
   initCanvasLayerUi($('editor-view'));
   initFloorRename();
   $('btn-clear-floor').addEventListener('click', async () => {
-    if (clearing || deleting || !state.editMode || !isFloorSceneReady()) return;
+    if (clearing || deleting || !editorState.editMode || !isFloorSceneReady()) return;
     clearing = true; syncEditorShell();
-    const id = state.activeFloorId;
+    const id = floorState.activeFloorId;
     try {
       const ok = await showConfirm(`清空「${getActiveFloorMeta()?.name || '当前楼层'}」的墙体、门窗、家具电器、设备、合集、区域及本层场景？保留楼层和层高，可通过撤销恢复。`, { title: '清空当前楼层', confirmText: '清空', danger: true });
       if (ok && clearCurrentFloor(id)) toast('当前楼层已清空，可撤销', 'success');
     } finally { clearing = false; syncEditorShell(); }
   });
   async function confirmDeleteFloor(id) {
-    if (clearing || deleting || !state.editMode || !isFloorSceneReady() || state.floorsStore.length <= 1 || hasFrozenLayers(id)) return;
-    const floor = state.floorsStore.find(item => item.id === id);
+    if (clearing || deleting || !editorState.editMode || !isFloorSceneReady() || floorState.floorsStore.length <= 1 || hasFrozenLayers(id)) return;
+    const floor = floorState.floorsStore.find(item => item.id === id);
     if (!floor) return;
-    const name = floor.name, activeId = state.activeFloorId;
+    const name = floor.name, activeId = floorState.activeFloorId;
     const title = id === activeId ? '删除本层' : '删除楼层';
     $('editor-floor-menu').open = false;
     deleting = true; syncEditorShell();
     try {
       const ok = await showConfirm(`删除楼层「${name}」及其全部内容？其他楼层和 HomeAssistant 设置不受影响。此操作无法撤销。`, { title, confirmText: title, danger: true });
       if (!ok) return;
-      if (state.floorsStore.find(item => item.id === id)?.name !== name || !deleteFloor(id, activeId)) {
+      if (floorState.floorsStore.find(item => item.id === id)?.name !== name || !deleteFloor(id, activeId)) {
         return toast('楼层状态已变化，请重新选择要删除的楼层', 'warn');
       }
       const switched = id === activeId ? `，已切换到 ${getActiveFloorMeta()?.name || '相邻楼层'}` : '';
       toast(`已删除「${name}」${switched}`, 'success');
     } finally { deleting = false; syncEditorShell(); }
   }
-  $('btn-delete-floor').addEventListener('click', () => confirmDeleteFloor(state.activeFloorId));
+  $('btn-delete-floor').addEventListener('click', () => confirmDeleteFloor(floorState.activeFloorId));
   $('editor-transfer-items').addEventListener('click', event => {
     if (event.target.closest('button')) $('editor-transfer-menu').open = false;
   });
@@ -291,7 +292,7 @@ export function initEditorShell({ setTool, deselect, showGuide }) {
     if (transfer.open && !transfer.contains(event.target)) transfer.open = false;
   });
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !state.editMode || document.querySelector('dialog[open]')) return;
+    if (event.key !== 'Escape' || !editorState.editMode || document.querySelector('dialog[open]')) return;
     const menu = bar.querySelector('details[open]');
     if (!menu) return;
     event.stopPropagation();
@@ -324,17 +325,17 @@ export function initEditorShell({ setTool, deselect, showGuide }) {
   linkWalls.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 15.5l7-7M10 7l2.5-2.5a5 5 0 0 1 7 7L17 14M14 17l-2.5 2.5a5 5 0 0 1-7-7L7 10"/></svg><span></span>';
   const linkLabel = linkWalls.querySelector('span');
   function syncWallLink() {
-    linkLabel.textContent = '端点联动 · ' + (state.linkWallEnds ? '开' : '关');
-    linkWalls.setAttribute('aria-pressed', String(state.linkWallEnds));
+    linkLabel.textContent = '端点联动 · ' + (editorState.linkWallEnds ? '开' : '关');
+    linkWalls.setAttribute('aria-pressed', String(editorState.linkWallEnds));
   }
   syncWallLink();
   linkWalls.onclick = () => {
-    if (!state.editMode || state.aiApplying || !isFloorSceneReady()) return;
+    if (!editorState.editMode || editorState.aiApplying || !isFloorSceneReady()) return;
     setTool('select');
     deselect();
-    state.linkWallEnds = !state.linkWallEnds;
+    editorState.linkWallEnds = !editorState.linkWallEnds;
     syncWallLink();
-    toast(state.linkWallEnds ? '同步调整共用端点的相邻墙和区域' : '仅调整选中的墙');
+    toast(editorState.linkWallEnds ? '同步调整共用端点的相邻墙和区域' : '仅调整选中的墙');
   };
   items.append(fit, linkWalls, help);
   items.addEventListener('click', event => { if (event.target.closest('button')) more.open = false; });

@@ -3,14 +3,16 @@
  * `sensorIcon` field and override every deviceGlyph default; unselected
  * sensors keep the existing device_class/name heuristics.
  */
-import { state } from '../../core/state/state.js';
+import { deviceState } from '../../core/state/device-records.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { selectionState } from '../../core/state/selection-state.js';
 import { canEditKind } from '../canvas-layers.js';
 import { transactDeviceOrganization } from '../../core/history/device-organization-history.js';
 import { glyphs, SENSOR_ICON_CATALOG } from '../../core/glyph-paths.js';
 import { defaultSensorIconKey, suggestSensorIcon } from '../../ui/controls/device-glyphs.js';
 
 let fieldset, search, preview, grid, builtQuery = null;
-const current = () => state.devices.find(device => device.id === state.selectedDeviceId);
+const current = () => deviceState.devices.find(device => device.id === selectionState.selectedDeviceId);
 const enabled = () => canEditKind('device') && !!current();
 const pickable = device => ['sensor', 'binary_sensor'].includes(device?.type);
 
@@ -86,7 +88,7 @@ export function syncSensorIconPanel() {
   if (!fieldset) return;
   const device = current();
   const pick = pickable(device);
-  fieldset.hidden = !state.editMode || !pick;
+  fieldset.hidden = !editorState.editMode || !pick;
   if (!pick) return;
   const chosen = device.sensorIcon || '';
   const suggested = defaultSensorIconKey(device) || 'sensor';

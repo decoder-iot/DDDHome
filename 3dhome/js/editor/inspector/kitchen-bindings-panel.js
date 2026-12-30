@@ -1,4 +1,6 @@
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
+import { selectionState } from '../../core/state/selection-state.js';
 import { canEditKind } from '../canvas-layers.js';
 import { attachEntityPicker } from '../../ui/entity-picker.js';
 import { bindingOwners, changeBinding } from '../../devices/entity-bindings.js';
@@ -9,7 +11,7 @@ export function createKitchenBindingsPanel(object, spec, ha) {
   const data = object.userData;
   const target = { kind: 'furniture', id: data.id };
   const bindings = kitchenBindingsOf(data);
-  const enabled = () => state.editMode && !state.showAllFloors && state.selected === object && canEditKind('furniture');
+  const enabled = () => editorState.editMode && !floorState.showAllFloors && selectionState.selected === object && canEditKind('furniture');
   const connected = () => ha.status === 'connected';
   const fieldset = document.createElement('fieldset');
   fieldset.id = 'ep-kitchen-bindings';

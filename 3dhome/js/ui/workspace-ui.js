@@ -1,4 +1,5 @@
-import { state } from '../core/state/state.js';
+import { editorState } from '../core/state/editor-state.js';
+import { selectionState } from '../core/state/selection-state.js';
 import { createCardHost } from './cards/device-card-host.js';
 
 let initialized = false;
@@ -51,7 +52,7 @@ function installCatalogFold(panel) {
 export function syncWorkspaceLayout() {
   if (!initialized) return;
   for (const panel of document.querySelectorAll('body > .panel')) dock.appendChild(panel);
-  const edit = state.editMode;
+  const edit = editorState.editMode;
   const floorRail = document.getElementById('floor-rail');
   const railParent = edit ? document.getElementById('editor-floor-popup') : document.querySelector('.ui-stage-head');
   if (railParent && floorRail.parentElement !== railParent) {
@@ -66,8 +67,8 @@ export function syncWorkspaceLayout() {
   }
 
   const editPanel = document.getElementById('edit-panel');
-  const toolHasSettings = ['wall', 'rect', 'door', 'window', 'zone'].includes(state.currentTool);
-  toggleClass(editPanel, 'workspace-empty', !edit || (!state.selected && !toolHasSettings));
+  const toolHasSettings = ['wall', 'rect', 'door', 'window', 'zone'].includes(editorState.currentTool);
+  toggleClass(editPanel, 'workspace-empty', !edit || (!selectionState.selected && !toolHasSettings));
   const panels = [...dock.querySelectorAll(':scope > .panel')];
   const visible = panels.filter(panel => !panel.matches('.hidden, .workspace-empty') && (edit || !panel.classList.contains('edit-only')));
   const active = visible.sort((a, b) => (opened.get(b.id) || 0) - (opened.get(a.id) || 0))[0];
@@ -90,13 +91,13 @@ export function initWorkspaceUi() {
   // current floor reachable after switching floors or rotating a tablet.
   const floors = document.getElementById('floor-switcher');
   const revealFloor = () => {
-    if (state.editMode || floors.scrollWidth <= floors.clientWidth) return;
+    if (editorState.editMode || floors.scrollWidth <= floors.clientWidth) return;
     floors.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
   new ResizeObserver(revealFloor).observe(floors);
   document.addEventListener('floor-metadata-change', () => requestAnimationFrame(revealFloor));
   floors.addEventListener('wheel', event => {
-    if (state.editMode || event.ctrlKey || event.deltaX || floors.scrollWidth <= floors.clientWidth) return;
+    if (editorState.editMode || event.ctrlKey || event.deltaX || floors.scrollWidth <= floors.clientWidth) return;
     event.preventDefault();
     floors.scrollLeft += event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
   }, { passive: false });

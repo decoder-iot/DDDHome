@@ -1,4 +1,6 @@
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
+import { viewState } from '../../core/state/view-state.js';
 import { floorsInDisplayOrder } from '../../domain/layout/floor-data.js';
 
 export function initFloorOrdering({ onChange }) {
@@ -8,7 +10,7 @@ export function initFloorOrdering({ onChange }) {
   let scrollFrame = 0;
   let touchBlocked = false;
   const touches = new Set();
-  const allowed = () => state.editMode && !state.showAllFloors && !state.viewTweening;
+  const allowed = () => editorState.editMode && !floorState.showAllFloors && !viewState.viewTweening;
   const floorButton = target => {
     if (target?.closest?.('.floor-delete')) return null;
     const item = target?.closest?.('[data-floor-id], .floor-sort-row');
@@ -40,7 +42,7 @@ export function initFloorOrdering({ onChange }) {
     root.querySelectorAll('.floor-sort-source, .floor-sort-target').forEach(el => el.classList.remove('floor-sort-source', 'floor-sort-target'));
   };
   const move = (id, targetId, after) => {
-    const order = floorsInDisplayOrder(state.floorsStore).map(floor => floor.id);
+    const order = floorsInDisplayOrder(floorState.floorsStore).map(floor => floor.id);
     const from = order.indexOf(id);
     if (from < 0 || id === targetId || !order.includes(targetId)) return;
     order.splice(from, 1);
@@ -124,7 +126,7 @@ export function initFloorOrdering({ onChange }) {
     const id = floorButton(event.target)?.dataset.floorId;
     if (!allowed() || !id || !event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
-    const floors = floorsInDisplayOrder(state.floorsStore);
+    const floors = floorsInDisplayOrder(floorState.floorsStore);
     const next = floors[floors.findIndex(floor => floor.id === id) + (event.key === 'ArrowUp' ? -1 : 1)];
     if (next) { move(id, next.id, event.key === 'ArrowDown'); root.querySelector(`[data-floor-id="${CSS.escape(id)}"]`)?.focus(); }
   });

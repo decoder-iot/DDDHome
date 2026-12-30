@@ -6,7 +6,6 @@ import { batchControlFilter, uniqueByEntity } from '../domain/devices/home-logic
 import { registerLightColorSource } from '../domain/devices/light-color.js';
 import { toast, $, showConfirm, openExclusivePanel, hidePanel } from "../ui/utils.js";
 import {
-  HomeAssistantClient,
   applyHaEventToDevices,
   applyHaStateToDevice,
   deviceTypeFromEntity,
@@ -38,7 +37,8 @@ import { WALL_H } from '../core/constants.js';
 import { coverOptions, renderDeviceCard } from '../ui/cards/device-cards.js';
 import { assignDeviceArea, deviceAreaName, deviceArea, followsPosition, hasBoundary } from '../domain/areas/areas.js';
 
-export const ha = new HomeAssistantClient({ canCallService: () => !state.editMode });
+import { ha } from '../integrations/home-assistant/session.js';
+export { ha };
 export const settings = { haUrl: '', autoConnect: false, managed: false };
 let haToken = '';
 let haSettingsDraft = false;

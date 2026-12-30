@@ -1,11 +1,11 @@
-import { state } from '../core/state/state.js';
+import { editorState } from '../core/state/editor-state.js';
 
 /** Cross-canvas touches cancel editing until every finger is released. */
 export function initEditorSurfaces() {
   const touches = new Map();
   let blocked = false;
   window.addEventListener('pointerdown', event => {
-    if (!state.editMode || event.pointerType !== 'touch') return;
+    if (!editorState.editMode || event.pointerType !== 'touch') return;
     const surface = event.target.closest?.('#editor-mini-preview') ? 'preview'
       : event.target.closest?.('#canvas-wrap, #gizmo-bubble') ? 'main' : 'ui';
     touches.set(event.pointerId, surface);

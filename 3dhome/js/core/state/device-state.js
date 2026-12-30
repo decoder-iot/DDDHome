@@ -1,30 +1,24 @@
 /** Central device mutations and their visual/persistence side effects. */
-import { state } from "./state.js";
-import { rebuildZoneMeshes } from "../../renderer/scene/zones.js";
-import { computeQuickStats } from "../../domain/devices/home-logic.js";
+import { deviceStore, deviceState } from './device-records.js';
+import { selectionState } from './selection-state.js';
 import { DEVICE_TYPE_NAMES } from "../../domain/devices/device-presentation.js";
-import { scheduleAutoSave } from "../../features/floors/floors.js";
 
-let labels;
-export function registerDeviceLabels(callbacks) { labels = callbacks; }
+let effects;
+export function registerDeviceEffects(callbacks) { effects = callbacks; }
 
+// Apply in this order: consumers of deviceviewschange need the new labels
+// and zone geometry before the next autosave is scheduled.
 export function refreshDeviceViews({ rebuildLabels = false, save = false } = {}) {
-  if (rebuildLabels) labels.rebuild();
-  else labels.update();
-  rebuildZoneMeshes();
-
-  const { lightsOn, deviceCount } = computeQuickStats(state.devices);
-  const lightsEl = typeof document !== "undefined" ? document.getElementById("stat-lights-on") : null;
-  const devicesEl = typeof document !== "undefined" ? document.getElementById("stat-devices") : null;
-  if (lightsEl) lightsEl.textContent = String(lightsOn);
-  if (devicesEl) devicesEl.textContent = String(deviceCount);
-  if (typeof document !== "undefined") document.dispatchEvent(new Event("deviceviewschange"));
-  if (save) scheduleAutoSave();
+  if (rebuildLabels) effects.rebuild();
+  else effects.update();
+  effects.zones();
+  effects.notify();
+  if (save) effects.save();
 }
 
 export function updateDevice(deviceOrId, patch, { save = true, rebuildLabels = false } = {}) {
   const dev = typeof deviceOrId === "string"
-    ? state.devices.find((item) => item.id === deviceOrId)
+    ? deviceStore.get(deviceOrId)
     : deviceOrId;
   if (!dev) return null;
   if (typeof patch === "function") patch(dev);
@@ -34,17 +28,16 @@ export function updateDevice(deviceOrId, patch, { save = true, rebuildLabels = f
 }
 
 export function removeDevice(id, { save = true } = {}) {
-  const index = state.devices.findIndex((dev) => dev.id === id);
-  if (index < 0) return null;
-  const [removed] = state.devices.splice(index, 1);
-  if (state.selectedDeviceId === id) state.selectedDeviceId = null;
+  const removed = deviceStore.remove(id);
+  if (!removed) return null;
+  if (selectionState.selectedDeviceId === id) selectionState.selectedDeviceId = null;
   refreshDeviceViews({ rebuildLabels: true, save });
   return removed;
 }
 
 export function nextDeviceName(type = "light") {
   const base = DEVICE_TYPE_NAMES[type] || "设备";
-  const used = new Set(state.devices.map((dev) => String(dev.name || "").trim()));
+  const used = new Set(deviceState.devices.map((dev) => String(dev.name || "").trim()));
   let index = 1;
   while (used.has(`${base} ${index}`)) index += 1;
   return `${base} ${index}`;

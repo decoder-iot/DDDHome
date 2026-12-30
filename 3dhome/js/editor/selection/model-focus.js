@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
+import { viewState } from '../../core/state/view-state.js';
 import { furnitureBaseType } from '../../domain/furniture/defaults.js';
 import { camera, orbit, canvas, requestRender } from '../../renderer/scene/scene.js';
 import { interruptViewTransition, setViewMode, captureFloorView, setTemporaryViewGuard } from '../../renderer/camera/view.js';
@@ -19,7 +21,7 @@ function showReturn(show) {
   if (button) button.hidden = !show;
 }
 function startTransition(data) {
-  focus = { ...data, camera, floorId: state.activeFloorId, mode: state.viewMode, start: performance.now(),
+  focus = { ...data, camera, floorId: floorState.activeFloorId, mode: viewState.viewMode, start: performance.now(),
     from: camera.position.clone(), targetFrom: orbit.target.clone(), zoomFrom: camera.zoom, rotationFrom: camera.quaternion.clone() };
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) tickModelFocus(focus.start + 600);
   requestRender();
@@ -30,42 +32,42 @@ export function cancelModelFocus() {
 }
 
 export function returnFromModelFocus() {
-  if (!previousView || previousView.floorId !== state.activeFloorId || state.editMode || state.showAllFloors) return;
+  if (!previousView || previousView.floorId !== floorState.activeFloorId || editorState.editMode || floorState.showAllFloors) return;
   const saved = previousView;
   cancelModelFocus(); clearSelectionScan(); showReturn(false);
   hidePanel('furniture-control-panel');
   if (selected?.userData.kind === 'device') hidePanel('control-panel');
   setViewMode(saved.mode, { instant: true, fit: false, silent: true });
-  selectedMode = state.viewMode;
+  selectedMode = viewState.viewMode;
   camera.up.copy(saved.up);
   Object.assign(orbit, saved.limits);
   startTransition({ target: saved.target, to: saved.position, zoom: saved.zoom, rotation: saved.rotation, returning: true });
 }
 
 export function selectPreviewModel(root, { focusCamera = false } = {}) {
-  if (state.editMode || state.showAllFloors || !root?.userData.entityId) return;
+  if (editorState.editMode || floorState.showAllFloors || !root?.userData.entityId) return;
   setSelectionScan(root);
   // Opening a control card is not a request to inspect the model up close.
   if (!focusCamera) return;
-  if (selected === root && selectedMode === state.viewMode) return;
+  if (selected === root && selectedMode === viewState.viewMode) return;
   selected = root;
-  selectedMode = state.viewMode;
+  selectedMode = viewState.viewMode;
   interruptViewTransition();
   if (!previousView) {
-    const saved = { floorId: state.activeFloorId, mode: state.viewMode,
+    const saved = { floorId: floorState.activeFloorId, mode: viewState.viewMode,
       position: camera.position.clone(), target: orbit.target.clone(), zoom: camera.zoom,
       rotation: camera.quaternion.clone(), up: camera.up.clone(), limits: limits() };
     // Commit the overview before inspection. Floor navigation must never cache
     // the panel-offset model target or an intermediate focus/return frame.
     captureFloorView();
-    if (state.viewMode === 'plan') {
+    if (viewState.viewMode === 'plan') {
       setViewMode('3d', { instant: true, fit: false, silent: true });
       captureFloorView();
     }
     previousView = saved;
   }
-  if (state.viewMode === 'plan') setViewMode('3d', { instant: true, fit: false, silent: true });
-  selectedMode = state.viewMode;
+  if (viewState.viewMode === 'plan') setViewMode('3d', { instant: true, fit: false, silent: true });
+  selectedMode = viewState.viewMode;
   showReturn(true);
   // Inspect from 45 degrees above. Normal navigation limits are restored by Return.
   orbit.minPolarAngle = Math.min(orbit.minPolarAngle, Math.PI / 4);
@@ -125,12 +127,12 @@ export function selectPreviewModel(root, { focusCamera = false } = {}) {
 }
 
 export function tickModelFocus(now = performance.now()) {
-  if (previousView && (state.editMode || state.showAllFloors || previousView.floorId !== state.activeFloorId || !selected?.parent || state.viewMode !== selectedMode)) {
-    if (state.editMode && !state.showAllFloors && state.viewMode === selectedMode && state.activeFloorId === previousView.floorId) Object.assign(orbit, previousView.limits);
+  if (previousView && (editorState.editMode || floorState.showAllFloors || previousView.floorId !== floorState.activeFloorId || !selected?.parent || viewState.viewMode !== selectedMode)) {
+    if (editorState.editMode && !floorState.showAllFloors && viewState.viewMode === selectedMode && floorState.activeFloorId === previousView.floorId) Object.assign(orbit, previousView.limits);
     previousView = null; selected = null; showReturn(false); clearSelectionScan(); cancelModelFocus();
   }
   if (!focus) return false;
-  if (state.editMode || state.showAllFloors || state.activeFloorId !== focus.floorId || state.viewMode !== focus.mode || camera !== focus.camera || (focus.root && !focus.root.parent)) { cancelModelFocus(); return false; }
+  if (editorState.editMode || floorState.showAllFloors || floorState.activeFloorId !== focus.floorId || viewState.viewMode !== focus.mode || camera !== focus.camera || (focus.root && !focus.root.parent)) { cancelModelFocus(); return false; }
   const t = Math.min(1, (now - focus.start) / 600), e = t * t * (3 - 2 * t);
   orbit.target.lerpVectors(focus.targetFrom, focus.target, e);
   camera.quaternion.slerpQuaternions(focus.rotationFrom, focus.rotation, e);

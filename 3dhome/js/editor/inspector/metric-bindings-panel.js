@@ -3,14 +3,16 @@
  * quality). Each role gets its own entity picker; the primary role doubles
  * as the device's classic single binding so ownership and undo keep working.
  */
-import { state } from '../../core/state/state.js';
+import { deviceState } from '../../core/state/device-records.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { selectionState } from '../../core/state/selection-state.js';
 import { attachEntityPicker } from '../../ui/entity-picker.js';
 import { canEditKind } from '../canvas-layers.js';
 import { bindingOwners, changeBinding } from '../../devices/entity-bindings.js';
 import { metricBindingsOf, metricSpecFor } from '../../domain/devices/metric-device.js';
 
 let fieldset, list, legend, hint, hooks = {}, builtSpecId = null;
-const current = () => state.devices.find(device => device.id === state.selectedDeviceId);
+const current = () => deviceState.devices.find(device => device.id === selectionState.selectedDeviceId);
 const enabled = () => canEditKind('device') && !!current();
 
 export function initMetricBindingsPanel(options = {}) {
@@ -64,7 +66,7 @@ function fillRoleSelect(select, entityId) {
     getEntities: listEntities,
     getState: id => hooks.ha?.getState(id),
     isEnabled: enabled,
-    getBindingOwners: () => bindingOwners({ kind: 'device', id: state.selectedDeviceId }),
+    getBindingOwners: () => bindingOwners({ kind: 'device', id: selectionState.selectedDeviceId }),
   });
 }
 
@@ -72,7 +74,7 @@ export function syncMetricBindingsPanel(reset = false) {
   if (!fieldset) return;
   const device = current();
   const spec = metricSpecFor(device);
-  fieldset.hidden = !state.editMode || !spec;
+  fieldset.hidden = !editorState.editMode || !spec;
   if (!spec) { builtSpecId = null; return; }
   if (builtSpecId !== spec.id) {
     list.replaceChildren(...spec.roles.map(role => roleRow(spec, role)));

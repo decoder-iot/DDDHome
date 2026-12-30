@@ -23,6 +23,12 @@ function visit(file) {
   if (!graph.has(file)) throw Error('Missing module: ' + [...stack, file].join(' -> '));
   const i = stack.indexOf(file);
   if (i >= 0) throw Error('Circular import: ' + [...stack.slice(i), file].join(' -> '));
+  if (file.startsWith('core/')) {
+    for (const dep of graph.get(file)) {
+      if (!(dep.startsWith('core/') || dep.startsWith('domain/')))
+        throw Error('Core state/history may not import views or integrations: ' + file + ' -> ' + dep);
+    }
+  }
   if (shared(file)) {
     for (const dep of graph.get(file)) {
       if (!shared(dep))

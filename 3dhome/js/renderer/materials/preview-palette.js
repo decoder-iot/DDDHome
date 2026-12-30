@@ -1,4 +1,4 @@
-import { state } from '../../core/state/state.js';
+import { layoutState } from '../../core/state/layout-state.js';
 import { applyModelPalette } from '../scene/scene.js';
 import { normalizeModelPalette } from '../../domain/layout/model-palette.js';
 import { scheduleAutoSave } from '../../features/floors/floors.js';
@@ -14,7 +14,7 @@ function bindFinish(name) {
   let editing = null;
 
   function update(input, changes) {
-    const palette = state.modelPalette;
+    const palette = layoutState.modelPalette;
     const finish = palette[name];
     if (Object.entries(changes).every(([key, value]) => finish[key] === value)) return;
     // Keep all intermediate input events from one drag in one undo step.
@@ -25,7 +25,7 @@ function bindFinish(name) {
   }
 
   function sync() {
-    const { color, transparency } = state.modelPalette[name];
+    const { color, transparency } = layoutState.modelPalette[name];
     if (editing !== picker) picker.value = color;
     if (editing !== hex) hex.value = color;
     slider.value = transparency;
@@ -56,8 +56,8 @@ export function initPreviewPalette() {
   bindFinish('floor');
   $('palette-reset').addEventListener('click', () => {
     const defaults = normalizeModelPalette();
-    if (JSON.stringify(state.modelPalette) === JSON.stringify(defaults)) return;
-    pushUndo({ type: 'modelPalette', value: state.modelPalette });
+    if (JSON.stringify(layoutState.modelPalette) === JSON.stringify(defaults)) return;
+    pushUndo({ type: 'modelPalette', value: layoutState.modelPalette });
     applyModelPalette(defaults);
     scheduleAutoSave();
   });

@@ -1,7 +1,7 @@
 /**
  * Lightweight undo stack. apply handlers registered from main to avoid cycles.
  */
-import { toast } from "../../ui/utils.js";
+let toast = () => {};
 
 const UNDO_MAX = 40;
 let stack = [];
@@ -39,7 +39,8 @@ function notifyHistory() {
 /** @type {null | ((action: object) => void)} */
 let applyHandler = null;
 
-export function setUndoApplier(fn) {
+export function setUndoApplier(fn, notify = () => {}) {
+  toast = notify;
   applyHandler = fn;
 }
 

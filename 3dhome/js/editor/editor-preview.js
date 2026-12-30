@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { state } from '../core/state/state.js';
+import { editorState } from '../core/state/editor-state.js';
+import { floorState } from '../core/state/floor-state.js';
+import { viewState } from '../core/state/view-state.js';
 import { requestFrame } from '../renderer/scene/frame-loop.js';
 import { scene, home, matWall, matWallEdge, PERSPECTIVE_EDGE_LAYER, floorsGroup, renderer as mainRenderer } from '../renderer/scene/scene.js';
 import { getEditorSelection } from './selection/editor-selection.js';
@@ -42,7 +44,7 @@ function fitDistance(box, center, outward) {
 
 function frameFloor() {
   // Selection and edits refresh the model without changing the user's camera.
-  if (!forceFit && framedFloor === state.activeFloorId) return;
+  if (!forceFit && framedFloor === floorState.activeFloorId) return;
   const box = meshBounds(home);
   if (box.isEmpty()) box.set(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 1, 2));
   const center = box.getCenter(new THREE.Vector3());
@@ -54,7 +56,7 @@ function frameFloor() {
   controls.maxDistance = Math.max(100, extent * 10);
   camera.far = Math.max(200, controls.maxDistance * 2);
   camera.updateProjectionMatrix();
-  framedFloor = state.activeFloorId; forceFit = false;
+  framedFloor = floorState.activeFloorId; forceFit = false;
   controls.update();
 }
 
@@ -176,19 +178,19 @@ export function initEditorPreview(preferences, savePreference) {
 
 export function tickEditorPreview(now, sceneChanged) {
   if (!viewport) return;
-  if (!state.editMode) {
+  if (!editorState.editMode) {
     if (renderer) disposeResources();
     failed = false; return;
   }
   const section = document.getElementById('editor-mini-preview');
-  const visible = state.viewMode === 'plan' && !section.hidden && !viewport.hidden && !document.hidden && viewport.getClientRects().length > 0 && getComputedStyle(viewport).visibility !== 'hidden';
+  const visible = viewState.viewMode === 'plan' && !section.hidden && !viewport.hidden && !document.hidden && viewport.getClientRects().length > 0 && getComputedStyle(viewport).visibility !== 'hidden';
   if (!visible) { wasVisible = false; return; }
-  if (!isFloorSceneReady() || state.viewTweening) {
+  if (!isFloorSceneReady() || viewState.viewTweening) {
     if (canvas) canvas.style.visibility = 'hidden';
     markerLabel.hidden = true; wasVisible = false; return;
   }
-  if (!wasVisible || readyFloor !== state.activeFloorId) { dirty = true; forceFit ||= readyFloor !== state.activeFloorId; }
-  readyFloor = state.activeFloorId; wasVisible = true;
+  if (!wasVisible || readyFloor !== floorState.activeFloorId) { dirty = true; forceFit ||= readyFloor !== floorState.activeFloorId; }
+  readyFloor = floorState.activeFloorId; wasVisible = true;
   dirty ||= sceneChanged;
   if (!dirty || failed) return;
   if (now - lastDraw < 50) return requestFrame();

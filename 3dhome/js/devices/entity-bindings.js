@@ -1,5 +1,6 @@
 import { entities } from '../renderer/scene/scene.js';
-import { state } from '../core/state/state.js';
+import { deviceState } from '../core/state/device-records.js';
+import { editorState } from '../core/state/editor-state.js';
 import { canEditKind } from '../editor/canvas-layers.js';
 import { refreshDeviceViews } from '../core/state/device-state.js';
 import { pushUndo } from '../core/history/undo.js';
@@ -25,7 +26,7 @@ export function bindingOwners(exclude) {
       index.get(entityId).push({ kind, id: data.id, name: data.name, editable: canEditKind(kind) });
     }
   }
-  for (const dev of state.devices) add('device', dev);
+  for (const dev of deviceState.devices) add('device', dev);
   for (const { userData } of entities.values()) {
     if (userData.kind === 'furniture' && FURNITURE_DEVICE_DOMAINS[userData.type]) add('furniture', userData);
   }
@@ -33,7 +34,7 @@ export function bindingOwners(exclude) {
 }
 
 function targetData({ kind, id }) {
-  return kind === 'device' ? state.devices.find(dev => dev.id === id) : entities.get(id)?.userData;
+  return kind === 'device' ? deviceState.devices.find(dev => dev.id === id) : entities.get(id)?.userData;
 }
 
 function snapshot({ kind, id }, data) {
@@ -76,7 +77,7 @@ function detach(target, entityId) {
 
 export function changeBinding(target, entityId, choice, role = null) {
   const data = targetData(target);
-  if (!state.editMode || !canEditKind(target.kind) || !data) return false;
+  if (!editorState.editMode || !canEditKind(target.kind) || !data) return false;
   const spec = roleSpec(target.kind, data);
   let change = { ...target, entityId };
   if (role) {

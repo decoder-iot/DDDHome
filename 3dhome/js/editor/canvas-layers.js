@@ -1,4 +1,6 @@
-import { state } from '../core/state/state.js';
+import { editorState } from '../core/state/editor-state.js';
+import { floorState } from '../core/state/floor-state.js';
+import { selectionState } from '../core/state/selection-state.js';
 import { furnitureDeviceType } from '../domain/furniture/defaults.js';
 import { defaultDeviceLayer } from '../domain/devices/device-organization.js';
 
@@ -7,7 +9,7 @@ const floors = new Map();
 let focus = '';
 export function setCanvasFocus(value) { focus = value; }
 export function compactCanvas() {
-  return state.editMode && !state.showAllFloors && (focus === 'placement' || focus === 'drawing');
+  return editorState.editMode && !floorState.showAllFloors && (focus === 'placement' || focus === 'drawing');
 }
 const defaults = () => ({
   structure: { visible: true, locked: false }, models: { visible: true, locked: false },
@@ -23,12 +25,12 @@ function parentLayer(group) {
   return group === 'device' || group === 'furniture' ? 'models' : 'structure';
 }
 export function isKindVisible(kind) {
-  if (!state.editMode || state.showAllFloors) return true;
+  if (!editorState.editMode || floorState.showAllFloors) return true;
   const group = freezeGroup(kind);
   return canvasLayerVisible(parentLayer(group)) && !canvasLayers().hidden[group];
 }
 export function isKindFrozen(kind) {
-  if (!state.editMode || state.showAllFloors) return false;
+  if (!editorState.editMode || floorState.showAllFloors) return false;
   return kind === 'labels' ? canvasLayers().labels.locked : canvasLayers().frozen[freezeGroup(kind)] === true;
 }
 export function canEditKind(kind) {
@@ -42,16 +44,16 @@ export function floorHeightEditHint() {
 }
 export function kindEditHint(kind) {
   const group = freezeGroup(kind);
-  if (!state.editMode || !Object.hasOwn(FREEZE_GROUPS, group) || canEditKind(group)) return '';
+  if (!editorState.editMode || !Object.hasOwn(FREEZE_GROUPS, group) || canEditKind(group)) return '';
   return '请在图层中' + (isKindVisible(group) ? '解冻' : '显示') + FREEZE_GROUPS[group];
 }
-export function hasFrozenLayers(floorId = state.activeFloorId) {
+export function hasFrozenLayers(floorId = floorState.activeFloorId) {
   // The label interaction lock does not protect floor data from deletion or undo.
   const frozen = floors.get(floorId)?.frozen;
-  return state.editMode && !state.showAllFloors && Object.keys(FREEZE_GROUPS).some(kind => frozen?.[kind] === true);
+  return editorState.editMode && !floorState.showAllFloors && Object.keys(FREEZE_GROUPS).some(kind => frozen?.[kind] === true);
 }
 function setKindSetting(kind, setting, value) {
-  if (!state.editMode || state.showAllFloors || !state.activeFloorId) return;
+  if (!editorState.editMode || floorState.showAllFloors || !floorState.activeFloorId) return;
   const group = freezeGroup(kind);
   const visibility = setting === 'visible';
   if (group === 'labels') {
@@ -71,12 +73,12 @@ function setKindSetting(kind, setting, value) {
 export function setKindFrozen(kind, frozen) { setKindSetting(kind, 'frozen', frozen); }
 export function setKindVisible(kind, visible) { setKindSetting(kind, 'visible', visible); }
 export function canvasLayers() {
-  if (!floors.has(state.activeFloorId)) floors.set(state.activeFloorId, defaults());
-  return floors.get(state.activeFloorId);
+  if (!floors.has(floorState.activeFloorId)) floors.set(floorState.activeFloorId, defaults());
+  return floors.get(floorState.activeFloorId);
 }
-export function canvasLayerVisible(layer) { return !state.editMode || state.showAllFloors || canvasLayers()[layer].visible; }
+export function canvasLayerVisible(layer) { return !editorState.editMode || floorState.showAllFloors || canvasLayers()[layer].visible; }
 export function matchesDeviceFilter(item) {
-  const filter=state.editMode && !state.showAllFloors && canvasLayers().models.filter;
+  const filter=editorState.editMode && !floorState.showAllFloors && canvasLayers().models.filter;
   if (!filter) return true;
   const data=item.object?.userData || item.userData || item;
   if (data.kind==='furniture') {
@@ -85,7 +87,7 @@ export function matchesDeviceFilter(item) {
   }
   return (data.kind && data.kind!=='device') || (data.layerId || defaultDeviceLayer(data.type))===filter;
 }
-export function canvasLayerEditable(layer) { return state.editMode && !state.showAllFloors && canvasLayers()[layer].visible && !canvasLayers()[layer].locked; }
+export function canvasLayerEditable(layer) { return editorState.editMode && !floorState.showAllFloors && canvasLayers()[layer].visible && !canvasLayers()[layer].locked; }
 export function entityCanvasLayer(object) {
   return parentLayer(freezeGroup(object?.userData?.kind || object?.kind));
 }
@@ -93,14 +95,14 @@ export function isCanvasItemVisible(item) {
   return isKindVisible(item.userData?.kind || item.kind || 'device') && matchesDeviceFilter(item);
 }
 export function setCanvasLayer(layer, patch) {
-  if (!state.editMode || !['structure', 'models', 'labels'].includes(layer)) return;
+  if (!editorState.editMode || !['structure', 'models', 'labels'].includes(layer)) return;
   document.dispatchEvent(new CustomEvent('canvas-layer-before-change', { detail: { layer, ...patch } }));
   Object.assign(canvasLayers()[layer], patch);
   document.dispatchEvent(new CustomEvent('canvas-layers-change', { detail: { layer } }));
 }
 /** Visibility is scoped to the main draw and always restored before the mini preview. */
 export function withCanvasLayers({ floorsGroup, wallsGroup, zonesGroup, furnitureGroup }, render) {
-  if (!state.editMode || state.showAllFloors) return render();
+  if (!editorState.editMode || floorState.showAllFloors) return render();
   const hidden = [];
   const opacity = new Map();
   const hide = object => { if (object?.visible) { hidden.push(object); object.visible = false; } };
@@ -108,7 +110,7 @@ export function withCanvasLayers({ floorsGroup, wallsGroup, zonesGroup, furnitur
   if (compactCanvas() && isKindVisible('zone')) {
     for (const zone of zonesGroup.children) {
       const data = zone.userData;
-      if (data.occupied || data.zoneStacked || data.zoneId === state.selectedZoneId) continue;
+      if (data.occupied || data.zoneStacked || data.zoneId === selectionState.selectedZoneId) continue;
       // Keep the plain edge for picking, but mute the editor's coloured outline.
       const material = zone.material;
       if (material && !opacity.has(material)) {
@@ -119,13 +121,13 @@ export function withCanvasLayers({ floorsGroup, wallsGroup, zonesGroup, furnitur
     }
   }
   if (!isKindVisible('zone')) hide(zonesGroup);
-  else if (!canvasLayerVisible('labels') || (state.selectedZoneId && state.transformDragging)) {
+  else if (!canvasLayerVisible('labels') || (selectionState.selectedZoneId && editorState.transformDragging)) {
     const labels = canvasLayerVisible('labels');
     for (const zone of zonesGroup.children) {
       for (const child of zone.children) {
         if (!labels && child.userData.kind === 'zone-name') hide(child);
         // The projected drag preview replaces the bright, stationary selection.
-        if (state.transformDragging && child.userData.kind === 'zone-selection') hide(child);
+        if (editorState.transformDragging && child.userData.kind === 'zone-selection') hide(child);
       }
     }
   }

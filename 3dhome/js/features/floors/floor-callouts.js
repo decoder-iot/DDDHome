@@ -1,5 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
-import { state } from '../../core/state/state.js';
+import { editorState } from '../../core/state/editor-state.js';
+import { floorState } from '../../core/state/floor-state.js';
 import { home, camera, wrap, requestRender } from '../../renderer/scene/scene.js';
 import { getPreviewFloorStack } from './floors.js';
 
@@ -64,7 +65,7 @@ function projectEdge(row, width, height) {
 
 export function projectFloorCallouts() {
   const stackMotion = getPreviewFloorStack();
-  if (!stackMotion && !transition && !state.showAllFloors && layer.hidden) return;
+  if (!stackMotion && !transition && !floorState.showAllFloors && layer.hidden) return;
   if (stackMotion !== transition) {
     startOpacity = layer.hidden ? 0 : Number(layer.style.opacity || 1);
     transition = stackMotion;
@@ -80,7 +81,7 @@ export function projectFloorCallouts() {
     layer.style.opacity = '';
     layer.inert = false;
   }
-  if ((!state.showAllFloors && !transition) || state.editMode) {
+  if ((!floorState.showAllFloors && !transition) || editorState.editMode) {
     if (!layer.hidden) {
       layer.hidden = true;
       rows = [];
@@ -100,7 +101,7 @@ export function projectFloorCallouts() {
   }
   const visible = [];
   for (const row of rows) {
-    const floor = state.floorsStore[row.lift.userData.floorIndex];
+    const floor = floorState.floorsStore[row.lift.userData.floorIndex];
     row.button.hidden = !row.lift.visible || !projectEdge(row, width, height);
     if (row.button.hidden) {
       row.path.style.display = row.dot.style.display = 'none';

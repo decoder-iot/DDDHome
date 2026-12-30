@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { disposeDeviceLight } from '../../renderer/lighting/light-distribution.js';
 import { floorStackOffset, validFloorHeight, defaultWallHeight, floorFramingHeight, stackedFramingHeight } from '../../domain/layout/floor-height.js';
+import { deviceStore } from '../../core/state/device-records.js';
 import { state, nextId, nextFloorId, defaultFloorName, bumpIdSeqFromLists } from "../../core/state/state.js";
 import { areaFillOverrides, assignDeviceArea, hasBoundary } from '../../domain/areas/areas.js';
 import { zoneEnvironmentFields } from '../../domain/bindings/zone-bindings.js';
@@ -339,7 +340,7 @@ export function applyFloorSnapshot(floor, { clearHistory = true, preserveLights 
   // floor was inactive (or during All), so refresh before any labels/lights paint.
   hooks.syncDeviceStates(floor.devices);
   // Deselect/close hooks can refresh lights before geometry is rebuilt.
-  if (preserveLights) state.devices = (floor.devices || []).map(device => ({ ...device }));
+  if (preserveLights) deviceStore.replace((floor.devices || []).map(device => ({ ...device })));
   state.showAllFloors = false;
   hooks.deselect();
   hooks.finishWallChain();
@@ -395,7 +396,7 @@ export function applyFloorSnapshot(floor, { clearHistory = true, preserveLights 
   rebuildAllWallOpenings();
   buildFloors(state.floorBounds);
 
-  state.devices = Array.isArray(floor.devices)
+  deviceStore.replace(Array.isArray(floor.devices)
     ? floor.devices.map((d) => ({
         entityId: null,
         room: "",
@@ -407,7 +408,7 @@ export function applyFloorSnapshot(floor, { clearHistory = true, preserveLights 
         unit: "",
         ...d,
       }))
-    : [];
+    : []);
   state.deviceCollections = floor.deviceCollections.map((c) => ({ ...c }));
   state.zones = Array.isArray(floor.zones)
     ? floor.zones.map((z) => ({
@@ -564,7 +565,7 @@ function prepareLiveForStack() {
   liveSceneAuthoritative = false;
   setLiveGroupsVisible(false);
   clearEntities();
-  state.devices = [];
+  deviceStore.replace([]);
   state.deviceCollections = [];
   state.zones = [];
   // Single-floor slides reconcile the existing lights after both lifts
@@ -1415,7 +1416,7 @@ export function createNewFloor({ width, depth, outerWalls, name, template }) {
   hooks.closePanel();
   clearEntities();
   clearDeviceLights();
-  state.devices = [];
+  deviceStore.replace([]);
   state.deviceCollections = [];
   state.zones = [];
   state.selectedZoneId = null;
@@ -1450,7 +1451,7 @@ export function createNewFloor({ width, depth, outerWalls, name, template }) {
   // Template devices
   const tplDev = preparedFloor ? [] : tpl.devices(w, d);
   for (const dv of tplDev) {
-    state.devices.push({
+    deviceStore.add({
       id: nextId("dev"), type: dv.type || "light", name: dv.name || "灯",
       room: "", roomAuto: true, x: dv.x, z: dv.z, y: dv.y || 1.2,
       on: false, brightness: 0, kelvin: 4000, entityId: null, stateText: "", unit: "",
@@ -1459,7 +1460,7 @@ export function createNewFloor({ width, depth, outerWalls, name, template }) {
   if (tplDev.length) {
     for (const device of state.devices) assignDeviceArea(device, state.zones);
     const organization = normalizeDeviceOrganization({ devices: state.devices });
-    state.devices = organization.devices;
+    deviceStore.replace(organization.devices);
     state.deviceCollections = organization.deviceCollections;
     hooks.rebuildDeviceLabels();
   }

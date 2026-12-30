@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { state } from '../core/state/state.js';
+import { deviceState } from '../core/state/device-records.js';
+import { floorState } from '../core/state/floor-state.js';
+import { layoutState } from '../core/state/layout-state.js';
 import { entities, furnitureGroup, requestRender } from '../renderer/scene/scene.js';
 import { deviceModel, deviceScaleYLimit } from '../domain/devices/device-presentation.js';
 import { deviceArea, followsPosition } from '../domain/areas/areas.js';
@@ -50,7 +52,7 @@ export function updateDeviceModel(root, device) {
 export function syncDeviceModels() {
   const keep = new Set();
   let changed = false;
-  if (!state.showAllFloors) for (const device of state.devices) {
+  if (!floorState.showAllFloors) for (const device of deviceState.devices) {
     const model = deviceModel(device.modelId);
     if (!model) continue;
     keep.add(device.id);
@@ -76,7 +78,7 @@ export function syncDeviceModels() {
   if (changed) document.dispatchEvent(new Event('device-models-change'));
   requestRender();
 }
-export function constrainDeviceModel(root, floorHeight = state.floorHeight ?? WALL_H) {
+export function constrainDeviceModel(root, floorHeight = layoutState.floorHeight ?? WALL_H) {
   root.position.y = THREE.MathUtils.clamp(root.position.y, 0, floorHeight);
   const maxScale = deviceScaleYLimit(root.userData.modelId, root.position.y, floorHeight);
   root.scale.y = Math.min(root.scale.y, Math.max(.001, maxScale));
@@ -84,15 +86,15 @@ export function constrainDeviceModel(root, floorHeight = state.floorHeight ?? WA
 }
 export function getDeviceModel(id) { return models.get(id) || null; }
 export function modelToDevice(root) {
-  const device = state.devices.find(item => item.id === root?.userData.deviceId);
+  const device = deviceState.devices.find(item => item.id === root?.userData.deviceId);
   if (!device) return null;
   const trackArea = followsPosition(device) && (device.x !== root.position.x || device.z !== root.position.z)
     && (device.type === 'binary_sensor' || deviceModel(device.modelId)?.groupId === 'gas-safety-sensor');
-  const previous = trackArea && deviceArea(device, state.zones);
+  const previous = trackArea && deviceArea(device, layoutState.zones);
   device.x = root.position.x; device.y = root.position.y; device.z = root.position.z;
   device.rotY = root.rotation.y;
   device.scale = { x: root.scale.x, y: root.scale.y, z: root.scale.z };
-  const areaChanged = trackArea && previous !== deviceArea(device, state.zones);
+  const areaChanged = trackArea && previous !== deviceArea(device, layoutState.zones);
   document.dispatchEvent(new CustomEvent('device-model-transform', { detail: { id: device.id, areaChanged } }));
   return device;
 }

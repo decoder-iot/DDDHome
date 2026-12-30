@@ -110,6 +110,12 @@ test('draw, place, save, reopen and control a light', async t => {
     assert.deepEqual(result, { on: true, brightness: 50, kelvin: 2700 });
     await click('#panel-close');
     await click('#floor-switcher .floor-btn:has-text("1F")');
+    // Do not race the asynchronous switch back to the furnished floor.
+    await page.waitForFunction(async id => {
+      const { state } = await import('/js/core/state/state.js');
+      const floors = await import('/js/features/floors/floors.js');
+      return state.activeFloorId === id && floors.isFloorSceneReady();
+    }, initial.floors.find(f => f.name === '1F').id);
     await click('#mode-tabs [data-mode="env"]');
     const readings = page.locator('#labels .device-label');
     await readings.nth(1).waitFor({ state: 'visible' });
