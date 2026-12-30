@@ -2,14 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deviceCapabilities, extraService, isDeviceBindingCompatible } from '../js/device-capabilities.js';
 import { applyHaStateToDevice } from '../js/ha-client.js';
-import { deviceBindingDomains } from '../js/device-presentation.js';
+import { deviceBindingDomains, deviceModel } from '../js/device-presentation.js';
 
 const id = 'water_heater.tank';
 const entity = { entity_id: id, state: 'eco', attributes: { temperature_unit: '°C', temperature: 48,
   target_temp_step: .5, min_temp: 35, max_temp: 65, current_temperature: 40, supported_features: 9 } };
 
 test('heater controls use only live water_heater capabilities, never modes or switch metadata', () => {
-  for (const modelId of ['gas-water-heater-white', 'electric-water-heater-white']) {
+  for (const group of ['gas-water-heater', 'electric-water-heater', 'horizontal-water-heater']) {
+    const modelId = group + '-white';
+    assert.equal(deviceModel(group)?.id, modelId, 'each alias resolves to its own model');
     const dev = { type: 'switch', modelId, entityId: id };
     assert.deepEqual(deviceBindingDomains(dev), ['water_heater','switch','input_boolean']);
     applyHaStateToDevice(dev, entity);

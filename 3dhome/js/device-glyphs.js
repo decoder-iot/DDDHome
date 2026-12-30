@@ -47,6 +47,7 @@ export function defaultSensorIconKey(device = {}) {
 export function deviceGlyph(device) {
   const model = deviceModel(device?.modelId);
   if (model?.groupId === 'table-lamp') return glyphs.desk;
+  if (model?.groupId === 'horizontal-water-heater') return 'M5 4h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM12 18v3M8 15h8M12 6q-5 6 0 6t0-6Z';
   if (model?.groupId === 'gas-water-heater' || model?.groupId === 'electric-water-heater') {
     return 'M8 2h8a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3ZM9 19v3m6-3v3M8 15h8M12 5q-5 7 0 7t0-7Z';
   }

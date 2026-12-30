@@ -5,7 +5,11 @@ import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 const ceiling = 'ceiling-light-white', table = 'table-lamp-white';
 const gas = 'gas-water-heater-white', electric = 'electric-water-heater-white';
+const horizontal = 'horizontal-water-heater-white';
+const legacyTank = { id: 'legacy', name: '旧电热水器', type: 'switch', modelId: 'electric-water-heater',
+  x: 0, y: 1.7, z: 1, rotY: .3, scale: { x: .9, y: 1.1, z: 1.2 }, entityId: 'switch.legacy_tank' };
 const devices = [
+  legacyTank,
   { id: 'lamp', name: '阅读灯', type: 'light', modelId: ceiling, x: -2, y: 2.35, z: 0, entityId: 'switch.reading' },
   { id: 'gas', name: '燃气热水器', type: 'switch', modelId: gas, x: -1, y: 1.6, z: 0, entityId: 'water_heater.gas' },
   { id: 'electric', name: '电热水器', type: 'switch', modelId: electric, x: 0, y: 1.9, z: 0, entityId: 'input_boolean.tank' },
@@ -61,6 +65,14 @@ test('灯具与热水器换型：默认安装面、自定义高度、精确边�
       };
       await page.goto('/');
       await edit();
+      const checkLegacy = async () => {
+        const [device, mounted] = await page.evaluate(() => [
+          qa.state.devices.find(d => d.id === 'legacy'), qa.getDeviceModel('legacy').userData.modelId,
+        ]);
+        assert.partialDeepStrictEqual(device, legacyTank);
+        assert.equal(mounted, electric, 'the legacy ID still renders the original cylinder');
+      };
+      await checkLegacy();
       await open('lamp');
       await check('lamp', ceiling, 2.35);
       await change(table);
@@ -95,6 +107,8 @@ test('灯具与热水器换型：默认安装面、自定义高度、精确边�
       await check('gas', gas, 1.6);
       await change(electric);
       await check('gas', electric, 1.9);
+      await change(horizontal);
+      await check('gas', horizontal, 1.9);
       await change(gas);
       await check('gas', gas, 1.6);
       await setHeight(2.13);
@@ -113,6 +127,18 @@ test('灯具与热水器换型：默认安装面、自定义高度、精确边�
       await change(electric);
       assert.match(await page.innerText('#device-model-error'), /超出本层高度范围/);
       await press('#device-model-error button');
+      await check('gas', gas, 2.125);
+      // The horizontal tank fits this same custom height and keeps the HA binding.
+      await change(horizontal);
+      await check('gas', horizontal, 2.125);
+      for (const [outside, edge] of [[.264, .265], [2.216, 2.215]]) {
+        await setHeight(outside);
+        assert.match(await page.innerText('#dev-y-error'), /0\.265～2\.215 米/);
+        await setHeight(edge);
+        await check('gas', horizontal, edge);
+      }
+      await setHeight(2.125);
+      await change(gas);
       await check('gas', gas, 2.125);
 
       await open('electric');
@@ -150,6 +176,7 @@ test('灯具与热水器换型：默认安装面、自定义高度、精确边�
       ]);
       await page.reload();
       await edit();
+      await checkLegacy();
       for (const [id, model, y] of [['lamp', table, .751], ['gas', gas, 2.125], ['electric', electric, 1.899],
         ['scaled', gas, 1.905], ['fine', gas, 2.11125]]) {
         await open(id);

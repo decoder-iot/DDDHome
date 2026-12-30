@@ -311,6 +311,16 @@ function electricWaterHeater() {
   return root;
 }
 
+// The original electric heater stays cylindrical in saved layouts. Rotate
+// the rounded section so the flat tank spans X, with its back at z = -.145.
+function horizontalWaterHeater() {
+  const root = group();
+  face(root, pearl, .284, .37, .8, 0, 0, -.003, .08, .004).rotation.y = Math.PI / 2;
+  face(root, inset, .26, .07, .012, 0, -.08, .139, .02, .003);
+  cyl(root, inset, .013, .013, .08, 0, -.225, 0, 14);
+  return root;
+}
+
 // Countertop purifier: filter columns in a slim tower, tank and spout on top.
 // Filter and heating indicators stay dynamic on the card, not the shell.
 function waterPurifier() {
@@ -341,4 +351,5 @@ export const whiteDevices = new Map([
   ['gas-safety-sensor-white', gasSafety], ['water-leak-sensor-white', waterLeak],
   ['climate-sensor-white', climateCombo], ['water-purifier-white', waterPurifier],
   ['gas-water-heater-white', gasWaterHeater], ['electric-water-heater-white', electricWaterHeater],
+  ['horizontal-water-heater-white', horizontalWaterHeater],
 ]);

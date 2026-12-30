@@ -85,6 +85,13 @@ drawings['electric-water-heater'] = `
   <rect x="123" y="126" width="54" height="23" rx="8" fill="url(#@dark)"/>
   <path d="M136 138h28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>`;
 
+drawings['horizontal-water-heater'] = `
+  <rect x="145.5" y="150" width="9" height="26" rx="3" fill="url(#@metal)"/>
+  <rect x="42" y="54" width="216" height="100" rx="22" fill="url(#@shell)"/>
+  <path d="M58 62q-8 42 0 84M242 62q8 42 0 84" stroke="#708699" stroke-width="2" opacity=".5"/>
+  <rect x="115" y="116" width="70" height="20" rx="6" fill="url(#@dark)"/>
+  <path d="M136 126h28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>`;
+
 drawings.switch = `
   <rect x="81" y="26" width="138" height="174" rx="26" fill="url(#@metal)"/>
   <rect x="81" y="20" width="138" height="172" rx="24" fill="url(#@shell)" stroke="#ebf3ff"/>

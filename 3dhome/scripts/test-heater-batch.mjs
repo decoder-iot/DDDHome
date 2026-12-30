@@ -16,6 +16,7 @@ const devices = [
   ['local-heater', null, 'heaters', 'electric-water-heater-white'],
   ['electric', 'input_boolean.tank', 'mixed', 'electric-water-heater'],
   ['native', 'water_heater.tank', 'mixed', 'gas-water-heater-white'],
+  ['horizontal', 'water_heater.horizontal', 'heaters', 'horizontal-water-heater-white'],
   ['plug', 'switch.plug', 'mixed', 'smart-plug-white'],
   ['plug-copy', 'switch.plug', 'mixed'],
   ['rejected', 'switch.rejected', 'mixed'],
@@ -45,7 +46,7 @@ const fixture = { version: 5, activeFloorId: 'home', floors: [
 const heaterAttrs = { supported_features: 9, temperature: 45, min_temp: 35, max_temp: 60, temperature_unit: '°C' };
 
 test('water heater models and their aliases are manual-only, including raw light preset writes', async () => {
-  assert.deepEqual(devices.filter(isWaterHeater).map(d => d.id), ['gas', 'local-heater', 'electric', 'native']);
+  assert.deepEqual(devices.filter(isWaterHeater).map(d => d.id), ['gas', 'local-heater', 'electric', 'native', 'horizontal']);
   assert.equal(isWaterHeater({ name: '燃气热水器', modelId: 'bath-heater-white' }), false);
   const floor = structuredClone(devices);
   assert.deepEqual(floor.filter(batchControlFilter(floor)).map(d => d.id),
@@ -95,9 +96,16 @@ test('mock HA: room and collection power, presets, manual controls and edit isol
     for (const listen of ha.listeners) listen(null, null, null, { full: true });
   }, heaterAttrs);
   await page.waitForFunction(() => qa.floors.isFloorSceneReady());
-  const detail = await page.evaluate(async () => (await import('/js/device-catalog.js'))
-    .deviceCatalogGroups('appliances').find(group => group.id === 'electric-water-heater').models[0].detail);
-  assert.match(detail, /直径 42 × 高 78 cm/);
+  const catalog = await page.evaluate(async () => (await import('/js/device-catalog.js')).deviceCatalogGroups('appliances'));
+  for (const [id, name, dimensions] of [
+    ['electric-water-heater', '电热水器', /直径 42 × 高 78 cm/],
+    ['horizontal-water-heater', '横式电热水器', /宽 80 × 高 45 × 厚 29 cm/],
+  ]) {
+    const group = catalog.find(item => item.id === id);
+    assert.equal(group?.name, name);
+    assert.equal(group.models[0].modelId, id + '-white');
+    assert.match(group.models[0].detail, dimensions);
+  }
   const calls = () => page.evaluate(() => qa.calls.splice(0));
   const on = () => page.evaluate(() => qa.state.devices.filter(d => d.on).map(d => d.id));
   const command = (id, state) => [id.split('.')[0], 'turn_' + state, id];
@@ -127,6 +135,7 @@ test('mock HA: room and collection power, presets, manual controls and edit isol
   const bulk = (id, enabled) => page.evaluate(([id, enabled]) => qa.panel.controlCollectionPower(id, enabled), [id, enabled]);
   assert.deepEqual(await status('heaters'), { onCount: 0, offCount: 0 });
   assert.equal(await bulk('heaters', true), false);
+  assert.equal(await page.evaluate(() => qa.panel.controlCollection('heaters', 'temperature', 50)), false);
   assert.equal(await page.evaluate(() => qa.panel.controlCollection('mixed', 'temperature', 45)), false);
   assert.deepEqual(await calls(), []);
   assert.deepEqual(await status('mixed'), { onCount: 3, offCount: 3 });
