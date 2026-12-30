@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { floorPlanPdf } from './ai-fixtures.mjs';
+import { stageRuntime } from './runtime-fixture.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const temporary = await mkdtemp(path.join(tmpdir(), '3dhome-ingress-'));
@@ -14,12 +15,13 @@ const reserve = createServer();
 await new Promise(r => reserve.listen(0, '127.0.0.1', r));
 const backendPort = reserve.address().port;
 await new Promise(r => reserve.close(r));
-const child = spawn(process.execPath, ['server.mjs'], { cwd: root, windowsHide: true,
-  env: { ...process.env, HOST: '127.0.0.1', PORT: String(backendPort), DATA_DIR: temporary,
-    DB_PATH: path.join(temporary, 'home.sqlite'), APP_PASSWORD: '', APP_FAMILY_PASSWORD: '', FAMILY_HA_TOKEN: '', ADDON_INGRESS: '0' },
-  stdio: 'ignore' });
-let browser, proxy;
+let browser, proxy, child;
 try {
+  const cwd = process.argv.includes('--packaged') ? await stageRuntime(root, temporary) : root;
+  child = spawn(process.execPath, ['server.mjs'], { cwd, windowsHide: true,
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(backendPort), DATA_DIR: temporary,
+      DB_PATH: path.join(temporary, 'home.sqlite'), APP_PASSWORD: '', APP_FAMILY_PASSWORD: '', FAMILY_HA_TOKEN: '', ADDON_INGRESS: '0' },
+    stdio: 'ignore' });
   let ready = false;
   for (let i = 0; i < 50; i++) {
     if (child.exitCode !== null) throw new Error('Isolated backend exited');
@@ -99,8 +101,10 @@ try {
 } finally {
   await browser?.close();
   if (proxy) await new Promise(r => proxy.close(r));
-  child.kill();
-  if (child.exitCode === null) await new Promise(r => child.once('exit', r));
+  if (child && child.exitCode === null) {
+    child.kill();
+    await new Promise(r => child.once('exit', r));
+  }
   // Only this test's freshly-created directory, never the user's /data.
   await rm(temporary, { recursive: true, force: true });
 }

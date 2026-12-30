@@ -10,15 +10,14 @@ import { LayoutStore, LayoutConflictError } from './server/database/database.mjs
 import { AIService, AIError } from './server/ai/ai-service.mjs';
 import { attachHaBridge } from './server/home-assistant/ha-bridge.mjs';
 
+import { HttpError, sendJson } from './server/routes/http.mjs';
+import { createApiRouter } from './server/routes/api.mjs';
+export { MAX_BODY } from './server/routes/http.mjs';
 export { LayoutStore, LayoutConflictError, validateLayout, EMPTY_LAYOUT } from './server/database/database.mjs';
 export const ROOT = path.dirname(fileURLToPath(import.meta.url));
-export const MAX_BODY = 20 * 1024 * 1024;
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm', '.ttf': 'font/ttf', '.pfb': 'application/x-font-type1', '.bcmap': 'application/octet-stream' };
 
-class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
-}
 const unmap = address => address?.startsWith('::ffff:') ? address.slice(7) : address;
 const loopback = address => { const value = unmap(address); return value === '::1' || isIP(value || '') === 4 && value.startsWith('127.'); };
 
@@ -53,48 +52,6 @@ export function authorizeRequest(req, { password = '', username = '3dhome', fami
     if (!origin || !['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password || origin.host !== req.headers.host) throw new HttpError(403, 'Cross-origin access denied');
   }
   return family;
-}
-
-function sendJson(req, res, status, value) {
-  if (res.destroyed || res.writableEnded) return;
-  const raw = Buffer.from(JSON.stringify(value));
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': raw.length, 'Cache-Control': 'no-store',
-    ...(status === 401 ? { 'WWW-Authenticate': 'Basic realm="DDDHome", charset="UTF-8"' } : {}) });
-  res.end(req.method === 'HEAD' ? undefined : raw);
-}
-
-function expectedRevision(req) {
-  if (req.headers['if-match'] === undefined) return null;
-  const match = /^(?:"(\d+)"|(\d+))$/.exec(req.headers['if-match']);
-  const expected = Number(match?.[1] ?? match?.[2]);
-  if (!match || !Number.isSafeInteger(expected)) throw new HttpError(400, 'invalid revision');
-  return expected;
-}
-
-function readJson(req) {
-  const declared = req.headers['content-length'];
-  if (declared !== undefined && (!/^\d+$/.test(declared) || Number(declared) > MAX_BODY)) return Promise.reject(new HttpError(Number(declared) > MAX_BODY ? 413 : 400, 'payload too large or invalid Content-Length'));
-  return new Promise((resolve, reject) => {
-    let chunks = [], size = 0, settled = false;
-    req.on('data', chunk => {
-      if (settled) return;
-      size += chunk.length;
-      if (size > MAX_BODY) { settled = true; chunks = []; reject(new HttpError(413, 'payload too large')); }
-      else chunks.push(chunk);
-    });
-    req.on('end', () => {
-      if (settled) return;
-      settled = true;
-      if (!size) return reject(new HttpError(400, 'empty body'));
-      try {
-        const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
-        if (!data || typeof data !== 'object' || Array.isArray(data)) return reject(new HttpError(400, 'body must be a JSON object'));
-        resolve(data);
-      } catch { reject(new HttpError(400, 'invalid JSON')); }
-    });
-    req.on('error', () => { if (!settled) { settled = true; reject(new HttpError(400, 'request interrupted')); } });
-    req.on('aborted', () => { if (!settled) { settled = true; reject(new HttpError(400, 'request interrupted')); } });
-  });
 }
 
 export function staticAsset(rawPath) {
@@ -145,70 +102,15 @@ export function createHomeServer(options = {}) {
   try { ai = new AIService({ db: store.db, loadLayout: () => store.loadLayout(), saveLayout: (data, expected) => store.saveLayoutInTransaction(data, expected),
     transaction: callback => store.transaction(callback), requestTimeoutMs: options.requestTimeoutMs }); }
   catch (error) { store.close(); throw error; }
+  const handleApi = createApiRouter({ store, ai, addonIngress: config.addonIngress, familyHaToken: options.familyHaToken });
   let closing;
   const server = createServer({ requestTimeout: 30000, headersTimeout: 15000, maxHeaderSize: 16384 }, async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin');
     const method = req.method, pathname = (req.url || '').split('?')[0];
     try {
       const family = authorizeRequest(req, config);
-      if (family && pathname.startsWith('/api/')) {
-        if (!['GET','HEAD'].includes(method)) throw new HttpError(403, 'Control-only account');
-        if (pathname === '/api/layout') return sendJson(req, res, 200, { ...store.loadLayout(), controlOnly: true });
-        if (pathname === '/api/preferences') return sendJson(req, res, 200, { guided: true });
-        if (pathname === '/api/settings') {
-          const { haUrl } = store.loadSettings();
-          return sendJson(req, res, 200, { haUrl, token: options.familyHaToken || '', autoConnect: !!options.familyHaToken });
-        }
-        throw new HttpError(403, 'Control-only account');
-      }
       if (!pathname.startsWith('/')) throw new HttpError(400, 'Invalid request path');
-      if (pathname.startsWith('/api/ai/')) {
-        const body = ['POST', 'PUT'].includes(method) ? await readJson(req) : undefined;
-        const result = await ai.handle(method === 'HEAD' ? 'GET' : method, pathname, body);
-        sendJson(req, res, result.status, result.body); return;
-      }
-      if (pathname === '/api/layout') {
-        if (method === 'GET' || method === 'HEAD') return sendJson(req, res, 200, store.loadLayout());
-        if (method === 'DELETE') { store.clearLayout(expectedRevision(req)); return sendJson(req, res, 200, { ok: true }); }
-        if (method === 'PUT') return sendJson(req, res, 200, store.saveLayout(await readJson(req), expectedRevision(req)));
-        throw new HttpError(405, 'Method not allowed');
-      }
-      if (pathname === '/api/layout/history' || /^\/api\/layout\/history\/\d+$/.test(pathname)) {
-        if (!['GET','HEAD'].includes(method)) throw new HttpError(405,'Method not allowed');
-        if (pathname.endsWith('/history')) return sendJson(req,res,200,store.listVersions());
-        const snapshot = store.loadVersion(Number(pathname.split('/').at(-1)));
-        if (!snapshot) throw new HttpError(404, 'Version no longer available');
-        return sendJson(req,res,200,snapshot);
-      }
-      if (pathname === '/api/layout/import') {
-        if (method !== 'PUT') throw new HttpError(405, 'Method not allowed');
-        const expected = expectedRevision(req);
-        if (expected === null) throw new HttpError(428, 'revision required');
-        return sendJson(req, res, 200, store.importLayout(await readJson(req), expected));
-      }
-      if (pathname === '/api/layout/import-backup') {
-        if (method === 'HEAD') {
-          res.setHeader('X-Has-Backup', store.hasImportBackup() ? '1' : '0');
-          return sendJson(req, res, 200, {});
-        }
-        if (method === 'GET') return sendJson(req, res, 200, { layout: store.loadImportBackup() });
-        throw new HttpError(405, 'Method not allowed');
-      }
-      if (pathname === '/api/preferences') {
-        if (method === 'GET' || method === 'HEAD') return sendJson(req, res, 200, store.loadPreferences());
-        if (method === 'PUT') return sendJson(req, res, 200, store.savePreferences(await readJson(req)));
-        throw new HttpError(405, 'Method not allowed');
-      }
-      if (pathname === '/api/settings') {
-        if (config.addonIngress) {
-          if (!['GET', 'HEAD'].includes(method)) throw new HttpError(405, 'Managed by Home Assistant');
-          return sendJson(req, res, 200, { managed: true, autoConnect: true });
-        }
-        if (method === 'GET' || method === 'HEAD') return sendJson(req, res, 200, store.loadSettings());
-        if (method === 'PUT') return sendJson(req, res, 200, store.saveSettings(await readJson(req)));
-        throw new HttpError(405, 'Method not allowed');
-      }
-      if (pathname === '/api/health' && ['GET', 'HEAD'].includes(method)) return sendJson(req, res, 200, { ok: true, sqlite: path.basename(store.dbPath) });
+      if (pathname.startsWith('/api/') && await handleApi(req, res, pathname, family)) return;
       if (!['GET', 'HEAD'].includes(method)) throw new HttpError(404, 'Not Found');
       await serveStatic(req, res, pathname, root);
     } catch (error) {

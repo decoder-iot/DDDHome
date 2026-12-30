@@ -35,7 +35,13 @@ export function createEntityInspector({
     $('ep-install-hint').textContent = `模型高 ${Number(mount.height.toFixed(3))} 米，底部最高可设 ${max} 米。`;
   }
 
-  function refreshEditPanel() {
+  // selectEntity renders immediately. The next workbench layout must not
+  // replace that same input between focus and change. Explicit edits and
+  // history replay still rebuild the fields, including for the same object.
+  let renderedEntity;
+  function refreshEditPanel({ reuseSelection = false } = {}) {
+    if (reuseSelection && state.selected && renderedEntity === state.selected) return;
+    renderedEntity = state.selected;
     if (state.selected?.userData.kind === 'device') { openDevicePanel(state.selected.userData.id, { refreshOnly: true }); return; }
     const title = $("edit-panel-title");
     const typeEl = $("edit-panel-type");

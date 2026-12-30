@@ -1,7 +1,6 @@
 import { toast } from '../../ui/utils.js';
 
-export function initAiModeling() {
-  const nav = document.getElementById('editor-workspaces');
+export function initAiModeling({ navigation: nav }, signal) {
   if (!nav || document.getElementById('btn-ai-modeling')) return;
   const button = document.createElement('button');
   button.type = 'button'; button.id = 'btn-ai-modeling'; button.setAttribute('aria-haspopup', 'dialog');
@@ -11,8 +10,9 @@ export function initAiModeling() {
   button.addEventListener('click', async () => {
     if (loading) return;
     loading = true;
-    try { const { openAiWizard } = await import('./ai-wizard.js'); await openAiWizard(); }
+    try { const { openAiWizard } = await import('./ai-wizard.js'); if (!signal.aborted) await openAiWizard(); }
     catch { toast('AI 建模暂时无法打开，请刷新后重试', 'warn'); }
     finally { loading = false; }
-  });
+  }, { signal });
+  return () => button.remove();
 }

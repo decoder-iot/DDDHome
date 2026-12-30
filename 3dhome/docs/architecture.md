@@ -17,7 +17,7 @@
 | `js/renderer/scene/entities.js` / `js/furniture/furniture.js` | 墙体、家具、楼板几何及家具动画 |
 | `js/renderer/geometry/floor-geometry.js` / `js/furniture/furniture-geometry.js` | 编辑器与 AI 预览复用的纯几何；不注册实体、不生成 ID、不操作撤销栈 |
 | `js/renderer/geometry/model-parts.js` | 款式共用的几何构件和模板缓存。按材质合并静态零件；实例共享几何，但独立持有变换和发光材质 |
-| `js/white-*.js` / `js/furniture/furniture-geometry.js` | 基础白模按用途拆分，复用四种无纹理灰白材质；淋浴房和鱼缸额外使用半透明玻璃。窗帘帘片、卷帘帘布与下杆、落地扇扇叶单独装配以支持动画 |
+| `js/furniture/models/white-*.js` / `js/furniture/furniture-geometry.js` | 基础白模按用途拆分，复用四种无纹理灰白材质；淋浴房和鱼缸额外使用半透明玻璃。窗帘帘片、卷帘帘布与下杆、落地扇扇叶单独装配以支持动画 |
 | `js/features/ai-modeling/ai-entry.js` / `js/features/ai-modeling/ai-wizard.js` / `js/features/ai-modeling/ai-studio.js` | 懒加载侧栏入口、上传与预览向导、分层任务恢复和新增楼层 |
 | `js/features/ai-modeling/ai-image.js` / `js/features/ai-modeling/ai-plan-crop.js` | 自动定位图纸、原文件裁切旋转、本地 PDF.js 按区域重绘 |
 | `js/features/ai-modeling/ai-plan-canvas.js` / `js/features/ai-modeling/ai-inspector.js` / `js/features/ai-modeling/ai-review.js` | 图纸叠加、问题定位、属性编辑和未匹配家具批量指定 |
@@ -26,7 +26,15 @@
 | `js/features/ai-modeling/ai-api.js` / `server/ai/ai-service.mjs` / `server/ai/ai-geometry.mjs` | 相对路径网关、凭据与异步任务、数据校验和原子追加楼层 |
 | `js/furniture/furniture-controls.js` / `js/ui/labels/furniture-labels.js` | 模型 HA 控制与绑定后顶部标签；标签使用运行时模型 ID，不生成独立设备记录 |
 | `js/renderer/effects/binding-highlight.js` | 单层预览的「设备」入口为已绑定的窗帘和设备显示与点选一致的静态黄色高亮，点选时不重复叠加。只给模型可见表面着色，不参与拾取和存档，不持续触发重绘。与开关、在线状态、标签显隐无关，排除未绑定、仅电源指示或无模型的对象 |
-| `js/editor/editor.js` / `js/ui/context-menu.js` | 编辑工具、指针选择、变换与上下文菜单 |
+| `js/editor/editor.js` / `js/ui/context-menu.js` | 编辑工具、指针和变换协调与上下文菜单 |
+| `js/editor/drawing/drawing-tools.js` / `js/editor/snapping/editor-snap.js` | 墙、区域、门窗的绘制草稿、预览和吸附 |
+| `js/editor/transform/wall-move.js` / `js/editor/editor-history.js` | 墙与开口联动、编辑快照、单步回放 |
+| `js/editor/inspector/entity-inspector.js` / `js/editor/selection/selection-commands.js` | 属性输入、复制、删除及阵列 |
+| `js/features/index.js` / `js/features/host.js` | 编辑入口和预览功能的挂载、失败隔离和释放 |
+| `js/features/onboarding/guide.js` / `js/features/home/home-hub.js` | 首次引导和设备状态总览 |
+| `js/domain/devices/registry.js` / `js/devices/registry.js` / `js/devices/views.js` | 型号与别名解析、几何构建器、缩略图与卡片插画 |
+| `js/domain/devices/light-source.js` / `js/renderer/lighting/device-lights.js` | 光源描述、运行时点光源、采样与回收 |
+| `server/routes/` | JSON 读写、户型与历史、偏好设置、AI 请求分发 |
 | `js/editor/editor-menu.js` / `js/editor/editor-layers.js` | 户型绘制与实体放置分类、编辑图层和选择资格 |
 | `js/features/floors/floor-order.js` / `js/features/floors/all-floor-devices.js` | 楼层按钮拖动排序、All 预览设备的楼层命名空间及高度投影 |
 | `js/features/floors/floor-callouts.js` | All 预览中投影楼板边缘，绘制 SVG 引线并排列楼层名按钮。点名称查看场景，点模型按实际命中的可见网格识别楼层 |
@@ -81,6 +89,31 @@
 | `js/integrations/storage/storage.js` / `server.mjs` / `server/database/database.mjs` | 通过 Node HTTP 和内置 SQLite 将项目持久化到 `data/home.sqlite`；仅加载 v5 户型 |
 
 重构前的单体历史备份已在确认无运行时或测试引用后移除；当前实现以 `js/main.js` 及其导入模块为准，历史版本可通过 Git 查看。
+
+## 贡献与依赖边界
+
+应用是原生 ES 模块，`js/main.js` 是组装入口。一个 PR 只解决一件事。目录迁移、修改旧存档语义、新增设备和新增控制域应分开提交。请使用虚构的实体和户型，勿提交密钥、数据库或本地截图。
+
+### 新增设备或款式
+
+以 [热水器](../js/devices/appliances/water-heater/definition.js) 为例，在同一个设备族目录内完成三个文件：
+
+1. `definition.js` 只放不可执行的型号数据：稳定分组 ID、名称、类型、挂载面、安装高度、局部 Y 轴上下界（米）、尺寸说明和可选能力策略。默认持久化 ID 为 `分组ID-white`。旧 ID 仅作别名解析，读取和保存时不重命名；不要挪动旧模型原点。
+2. `models.js` 按分组 ID 提供构建函数，复用 `renderer/geometry/white-parts.js`。模型上下界必须包含管线等突出件，默认位置及缩放后都不应越过楼板。
+3. `views.js` 按同一分组 ID 提供目录缩略图和可选的图标、卡片插图。只允许受审查的静态 SVG，禁止将实体属性或布局数据当作 HTML。
+4. 同一族新增款式不改控制面板或服务端。全新族还需在 [共享索引](../js/domain/devices/registry.js)、[几何索引](../js/devices/registry.js) 和 [展示索引](../js/devices/views.js) 显式接入，并补充目录、重载及几何测试。已有家具请复用家具绑定与卡片，不要重复注册相同模型。
+
+### 功能接入
+
+在 `js/features/<功能名>/` 放入口和实现，按 [注册表](../js/features/index.js) 显式选择 `editor`（工作台就绪）或 `preview`（户型载入后）阶段。阶段表示启动顺序，不是当前模式。入口 `mount(context, signal)` 同步挂载，监听器传入 signal，返回清理函数释放订阅、资源和 DOM。大模块在交互后按需加载，异步完成后检查是否已卸载。不要从存档加载脚本。
+
+新 API 在 `server/routes/` 接入，沿用服务端认证、家庭账号限制、请求体上限和相对 URL。服务端的 v5 校验和浏览器共用纯数据定义，不导入 DOM 或 Three.js。不要因新增按钮直接拓宽插件的服务白名单；先核对领域、操作和参数，补齐模拟 HA 和 Ingress 测试。
+
+### 状态与控制
+
+- `js/core/state/` 的 layout、floor、device、editor、selection、view 和 connection 各有一个数据源。常规模块只导入需要的分区；跨模块存档和历史事务仍可通过 `state.js` 的同一组属性访问它们。设备增删替换走 `deviceStore`，外层事务负责撤销和刷新。不要把选中对象、草稿、相机或连接会话写入 v5 户型。
+- `domain/devices/capabilities/` 按 HA 领域区分控制语义。UI 滑轨只负责输入，不把风量当作任意百分比。主设备与辅助角色分开，批控先在整层排除保护实体，再按实体去重。无模型灯也有光源；开关控制的灯仍按灯具显示，但只发送电源命令。
+- `integrations/home-assistant/` 中 session 管理会话，device-sync 将状态同步到多个模型，device-commands 在发出设备指令时重新校验在线状态与参数。编辑态禁止设备控制。不要让核心状态或历史记录导入页面、渲染器和通信模块。
 
 ## 协作方式
 
@@ -162,11 +195,11 @@ AI 数据流为「本地裁切 → 校验并保存结构 → 可选家具识别 
 | 需求 | 首先查看 |
 | --- | --- |
 | 画墙、矩形、选择、吸附 | `js/editor/editor.js`、`js/renderer/scene/entities.js`、`js/domain/layout/draw-geom.js`、`js/editor/snapping/xform-snap.js` |
-| 撤销、重做与编辑事务 | `js/editor/editor.js`、`js/core/history/undo.js`、`js/core/history/edit-history.js` |
+| 撤销、重做与编辑事务 | `js/editor/editor-history.js`、`js/core/history/undo.js`、`js/core/history/edit-history.js` |
 | 多楼层与布局持久化 | `js/features/floors/floors.js`、`js/domain/layout/floor-data.js`、`js/integrations/storage/storage.js`、`server/database/database.mjs` |
 | AI 识别、校正与新增楼层 | `js/features/ai-modeling/ai-wizard.js`、`js/features/ai-modeling/ai-plan-crop.js`、`js/features/ai-modeling/ai-review.js`、`js/features/ai-modeling/ai-floor-plan.js`、`js/features/ai-modeling/ai-repair.js`、`server/ai/ai-service.mjs`、`server/ai/ai-geometry.mjs` |
 | 平面与 3D 视图 | `js/renderer/camera/view.js`、`js/renderer/scene/scene.js` |
-| 设备目录与放置 | `js/devices/device-catalog.js`、`js/editor/transform/device-drag.js`、`js/editor/editor.js` |
+| 设备目录与放置 | `js/devices/device-catalog.js`、`js/editor/transform/device-drag.js`、`js/editor/placement/device-placement.js` |
 | 设备预览分类、合集与组织历史 | `js/domain/devices/device-organization.js`、`js/core/history/device-organization-history.js`、`js/editor/collections/collection-panel.js` |
 | 设备状态与 HA 连接 | `js/core/state/device-state.js`、`js/devices/devices-panel.js`、`js/integrations/home-assistant/ha-client.js` |
 | 多指标模型（电费/燃气/空气/燃气安全/温湿度）与摄像头卡片 | `js/domain/devices/metric-device.js`、`js/editor/inspector/metric-bindings-panel.js`、`js/ui/cards/device-cards.js` |

@@ -64,7 +64,8 @@ check(main.includes('initSelectionActions('), 'selection actions are initialized
 check(html.includes('id="plan-tool-stack"') && html.includes('id="drawing-actions"'), 'drawing actions share the plan toolbar position');
 check(html.includes('data-draw-action="snap"'), 'drawing toolbar includes snap');
 check(!html.includes('data-draw-action="ortho"') && !html.includes('id="nf-ortho"'), 'no forced orthogonal mode');
-check(main.includes('initAiModeling(') && html.includes('css/features/ai-modeling.css'), 'AI entry and responsive dialog stylesheet are wired');
+const features = fs.readFileSync(path.join(root, 'js/features/index.js'), 'utf8');
+check(main.includes("features.mount('editor'") && features.includes('mount: initAiModeling') && html.includes('css/features/ai-modeling.css'), 'AI entry and responsive dialog stylesheet are wired');
 check(fs.existsSync(path.join(root, "js/renderer/scene/zones.js")), "js/renderer/scene/zones.js exists");
 check(html.includes('src="js/main.js') || html.includes("js/main.js"), "entry main.js module");
 check(fs.existsSync(path.join(root, "js", "main.js")), "js/main.js exists");

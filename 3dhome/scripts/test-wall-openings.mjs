@@ -200,6 +200,19 @@ test('wall selection shortcuts and 3D window movement on desktop and tablet', as
     assert.equal((await read()).doors.length, 0);
     await press('#btn-redo');
     assert.deepEqual((await read()).doors, first.doors);
+    // First selection renders now, while the inspector synchronizes again on
+    // the next layout. A focused input must survive that second pass.
+    assert.deepEqual(await page.evaluate(async id => {
+      const { syncWorkspaceLayout } = await import('/js/ui/workspace-ui.js');
+      const { editor, scene } = window.fixture;
+      editor.selectEntity(scene.entities.get(id));
+      const input = document.getElementById('ep-door-w');
+      // First layout also unhides the inspector when returning from redo.
+      syncWorkspaceLayout();
+      input.focus();
+      syncWorkspaceLayout();
+      return { sameNode: input === document.getElementById('ep-door-w'), focused: input === document.activeElement };
+    }, first.doors[0].id), { sameNode: true, focused: true }, 'synchronizing the workbench must not replace focused fields');
     await wall(1.8);
     await press(win);
     const second = await read();

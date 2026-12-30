@@ -1,21 +1,16 @@
-import { state } from '../core/state/state.js';
-import { $, toast } from './utils.js';
-import { isFloorSceneReady } from '../features/floors/floors.js';
-import { currentDeviceRecords } from '../devices/device-runtime.js';
-import { uniqueByEntity } from '../domain/devices/home-logic.js';
-import { ha, canControl, openPanel } from '../devices/devices-panel.js';
-import { openFurnitureControls, furnitureLabelInfo } from '../furniture/furniture-controls.js';
-import { formatLabel } from './labels/overlays.js';
-import { isDemoScene, sceneAreaGroups, sceneTagName, sceneTagUnavailable } from '../features/scenes/floor-scene-logic.js';
-import { rippleSceneButton } from '../features/scenes/scene-deck.js';
-import { reading, roomInsight, meterSeries } from '../domain/devices/home-insights.js';
-import { hasBoundary } from '../domain/areas/areas.js';
-import { zoneReadings } from '../domain/areas/zone-environment.js';
-import { isDeviceBindingCompatible } from '../domain/devices/device-capabilities.js';
-import { hasHaBinding } from '../domain/devices/metric-device.js';
-import { kitchenView } from '../domain/bindings/kitchen-bindings.js';
-import { selectPreviewModel } from '../editor/selection/model-focus.js';
-import { getDeviceModel } from '../devices/device-models.js';
+import { state } from '../../core/state/state.js';
+import { $, toast } from '../../ui/utils.js';
+import { currentDeviceRecords } from '../../devices/device-runtime.js';
+import { uniqueByEntity } from '../../domain/devices/home-logic.js';
+import { isDemoScene, sceneAreaGroups, sceneTagName, sceneTagUnavailable } from '../scenes/floor-scene-logic.js';
+import { rippleSceneButton } from '../scenes/scene-deck.js';
+import { reading, roomInsight, meterSeries } from '../../domain/devices/home-insights.js';
+import { hasBoundary } from '../../domain/areas/areas.js';
+import { zoneReadings } from '../../domain/areas/zone-environment.js';
+import { isDeviceBindingCompatible } from '../../domain/devices/device-capabilities.js';
+import { hasHaBinding } from '../../domain/devices/metric-device.js';
+import { kitchenView } from '../../domain/bindings/kitchen-bindings.js';
+import { getDeviceModel } from '../../devices/device-models.js';
 
 function node(tag, text, cls) {
   const el = document.createElement(tag);
@@ -32,9 +27,8 @@ function button(text, action, cls = '') {
 }
 
 const roomName = dev => dev.room?.trim() || '未分区';
-const describe = dev => dev.kind === 'furniture' ? furnitureLabelInfo(dev.object) : formatLabel(dev);
 
-async function showMeter(dev) {
+async function showMeter(dev, ha) {
   const dialog=node('dialog','','home-dialog');
   dialog.id='hub-meter';
   dialog.setAttribute('aria-label','能耗趋势');
@@ -79,7 +73,9 @@ async function showMeter(dev) {
   } catch { status.textContent='暂无可用历史，请检查 HA 连接、记录器和读取权限。'; }
 }
 
-export function initHomeHub(runner) {
+export function initHomeHub({ ha, sceneRunner: runner, isFloorSceneReady, canControl,
+  openPanel, openFurnitureControls, selectPreviewModel, formatLabel, furnitureLabelInfo }, signal) {
+  const describe = dev => dev.kind === 'furniture' ? furnitureLabelInfo(dev.object) : formatLabel(dev);
   const hub = node('dialog', '', 'home-dialog');
   hub.id = 'home-hub';
   hub.setAttribute('aria-labelledby','hub-title');
@@ -91,7 +87,7 @@ export function initHomeHub(runner) {
   const filter = hub.querySelector('select');
   const body = hub.querySelector('.home-scroll');
   let floorId;
-  document.addEventListener('scene-tag-status', refresh);
+  document.addEventListener('scene-tag-status', refresh, { signal });
   const ready = () => hub.open && !state.editMode && isFloorSceneReady() && state.activeFloorId === floorId;
   hub.querySelector('header button').onclick = () => hub.close();
   function open() {
@@ -194,7 +190,7 @@ export function initHomeHub(runner) {
         title.append(node('small',invalid?'绑定失效':offline?'离线':!bound?'本地模拟':low?'低电量':'已连接'));
         detail.append(title,node('b',String(info.value || '—').replace(' · 本地模拟','')));
         row.append(detail);
-        if (['energy','power'].includes(measure?.[0])) row.append(button('趋势',()=>showMeter(dev)));
+        if (['energy','power'].includes(measure?.[0])) row.append(button('趋势',()=>showMeter(dev, ha)));
         const model = dev.kind === 'furniture' ? dev.object : getDeviceModel(dev.id);
         if (model?.visible && (model.userData.entityId || dev.roleEntityIds?.length)) row.append(button('定位',()=>{
           if (!ready()) return;
@@ -225,16 +221,21 @@ export function initHomeHub(runner) {
     updateMode();
     footer.append(toggle);
   } else footer.append(node('small','家庭账号 · 仅控制'));
-  $('ui-device-count').onclick = open;
-  $('room-deck-status').onclick = () => {
+  $('ui-device-count').addEventListener('click', open, { signal });
+  $('room-deck-status').addEventListener('click', () => {
     $('room-deck-dialog').close();
     open();
-  };
+  }, { signal });
   let frame;
   function schedule() {
     if (!frame) frame=requestAnimationFrame(()=>{ frame=null; refresh(); });
   }
-  for (const event of ['deviceviewschange','floor-metadata-change','device-edit-mode-change']) document.addEventListener(event,schedule);
-  ha.onState(schedule);
-  ha.onStatus(schedule);
+  for (const event of ['deviceviewschange','floor-metadata-change','device-edit-mode-change']) document.addEventListener(event, schedule, { signal });
+  const offState = ha.onState(schedule), offStatus = ha.onStatus(schedule);
+  return () => {
+    offState();
+    offStatus();
+    if (frame) cancelAnimationFrame(frame);
+    hub.remove();
+  };
 }
