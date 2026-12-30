@@ -1,79 +1,8 @@
 import { WALL_H } from '../../core/constants.js';
 import { SENSOR_ICON_KEYS } from '../../core/glyph-paths.js';
 
-const groups = [
-  { id: 'ceiling-light', category: 'lighting', type: 'light', name: '吸顶灯', mount: 'ceiling', icon: '◉' },
-  { id: 'downlight', category: 'lighting', type: 'light', name: '筒灯', mount: 'ceiling', icon: '◎' },
-  { id: 'pendant-light', category: 'lighting', type: 'light', name: '吊灯', mount: 'ceiling', icon: '♧' },
-  { id: 'light-strip', category: 'lighting', type: 'light', name: '灯带', mount: 'ceiling', icon: '━' },
-  { id: 'table-lamp', category: 'lighting', type: 'light', name: '台灯', mount: 'floor', height: .75, lightY: .28, icon: '☀' },
-  { id: 'temperature-sensor', category: 'sensors', type: 'sensor', name: '温湿度传感器', height: 1.5, icon: '°' },
-  { id: 'motion-sensor', category: 'sensors', type: 'binary_sensor', name: '人体传感器', height: 2.2, icon: '◔' },
-  { id: 'contact-sensor', category: 'sensors', type: 'binary_sensor', name: '门磁传感器', height: 2, icon: '▯' },
-  { id: 'smoke-sensor', category: 'sensors', type: 'binary_sensor', name: '烟雾传感器', mount: 'ceiling', icon: '◌' },
-  // Utility meters read several HA entities each; see metric-device.js.
-  { id: 'electricity-meter', category: 'sensors', type: 'sensor', name: '电费', height: 1.5, icon: '⚡' },
-  { id: 'gas-meter', category: 'sensors', type: 'sensor', name: '燃气费', height: 1.5, icon: '⚱' },
-  { id: 'air-quality-monitor', category: 'sensors', type: 'sensor', name: '空气质量', height: 1.5, icon: '≋' },
-  { id: 'bath-heater', category: 'appliances', type: 'switch', name: '浴霸', mount: 'ceiling', icon: '▤' },
-  // Kitchen/bathroom heaters hang on the wall with a custom mounting height.
-  { id: 'gas-water-heater', category: 'appliances', type: 'switch', name: '燃气热水器', mount: 'wall', height: 1.6, icon: '♨' },
-  { id: 'electric-water-heater', category: 'appliances', type: 'switch', name: '电热水器', mount: 'wall', height: 1.9, icon: '♨' },
-  { id: 'horizontal-water-heater', category: 'appliances', type: 'switch', name: '横式电热水器', mount: 'wall', height: 1.9, icon: '♨' },
-  { id: 'air-purifier', category: 'appliances', type: 'fan', name: '空气净化器', mount: 'floor', height: 0, icon: '▧' },
-  { id: 'exhaust-fan', category: 'appliances', type: 'fan', name: '换气扇', mount: 'ceiling', icon: '✣' },
-  { id: 'smart-plug', category: 'appliances', type: 'switch', name: '智能插座', mount: 'wall', height: .3, icon: '⏻' },
-  // Cameras bind the camera domain; doorbells are recognized by name.
-  { id: 'camera', category: 'appliances', type: 'camera', name: '摄像头', mount: 'wall', height: 1.9, icon: '⦿' },
-  // Countertop purifier: TDS/filter readings via metric bindings, power via switch.
-  { id: 'water-purifier', category: 'appliances', type: 'switch', name: '净水器', mount: 'floor', height: 0, icon: '◆' },
-  // Kitchen gas concentration plus an optional work-state entity.
-  { id: 'gas-safety-sensor', category: 'sensors', type: 'sensor', name: '燃气安全', height: 1.5, icon: '⌁' },
-  { id: 'water-leak-sensor', category: 'sensors', type: 'binary_sensor', name: '水浸传感器', mount: 'floor', height: 0, icon: '≈' },
-  { id: 'climate-sensor', category: 'sensors', type: 'sensor', name: '温湿度一体', height: 1.5, icon: '∋' },
-];
-
-export const DEVICE_MODEL_Y_BOUNDS = Object.freeze({
-  'ceiling-light-white': [-.09, 0], 'downlight-white': [-.055, 0],
-  'pendant-light-white': [-.71, 0], 'light-strip-white': [-.053, 0],
-  'table-lamp-white': [0, .45],
-  'temperature-sensor-white': [-.046, .046], 'motion-sensor-white': [-.048, .048],
-  'contact-sensor-white': [-.045, .045], 'smoke-sensor-white': [-.062, 0],
-  'bath-heater-white': [-.095, 0], 'air-purifier-white': [0, .64],
-  // Wall-mounted heaters straddle their mounting point (y=0 is the shell centre),
-  // so a custom installation height never pushes them through floor or ceiling.
-  // Gas: flue collar tops out at +.275; electric: tank ±.35 plus the drain
-  // stubs reaching -.43 below it.
-  'gas-water-heater-white': [-.275, .275], 'electric-water-heater-white': [-.43, .35],
-  'horizontal-water-heater-white': [-.265, .185], // 37 cm tank plus an 8 cm inlet below.
-  'exhaust-fan-white': [-.07, 0], 'smart-plug-white': [-.043, .043],
-  'electricity-meter-white': [-.057, .052], 'gas-meter-white': [-.057, .057],
-  'air-quality-monitor-white': [-.048, .048], 'camera-white': [-.042, .042],
-  'gas-safety-sensor-white': [-.05, .05], 'water-leak-sensor-white': [0, .024],
-  'climate-sensor-white': [-.045, .045], 'water-purifier-white': [0, .434],
-});
-export const DEVICE_MODELS = Object.freeze(groups.map(({ id: groupId, name: groupName, ...spec }) => {
-  const id = groupId + '-white';
-  const model = { ...spec, id, groupId, groupName, name: '基础白模' + groupName, variant: '基础白模' };
-  // Ceiling lights cast down from the mounting point; table/floor lamps
-  // declare their emitter height above the base via lightY.
-  if (spec.type === 'light') {
-    const [min, max] = DEVICE_MODEL_Y_BOUNDS[id];
-    model.lightDrop = spec.lightY != null ? -spec.lightY : spec.mount === 'ceiling' ? .025 - min : .025 - max;
-  }
-  return model;
-}));
-
-// Only known legacy IDs are aliases. Never offer them as additional choices.
-const byId = new Map(DEVICE_MODELS.flatMap(model => [[model.id, model], [model.groupId, model]]));
-byId.set('pendant-light-oak', byId.get('pendant-light'));
-byId.set('temperature-sensor-oak', byId.get('temperature-sensor'));
-export const deviceModel = id => byId.get(id) ?? null;
-
-export function isWaterHeater(device) {
-  const group = deviceModel(device?.modelId)?.groupId;
-  return group === 'gas-water-heater' || group === 'electric-water-heater' || group === 'horizontal-water-heater';
-}
+import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceModel } from './registry.js';
+export { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceModel, isWaterHeater } from './registry.js';
 
 // Remove arithmetic noise (e.g. 2.4 - .275 * 1.8) without rounding a
 // scaled model's physical mounting limits to the nearest centimetre.
@@ -125,7 +54,8 @@ export function templateHeight(template, floorHeight) {
 export const isRelayLight = device => device?.type === 'light' && device.entityId?.startsWith('switch.');
 
 export function deviceBindingDomains(device) {
-  if (device.type === 'switch' && isWaterHeater(device)) return ['water_heater', 'switch', 'input_boolean'];
+  const model = deviceModel(device.modelId);
+  if (model?.domains && model.type === device.type) return model.domains;
   if (device.type === 'light') return ['light', 'switch'];
   if (['sensor', 'binary_sensor'].includes(device.type)) return ['sensor', 'binary_sensor'];
   return ({ switch: ['switch', 'input_boolean'], cover: ['cover'], fan: ['fan'], climate: ['climate'], scene: ['scene', 'script'], camera: ['camera'] })[device.type] || [];

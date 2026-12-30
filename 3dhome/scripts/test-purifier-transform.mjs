@@ -3,7 +3,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceInstallationRange } from '../js/domain/devices/device-presentation.js';
 import { cachedModel } from '../js/renderer/geometry/model-parts.js';
-import { whiteDevices } from '../js/devices/models/white-devices.js';
+import { whiteDevices } from '../js/devices/registry.js';
 import { applySelectionResize, captureSelectionResize } from '../js/editor/transform/selection-resize.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 

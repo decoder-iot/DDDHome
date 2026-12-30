@@ -43,12 +43,7 @@ function variant({ type, deviceClass, modelId, unit, name, entityId }, { hvacMod
     // controls and service calls still follow the entity's capabilities.
     if (isFloorHeater({ name, entityId }, hvacModes) || /暖气|温控器|恒温器/.test(name)) return 'thermostat';
   }
-  if (type === 'light') {
-    if (modelId === 'table-lamp') return 'table-lamp';
-    if (modelId === 'light-strip') return 'strip';
-    if (modelId === 'ceiling-light') return 'ceiling';
-    if (modelId === 'downlight') return 'spot';
-  }
+  if (type === 'light' && model?.card) return model.card;
   if (type === 'sensor') {
     if (deviceClass === 'humidity' || (!deviceClass && /湿度/.test(name))) return 'humidity';
     if (deviceClass === 'temperature' || /℃|°C|°F|℉/.test(unit || '')) return 'temperature';
@@ -131,8 +126,7 @@ function installStepper(input) {
 }
 
 const titles = { light: '灯光调节', fan: '风量调节', cover: '开合控制', switch: '电源控制',
-  'table-lamp': '台灯调节', 'gas-water-heater': '燃气热水器', 'electric-water-heater': '电热水器',
-  'horizontal-water-heater': '横式电热水器',
+  'table-lamp': '台灯调节',
   climate: '空调温控', scene: '场景控制', sensor: '实时读数', binary_sensor: '感应状态',
   'electricity-meter': '电费', 'gas-meter': '燃气费', 'air-quality-monitor': '空气质量',
   'gas-safety-sensor': '燃气安全', 'climate-sensor': '温湿度', camera: '摄像头',
@@ -712,7 +706,7 @@ export function renderDeviceCard(panel, dev, caps, enabled, client) {
   const [value, caption] = description(dev, caps, kind, attrs);
   const title = kind === 'rollerBlind' ? '卷帘控制' : blind ? '百叶控制' : kind === 'thermostat' ? (isFloorHeater(dev, caps.hvacModes) ? '地暖温控' : '温度调节')
     : kind === 'camera' && isDoorbell(dev, attrs) ? '可视门铃'
-    : dev.entityId?.startsWith('script.') ? '脚本控制' : titles[kind] || titles[dev.type];
+    : dev.entityId?.startsWith('script.') ? '脚本控制' : titles[kind] || deviceModel(dev.modelId)?.cardTitle || titles[dev.type];
   setText(find('.card-heading h3'), title);
   const status = find('.card-state');
   const moving = dev.type === 'cover' && ({ opening: '打开中', closing: '关闭中' })[entity?.state];

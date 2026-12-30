@@ -1,6 +1,7 @@
 import { matchesDevicePreviewLayer, matchesPreviewLayer } from './device-organization.js';
 import { containsPoint, deviceArea } from '../areas/areas.js';
-import { deviceModel, isRelayLight, isWaterHeater } from './device-presentation.js';
+import { deviceModel, isRelayLight } from './device-presentation.js';
+import { allowsBatchControl } from './registry.js';
 import { computeMetricView } from './metric-device.js';
 
 // Build from the entire current floor, before filtering by room, layer or
@@ -8,9 +9,9 @@ import { computeMetricView } from './metric-device.js';
 export function batchControlFilter(floorDevices) {
   const protectedIds = new Set();
   for (const dev of floorDevices) {
-    if (dev?.entityId && isWaterHeater(dev)) protectedIds.add(dev.entityId);
+    if (dev?.entityId && !allowsBatchControl(dev)) protectedIds.add(dev.entityId);
   }
-  return dev => !isWaterHeater(dev) && !protectedIds.has(dev.entityId);
+  return dev => allowsBatchControl(dev) && !protectedIds.has(dev.entityId);
 }
 
 /** One logical control per bound entity within a floor. Local models stay independent. */

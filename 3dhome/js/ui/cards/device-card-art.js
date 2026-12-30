@@ -1,5 +1,7 @@
 // Local SVG artwork: only static geometry is injected. Names and HA values
 // are text nodes outside the drawing. Gradients are scoped to each panel.
+import { deviceViews } from '../../devices/views.js';
+
 const drawings = {};
 
 drawings.light = `
@@ -59,38 +61,6 @@ drawings.strip = `
     <path d="${ribbon}" stroke="currentColor" stroke-width="16"/>
     <path d="${ribbon}" stroke="#fff" stroke-width="6" stroke-dasharray="5 9"/>
   </g>`;
-
-drawings['table-lamp'] = `
-  <ellipse cx="150" cy="184" rx="60" ry="12" fill="url(#@metal)"/>
-  <ellipse cx="150" cy="178" rx="60" ry="12" fill="url(#@shell)"/>
-  <rect x="144" y="82" width="12" height="98" rx="5" fill="url(#@shell)"/>
-  <path d="M109 38Q150 24 191 38L220 109H80Z" fill="url(#@shell)"/>
-  <ellipse cx="150" cy="109" rx="70" ry="13" fill="url(#@edge)"/>
-  <ellipse cx="150" cy="110" rx="62" ry="9" fill="#fff1cf"/>
-  <ellipse cx="150" cy="115" rx="88" ry="35" fill="url(#@bloom)" opacity="var(--lamp-glow)"/>`;
-
-drawings['gas-water-heater'] = `
-  <rect x="130" y="9" width="40" height="24" rx="5" fill="url(#@edge)"/>
-  <rect x="90" y="21" width="120" height="166" rx="14" fill="url(#@shell)"/>
-  <rect x="94" y="24" width="106" height="160" rx="12" fill="url(#@shell)"/>
-  <rect x="118" y="47" width="59" height="20" rx="6" fill="url(#@dark)"/>
-  <path d="M132 57h30" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
-  <path d="M109 159h76" stroke="#687b8c" stroke-width="7" stroke-linecap="round"/>
-  <circle cx="180" cy="159" r="3" fill="currentColor"/>`;
-
-drawings['electric-water-heater'] = `
-  <path d="M128 167v26m44-26v26" stroke="url(#@metal)" stroke-width="9" stroke-linecap="round"/>
-  <rect x="99" y="15" width="102" height="163" rx="35" fill="url(#@shell)"/>
-  <path d="M108 37q41 14 84 0M111 163q39 13 78 0" stroke="#708699" stroke-width="2" opacity=".5"/>
-  <rect x="123" y="126" width="54" height="23" rx="8" fill="url(#@dark)"/>
-  <path d="M136 138h28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>`;
-
-drawings['horizontal-water-heater'] = `
-  <rect x="145.5" y="150" width="9" height="26" rx="3" fill="url(#@metal)"/>
-  <rect x="42" y="54" width="216" height="100" rx="22" fill="url(#@shell)"/>
-  <path d="M58 62q-8 42 0 84M242 62q8 42 0 84" stroke="#708699" stroke-width="2" opacity=".5"/>
-  <rect x="115" y="116" width="70" height="20" rx="6" fill="url(#@dark)"/>
-  <path d="M136 126h28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>`;
 
 drawings.switch = `
   <rect x="81" y="26" width="138" height="174" rx="26" fill="url(#@metal)"/>
@@ -283,48 +253,6 @@ const curtain = roller => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
   <rect x=".75" y=".75" width="376.5" height="178.5" rx="12.25" stroke="#839f9e" stroke-opacity=".58" stroke-width="1.5"/>
 </svg>`;
 
-drawings['bath-heater'] = `
-  <rect x="18" y="52" width="264" height="134" rx="18" fill="url(#@metal)"/>
-  <rect x="18" y="42" width="264" height="132" rx="18" fill="url(#@shell)" stroke="#d5e2f0"/>
-  <rect x="30" y="54" width="108" height="108" rx="10" fill="#ebf5ff" stroke="#738aa2"/>
-  <rect class="lamp-radiance" x="30" y="54" width="108" height="108" rx="10" fill="#ffdfab"/>
-  <rect x="149" y="54" width="120" height="73" rx="9" fill="url(#@dark)"/>
-  <path d="M157 63h104m-104 11h104m-104 11h104m-104 11h104m-104 11h104m-104 11h104" stroke="#acbfce" stroke-width="5" stroke-linecap="round"/>
-  <rect x="149" y="134" width="120" height="28" rx="9" fill="url(#@metal)"/>
-  <rect x="153" y="139" width="112" height="13" rx="5" fill="url(#@shell)"/>`;
-
-drawings['air-purifier'] = `
-  <rect x="91" y="42" width="118" height="156" rx="22" fill="url(#@shell)" stroke="url(#@edge)"/>
-  <path d="M91 113q59 15 118 0" stroke="#849aaf" stroke-width="2"/>
-  <path d="M102 127v45m12-43v48m12-46v49m12-48v49m12-49v49m12-49v49m12-50v49m12-51v48m12-50v45" stroke="#71869a" stroke-linecap="round" stroke-width="5"/>
-  <rect x="91" y="13" width="118" height="52" rx="23" fill="url(#@shell)" stroke="#ecf4fc"/>
-  <g transform="translate(150 39) scale(1 .43)">
-    <circle r="48" fill="url(#@dark)"/>
-    <circle r="32" fill="none" stroke="#b4c7db" stroke-width="29" stroke-dasharray="3 4"/>
-    <circle r="14" fill="url(#@shell)"/>
-  </g>
-  <circle cx="150" cy="90" r="17" fill="url(#@dark)"/>
-  <circle class="lamp-radiance" cx="150" cy="90" r="12" stroke="currentColor" stroke-width="2.5"/>`;
-
-drawings['exhaust-fan'] = `
-  <rect x="55" y="19" width="190" height="184" rx="22" fill="url(#@metal)"/>
-  <rect x="55" y="10" width="190" height="184" rx="22" fill="url(#@shell)" stroke="#d6e5fa"/>
-  <g transform="translate(80 32)">
-    <circle cx="70" cy="70" r="78" fill="url(#@dark)" stroke="#71889d" stroke-width="5"/>
-    <g class="fan-rotor">
-      ${Array.from({ length: 5 }, (_, i) => `<path transform="rotate(${72 * i} 70 70)" d="M63 58Q76 37 52 15C43 2 117 -5 94 34L77 60Z" fill="url(#@shell)"/>`).join('')}
-    </g>
-    <circle cx="70" cy="70" r="55" stroke="#c4d3df" stroke-width="3"/>
-    <circle cx="70" cy="70" r="20" fill="url(#@shell)" stroke="url(#@edge)"/>
-  </g>`;
-
-drawings['smart-plug'] = `
-  <rect x="63" y="30" width="174" height="174" rx="21" fill="url(#@metal)"/>
-  <rect x="63" y="21" width="174" height="174" rx="21" fill="url(#@shell)" stroke="#ebf3ff"/>
-  <path d="M128 52v19m44-19v19m-22 12v18m-34 31 10-17m58 17-10-17" stroke="#22354b" stroke-linecap="round" stroke-width="9"/>
-  <rect x="122" y="155" width="56" height="16" rx="8" fill="url(#@metal)"/>
-  <circle cx="191" cy="163" r="4" fill="#31465d"/><circle class="lamp-radiance" cx="191" cy="163" r="4" fill="currentColor"/>`;
-
 drawings.climate = `
   <rect x="35" y="44" width="230" height="91" rx="18" fill="url(#@metal)"/>
   <rect x="35" y="40" width="230" height="87" rx="16" fill="url(#@shell)" stroke="#d6e5fa"/>
@@ -399,108 +327,6 @@ drawings.smoke = `
 // Utility bills and air quality read like metering instruments: a wall plate,
 // a numeric LCD and the utility's own pictogram. Live values stay outside the
 // drawing as text nodes, matching every other card.
-drawings['electricity-meter'] = `
-  <rect x="34" y="24" width="232" height="140" rx="16" fill="url(#@metal)"/>
-  <rect x="34" y="16" width="232" height="138" rx="15" fill="url(#@shell)" stroke="#d6e5fa"/>
-  <rect x="46" y="28" width="208" height="102" rx="9" fill="url(#@dark)" stroke="url(#@edge)" stroke-width="2"/>
-  <rect x="58" y="40" width="128" height="44" rx="5" fill="#0b1c2e"/>
-  <path d="M96 44l-18 26h13l-4 18 21-28H95Z" fill="url(#@tint)"/>
-  <path d="M96 44l-18 26h13l-4 18 21-28H95Z" fill="currentColor" fill-opacity=".85"/>
-  <path d="M198 44h42M198 56h30M198 68h36" stroke="#9db4cc" stroke-width="4" stroke-linecap="round"/>
-  <path d="M58 100h60M58 114h96" stroke="#7e97b3" stroke-width="7" stroke-linecap="round"/>
-  <circle cx="228" cy="108" r="9" fill="#12233a" stroke="#5d7690" stroke-width="2"/>
-  <path class="lamp-radiance" d="M228 101v14m-6-11 4 8m8-8-4 8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
-  <rect x="66" y="138" width="168" height="8" rx="4" fill="url(#@metal)"/>
-  <path d="M150 164c0 22-38 22-38 0s38-22 38 0Z" fill="url(#@bloom)" opacity=".5"/>`;
-
-drawings['gas-meter'] = `
-  <rect x="40" y="22" width="220" height="142" rx="16" fill="url(#@metal)"/>
-  <rect x="40" y="14" width="220" height="140" rx="15" fill="url(#@shell)" stroke="#d6e5fa"/>
-  <rect x="52" y="26" width="196" height="100" rx="9" fill="url(#@dark)" stroke="url(#@edge)" stroke-width="2"/>
-  <rect x="64" y="38" width="120" height="40" rx="5" fill="#0b1c2e"/>
-  <path d="M108 42c7 8 15 13 15 21a15 15 0 0 1-30 0c0-4 2-8 5-12 1 4 3 6 6 7-2-6-1-13 4-16Z" fill="currentColor" fill-opacity=".9"/>
-  <path d="M196 42h40M196 54h28M196 66h34" stroke="#9db4cc" stroke-width="4" stroke-linecap="round"/>
-  <path d="M64 96h56M64 110h88" stroke="#7e97b3" stroke-width="7" stroke-linecap="round"/>
-  <rect x="58" y="134" width="54" height="12" rx="5" fill="url(#@metal)"/>
-  <rect x="188" y="134" width="54" height="12" rx="5" fill="url(#@metal)"/>
-  <path class="lamp-radiance" d="M150 168c0 18-32 18-32 0s32-18 32 0Z" fill="url(#@bloom)" opacity=".55"/>`;
-
-drawings['air-quality-monitor'] = `
-  <rect x="70" y="10" width="160" height="166" rx="34" fill="url(#@metal)"/>
-  <rect x="70" y="2" width="160" height="164" rx="33" fill="url(#@shell)" stroke="#d6e5fa"/>
-  <rect x="84" y="16" width="132" height="136" rx="24" fill="url(#@dark)" stroke="url(#@edge)" stroke-width="2"/>
-  <g transform="translate(150 76)"><g class="fan-rotor">
-    <circle r="44" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="2" stroke-dasharray="3 6"/>
-    <circle r="30" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="2.4" stroke-dasharray="2 7"/>
-    <circle r="7" fill="currentColor" fill-opacity=".85"/>
-    <path d="M0-7C-6-26 18-34 22-16 10-16 4-12 0-7Z" fill="currentColor" fill-opacity=".65"/>
-    <path d="M7 0C26-6 34 18 16 22 16 10 12 4 7 0Z" fill="currentColor" fill-opacity=".65"/>
-    <path d="M0 7C6 26-18 34-22 16-10 16-4 12 0 7Z" fill="currentColor" fill-opacity=".65"/>
-    <path d="M-7 0C-26 6-34-18-16-22c0 12 4 18 9 22Z" fill="currentColor" fill-opacity=".65"/>
-  </g></g>
-  <path d="M104 132h92M104 146h64" stroke="#7e97b3" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="196" cy="139" r="5" fill="currentColor" fill-opacity=".8"/>`;
-
-drawings['camera'] = `
-  <rect x="58" y="18" width="184" height="150" rx="30" fill="url(#@metal)"/>
-  <rect x="58" y="10" width="184" height="148" rx="29" fill="url(#@shell)" stroke="#d6e5fa"/>
-  <circle cx="150" cy="84" r="56" fill="url(#@dark)" stroke="url(#@edge)" stroke-width="3"/>
-  <circle cx="150" cy="84" r="42" fill="#0a1826"/>
-  <circle cx="150" cy="84" r="30" fill="url(#@dark)" stroke="#3c577233" stroke-width="8"/>
-  <circle cx="150" cy="84" r="17" fill="#050d18"/>
-  <path d="M150 67a17 17 0 0 1 14 26" stroke="#9fd4ff" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="150" cy="84" r="7" fill="url(#@tint)"/>
-  <circle cx="150" cy="84" r="3.4" fill="#eaf6ff"/>
-  <path d="M96 44a64 64 0 0 1 34-18" stroke="#cfe2f5" stroke-width="3" stroke-linecap="round" opacity=".7"/>
-  <circle cx="196" cy="52" r="5" fill="#132538" stroke="#5d7690" stroke-width="2"/>
-  <circle class="lamp-radiance" cx="196" cy="52" r="4" fill="currentColor"/>
-  <path d="M116 132h68M126 146h48" stroke="#7e97b3" stroke-width="6" stroke-linecap="round"/>
-  <ellipse cx="150" cy="188" rx="88" ry="12" fill="url(#@bloom)" opacity=".4"/>`;
-
-drawings['gas-safety-sensor'] = `
-  <rect x="64" y="20" width="172" height="148" rx="26" fill="url(#@metal)"/>
-  <rect x="64" y="12" width="172" height="146" rx="25" fill="url(#@shell)" stroke="#d6e5fa"/>
-  <circle cx="150" cy="85" r="58" fill="url(#@dark)" stroke="url(#@edge)" stroke-width="3"/>
-  ${Array.from({ length: 7 }, (_, i) => `<path d="M112 ${55 + i * 9}h76" stroke="#7e97b3" stroke-width="4" stroke-linecap="round" opacity="${0.9 - i * 0.08}"/>`).join('')}
-  <path d="M150 52c9 10 18 16 18 26a18 18 0 0 1-36 0c0-6 3-11 7-16 1 5 4 8 8 9-2-5-1-12 3-19Z" fill="currentColor" fill-opacity=".9"/>
-  <circle cx="204" cy="52" r="6" fill="#132538" stroke="#5d7690" stroke-width="2"/>
-  <circle class="lamp-radiance" cx="204" cy="52" r="5" fill="currentColor"/>
-  <path d="M118 152h64" stroke="#7e97b3" stroke-width="6" stroke-linecap="round"/>`;
-
-drawings['water-leak-sensor'] = `
-  <ellipse cx="150" cy="176" rx="96" ry="14" fill="url(#@shadow)"/>
-  <path d="M226 168a76 20 0 0 0-152 0" stroke="url(#@edge)" stroke-width="3" fill="none"/>
-  <path d="M74 168v-34a76 34 0 0 1 152 0v34Z" fill="url(#@shell)" stroke="url(#@edge)" stroke-width="3"/>
-  <ellipse cx="150" cy="134" rx="76" ry="34" fill="url(#@shell)"/>
-  <ellipse cx="150" cy="130" rx="56" ry="24" fill="url(#@dark)" stroke="url(#@edge)" stroke-width="2"/>
-  <path d="M96 128q18-16 40-14M164 140q26 2 40-10" stroke="#9db4cc" stroke-width="3" stroke-linecap="round" opacity=".7"/>
-  <path d="M150 92c5 6 11 10 11 16a11 11 0 0 1-22 0c0-4 2-7 4-10 1 3 2 4 5 5-1-3-1-7 2-11Z" fill="currentColor" fill-opacity=".9"/>
-  <g class="presence"><circle cx="118" cy="130" r="14" fill="url(#@bloom)" opacity=".55"/><circle cx="118" cy="130" r="4" fill="#fff"/></g>
-  <path d="M64 176q10 6 20 0t20 0q10 6 20 0" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/>`;
-
-drawings['climate-sensor'] = `
-  <rect x="80" y="20" width="140" height="150" rx="24" fill="url(#@metal)"/>
-  <rect x="80" y="12" width="140" height="148" rx="23" fill="url(#@shell)" stroke="#d6e5fa"/>
-  <path d="M118 138V64a16 16 0 0 1 32 0v74a26 26 0 1 1-32 0Z" fill="url(#@dark)" stroke="url(#@edge)" stroke-width="2.5"/>
-  <path d="M134 74v70" stroke="currentColor" stroke-width="11" stroke-linecap="round"/>
-  <circle cx="134" cy="148" r="15" fill="currentColor"/>
-  <path d="M125 145q3-8 11-9" stroke="#fffbf0" stroke-width="3.4" stroke-linecap="round" opacity=".85"/>
-  <path d="M170 44a30 30 0 0 1 30 30c0 12-9 19-14 24-4 4-6 8-6 14h-20c0-11 3-17 9-23 6-7 11-10 11-15a10 10 0 0 0-20 0Z" fill="url(#@tint)" fill-opacity=".3" stroke="currentColor" stroke-width="3"/>
-  <path d="M168 132h24M172 144h16" stroke="#7e97b3" stroke-width="5" stroke-linecap="round"/>`;
-
-drawings['water-purifier'] = `
-  <rect x="92" y="72" width="116" height="118" rx="18" fill="url(#@metal)"/>
-  <rect x="92" y="64" width="116" height="116" rx="17" fill="url(#@shell)" stroke="#d6e5fa"/>
-  <rect x="104" y="78" width="92" height="88" rx="10" fill="url(#@dark)" stroke="url(#@edge)" stroke-width="2"/>
-  <path d="M116 94h68M116 106h52M116 118h68" stroke="#7e97b3" stroke-width="5" stroke-linecap="round" opacity=".75"/>
-  <path d="M150 168c14 0 26 9 26 21H124c0-12 12-21 26-21Z" fill="url(#@tint)" fill-opacity=".35"/>
-  <rect x="104" y="30" width="92" height="26" rx="12" fill="url(#@shell)" stroke="#d6e5fa"/>
-  <rect x="116" y="36" width="68" height="14" rx="7" fill="url(#@dark)"/>
-  <path d="M128 43h34" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".8"/>
-  <path d="M196 44h26l8 8v10h-18l-6-6" stroke="url(#@shell)" stroke-width="7" fill="none" stroke-linecap="round"/>
-  <path d="M222 66q8 4 0 8" stroke="#9fd4ff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>
-  <ellipse cx="150" cy="196" rx="66" ry="9" fill="url(#@bloom)" opacity=".45"/>`;
-
 drawings.binary_sensor = `
   <path d="M150 16q37 26 76 27v58q0 66-76 100-76-34-76-100V43q39-1 76-27Z" fill="url(#@dark)" stroke="url(#@shell)" stroke-width="4"/>
   <path d="M150 32q28 19 60 23v46q0 56-60 83-60-27-60-83V55q32-4 60-23Z" stroke="currentColor" fill="url(#@tint)" fill-opacity=".23"/>
@@ -522,7 +348,7 @@ export function deviceArt(kind, panelId) {
   if (kind === 'cover' || kind === 'rollerBlind' || kind === 'fan') {
     return (kind === 'fan' ? fan : curtain(kind === 'rollerBlind')).replaceAll('@', panelId + '-art-');
   }
-  const drawing = drawings[kind] || drawings.switch;
+  const drawing = deviceViews[kind]?.art || drawings[kind] || drawings.switch;
   return `<svg viewBox="0 0 300 222" fill="none" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="@shell" x2=".85" y2="1">

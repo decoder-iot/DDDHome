@@ -5,7 +5,7 @@ import { deviceModel, deviceScaleYLimit } from '../domain/devices/device-present
 import { deviceArea, followsPosition } from '../domain/areas/areas.js';
 import { renderedLightRgb } from '../domain/devices/light-color.js';
 import { cachedModel } from '../renderer/geometry/model-parts.js';
-import { whiteDevices } from './models/white-devices.js';
+import { whiteDevices } from './registry.js';
 import { WALL_H } from '../core/constants.js';
 
 const models = new Map();
