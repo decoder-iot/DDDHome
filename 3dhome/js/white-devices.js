@@ -52,6 +52,21 @@ function strip() {
   return root;
 }
 
+// Table lamp for desks and cabinets. Origin is the base plane so the same
+// shell works on a floor, tabletop or cabinet at any custom installation
+// height; the shade diffuser is the live light emitter.
+function tableLamp() {
+  const root = group();
+  turned(root, mist, [[0, 0], [.08, 0], [.09, .008], [.09, .02], [.082, .026], [0, .026]], 40);
+  cyl(root, pearl, .011, .014, .274, 0, .163, 0, 20);
+  // Wide open shade mouth faces down toward the desk; the diffuser sits
+  // just inside the mouth so the lamp lights the surface below.
+  turned(root, pearl, [[.102, .3], [.11, .3], [.11, .312], [.058, .44], [.052, .45],
+    [.042, .45], [.048, .435], [.098, .312], [.098, .3], [.102, .3]], 40);
+  diffuser(turned(root, white, [[0, .302], [.098, .302], [.098, .312], [0, .312]], 40));
+  return root;
+}
+
 // Wall sensors face +Z. Keep the temperature display symbolic: the live
 // reading belongs to the device label, not the model.
 function temperature() {
@@ -292,6 +307,7 @@ function waterPurifier() {
 export const whiteDevices = new Map([
   ['ceiling-light-white', ceiling], ['downlight-white', downlight],
   ['pendant-light-white', pendant], ['light-strip-white', strip],
+  ['table-lamp-white', tableLamp],
   ['temperature-sensor-white', temperature], ['motion-sensor-white', motion],
   ['contact-sensor-white', contact], ['smoke-sensor-white', smoke],
   ['bath-heater-white', bathHeater], ['air-purifier-white', airPurifier],

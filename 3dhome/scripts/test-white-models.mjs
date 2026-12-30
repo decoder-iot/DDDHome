@@ -113,14 +113,14 @@ const metricModels = { 'electricity-meter': 1.5, 'gas-meter': 1.5, 'air-quality-
   'gas-safety-sensor': 1.5, 'climate-sensor': 1.5 };
 
 test('white devices match real mount bounds and have isolated light emitters', () => {
-  assert.equal(DEVICE_MODELS.length, 20);
+  assert.equal(DEVICE_MODELS.length, 21);
   assert.deepEqual(new Set(DEVICE_MODELS.map(v => v.id)), new Set(whiteDevices.keys()));
   for (const model of DEVICE_MODELS) {
-    const { id, groupId, groupName, name, type, mount, category, lightDrop } = model;
+    const { id, groupId, groupName, name, type, mount, category, lightDrop, lightY } = model;
     assert.equal(deviceModel(groupId), model, 'legacy device IDs resolve to white models');
     assert.equal(id, groupId + '-white');
     assert.equal(name, '基础白模' + groupName);
-    const wallHeight = { 'temperature-sensor': 1.5, 'motion-sensor': 2.2, 'contact-sensor': 2, 'water-leak-sensor': 0, ...metricModels }[groupId];
+    const wallHeight = { 'temperature-sensor': 1.5, 'motion-sensor': 2.2, 'contact-sensor': 2, 'water-leak-sensor': 0, 'table-lamp': .75, ...metricModels }[groupId];
     const appliance = appliances[groupId];
     if (appliance) {
       assert.equal(category, 'appliances');
@@ -139,7 +139,7 @@ test('white devices match real mount bounds and have isolated light emitters', (
     near(box.min.y, min, id);
     near(box.max.y, max, id);
     if (mount === 'ceiling') near(box.max.y, 0, id);
-    if (type === 'light') near(lightDrop, .025 - min, id);
+    if (type === 'light') near(lightDrop, lightY != null ? -lightY : mount === 'ceiling' ? .025 - min : .025 - max, id);
     near(templateHeight({ modelId: id }, 2.4), appliance?.height ?? wallHeight ?? 2.35, id);
   }
 });
@@ -158,7 +158,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
     'ergonomicChairWhite', 'sinkCabinetWhite', 'barCounterWhite', 'washerDryerWhite', 'curtainWhite',
     'wallCabinetWhite', 'steamOvenWhite', 'dishwasherWhite',
     'rollerBlindWhite', 'fanWhite', ...Object.keys(appliances).map(id => id + '-white'),
-    'pendant-light-white', 'temperature-sensor-white'];
+    'pendant-light-white', 'table-lamp-white', 'temperature-sensor-white'];
   for (const [width, height, hasTouch] of [[1440, 900, false], [768, 1024, true]]) {
     await t.test(width + 'x' + height, async t => {
       const context = await newSQLiteContext(browser, { viewport: { width, height }, hasTouch, reducedMotion: 'reduce' });
@@ -187,7 +187,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       const original = await snapshot(), expected = [];
       assert.deepEqual(original.map(item => item.model), ['sofa', 'sofaOak']);
       const capture = await page.evaluateHandle(async () => (await import('/js/floors.js')).captureCurrentFloorData);
-      for (const [workspace, count] of Object.entries({ furnish: 15, appliances: 16, lighting: 4, sensors: 10 })) {
+      for (const [workspace, count] of Object.entries({ furnish: 15, appliances: 16, lighting: 5, sensors: 10 })) {
         const available = models.filter(m => m.workspace === workspace);
         const choices = available.filter(m => !hasTouch || sample.includes(m.id));
         // The appliance catalog contains both furniture and device-model rows.
@@ -270,7 +270,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
           }
         }
       }
-      assert.equal(expected.length, hasTouch ? sample.length : 78);
+      assert.equal(expected.length, hasTouch ? sample.length : 79);
       const placed = await snapshot();
       assert.deepEqual(placed.slice(0, original.length), original);
       assert.deepEqual(placed.slice(original.length).map(item => item.model), expected);
