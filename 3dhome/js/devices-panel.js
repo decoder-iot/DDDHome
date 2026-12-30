@@ -2,7 +2,7 @@
  * Device control panel + Home Assistant UI binding.
  */
 import { state } from "./state.js";
-import { uniqueByEntity } from './home-logic.js';
+import { batchControlFilter, uniqueByEntity } from './home-logic.js';
 import { registerLightColorSource } from './light-color.js';
 import { toast, $, showConfirm, openExclusivePanel, hidePanel } from "./utils.js";
 import {
@@ -27,7 +27,7 @@ import { openCollectionMemberEditor } from './device-collection-create.js';
 import { showDeviceCatalog } from './device-catalog.js';
 import { attachEntityPicker, refreshEntityPickers } from './entity-picker.js';
 import { syncEditorField, commitEditorField, showFieldError } from './editor-drafts.js';
-import { deviceBindingDomains, deviceModel, DEVICE_TYPE_NAMES, HVAC_MODE_NAMES, isRelayLight, normalizeDevicePresentation, deviceInstallationRange } from './device-presentation.js';
+import { deviceBindingDomains, deviceModel, DEVICE_TYPE_NAMES, HVAC_MODE_NAMES, isRelayLight, normalizeDevicePresentation, deviceInstallationRange, installationMetres } from './device-presentation.js';
 import { bindingOwners, changeBinding } from './entity-bindings.js';
 import { canEditKind } from './canvas-layers.js';
 import { initDeviceInspector, syncDeviceInspector } from './device-inspector.js';
@@ -144,6 +144,8 @@ function syncControlUi(dev) {
     modes.closest('.field').hidden = !caps.hvacModes.length;
     const input = $('device-climate-temperature');
     input.closest('.field').hidden = !caps.temperature;
+    input.closest('.field').querySelector('label').textContent = caps.waterHeater
+      ? '目标水温' + (caps.unit ? ' · ' + caps.unit : '') : '目标温度';
     if (document.activeElement !== input || !enabled) input.value = dev.temperature ?? '';
     if (caps.temperature) Object.assign(input, { min: caps.min, max: caps.max, step: caps.step });
     input.disabled = !enabled || !caps.temperature;
@@ -231,7 +233,9 @@ function fillEntitySelect(dev) {
   if (!sel) return;
   const domains = deviceBindingDomains(dev);
   const hint = sel.closest('.field').querySelector('.field-hint');
-  if (hint) hint.textContent = dev.type === 'light'
+  if (hint) hint.textContent = domains.includes('water_heater')
+    ? '选择热水器（water_heater）可按实体能力调温。普通开关仅支持手动启停，热水器不参与批控。'
+    : dev.type === 'light'
     ? '可绑定灯光（light）或通断器（switch）。通断器仅支持开关，会参与灯光场景。'
     : '搜索兼容实体并确认绑定；控制设备请返回预览';
   const list = ha.status === "connected" ? ha.listEntities(domains) : [];
@@ -257,6 +261,10 @@ function fillEntitySelect(dev) {
     getBindingOwners: () => bindingOwners({ kind: 'device', id: dev.id }),
   });
 }
+
+// Keep scaled mounting limits and previously saved sub-millimetre positions
+// intact, even when the generic numeric field formatter would round them.
+const deviceHeightText = device => String(installationMetres(device.y ?? 0));
 
 export function openPanel(id, { returnToCatalog = false, refreshOnly = false, resetDrafts = false } = {}) {
   if (state.editMode && !canEditKind('device')) return;
@@ -284,7 +292,7 @@ export function openPanel(id, { returnToCatalog = false, refreshOnly = false, re
   const owner = `${state.activeFloorId}:${dev.id}`;
   syncAreaField(dev);
   for (const [field, value] of Object.entries({ 'device-name': dev.name || '',
-    'dev-y': Number(dev.y || 0).toFixed(2), 'device-type': dev.type })) {
+    'dev-y': deviceHeightText(dev), 'device-type': dev.type })) {
     syncEditorField($(field), value, owner, resetDrafts);
   }
   document.querySelectorAll("#control-panel .device-config-only").forEach((el) => {
@@ -392,7 +400,7 @@ async function writeDeviceToHa(dev, payload, previous, version, eventVersion, co
       if (command === 'brightness') data.brightness = payload.brightness;
       if (command === 'kelvin') data.kelvin = Math.min(caps.maxKelvin, Math.max(caps.minKelvin, payload.kelvin));
       await ha.setLight(dev.entityId, data);
-    } else if (dev.type === 'switch') {
+    } else if (dev.type === 'switch' && !caps.waterHeater) {
       await ha.setSwitch(dev.entityId, payload.on);
     } else {
       const value = dev.type === 'cover' ? movement : command === 'speed' ? payload.brightness
@@ -488,6 +496,7 @@ export function controlDevice(id, patch, { delay = 0, command = null, gesture = 
     allowed.on = allowed.brightness > 0;
   }
   if ('kelvin' in patch && caps.kelvin) allowed.kelvin = Math.max(caps.minKelvin, Math.min(caps.maxKelvin, Number(patch.kelvin) || 4000));
+  if (caps.waterHeater && 'temperature' in patch) allowed.temperature = patch.temperature;
   if (dev.type === 'climate') {
     if ('on' in allowed) allowed.hvacMode = allowed.on ? (dev.hvacMode && dev.hvacMode !== 'off' ? dev.hvacMode : caps.hvacModes.find(mode => mode !== 'off') ?? dev.hvacMode) : 'off';
     if ('hvacMode' in patch && caps.hvacModes.includes(patch.hvacMode)) { allowed.hvacMode = patch.hvacMode; allowed.on = patch.hvacMode !== 'off'; }
@@ -500,7 +509,7 @@ export function controlDevice(id, patch, { delay = 0, command = null, gesture = 
     refreshDeviceViews({ save: true });
   }
   const levelCommand = caps.position ? 'position' : caps.speed ? 'speed' : 'brightness';
-  const operation = command || ('kelvin' in allowed ? 'kelvin'
+  const operation = command || ('temperature' in allowed ? 'temperature' : 'kelvin' in allowed ? 'kelvin'
     : 'brightness' in allowed && (gesture || caps.position || !('on' in patch)) ? levelCommand : 'power');
   const completion = changed || command || haWriteTimers.has(controlOwner(dev).id) ? queueHaWrite(dev, previous, delay, operation) : true;
   if (onSettled) Promise.resolve(completion).then(value => onSettled(value !== false));
@@ -534,18 +543,20 @@ function deviceTask(dev, action) {
   });
 }
 
-export function devicePowerTask(dev, on) {
-  return canControl(dev) ? deviceTask(dev, powerAction(dev, on)) : null;
+export function devicePowerTask(dev, on, allowed = batchControlFilter(state.devices)) {
+  return !state.editMode && allowed(dev) && canControl(dev) ? deviceTask(dev, powerAction(dev, on)) : null;
 }
 
-const collectionMemberSignature = members => JSON.stringify(members.map(dev => [dev.id, dev.type, dev.entityId || null]).sort());
+const collectionMemberSignature = (members, allowed) =>
+  JSON.stringify(members.map(dev => [dev.id, dev.type, dev.entityId || null, allowed(dev)]).sort());
 
 export function collectionControlStatus(collectionId) {
   const members = uniqueByEntity(state.devices.filter(device => device.collectionId === collectionId));
-  const available = on => members.filter(dev => canControl(dev) && powerAction(dev, on)).length;
+  const allowed = batchControlFilter(state.devices);
+  const available = on => members.filter(dev => allowed(dev) && canControl(dev) && powerAction(dev, on)).length;
   const onCount = available(true), offCount = available(false);
   const previous = collectionWrites.get(`${state.activeFloorId}:${collectionId}`);
-  return { onCount, offCount, ...(previous?.signature === collectionMemberSignature(members) ? previous : {}) };
+  return { onCount, offCount, ...(previous?.signature === collectionMemberSignature(members, allowed) ? previous : {}) };
 }
 
 export function controlCollectionPower(collectionId, on) {
@@ -559,21 +570,22 @@ export async function controlCollection(collectionId, command, value) {
   const key = `${state.activeFloorId}:${collectionId}`;
   if (collectionWrites.get(key)?.pending) return false;
   const members = uniqueByEntity(state.devices.filter(dev => dev.collectionId === collectionId));
+  const allowed = batchControlFilter(state.devices);
   const on = command === 'power' ? value : undefined;
   let label, targets;
   if (command === 'power') {
     if (typeof on !== 'boolean') return false;
     label = on ? '开启' : '关闭';
-    targets = members.map(dev => devicePowerTask(dev, on)).filter(Boolean);
+    targets = members.map(dev => devicePowerTask(dev, on, allowed)).filter(Boolean);
   } else {
-    const field = collectionFields(members, ha).get(command);
+    const field = collectionFields(members, ha, state.devices).get(command);
     if (!field || (typeof value === 'number' && (value < field.min || value > field.max))) return false;
     label = field.label;
     targets = field.targets.map(item => deviceTask(item.dev, collectionAdjustment(item, command, value))).filter(Boolean);
   }
   if (!targets.length) return false;
   const skipped = members.length - targets.length;
-  const operation = { pending: true, on, signature: collectionMemberSignature(members), text: `正在${label} ${targets.length} 台…` };
+  const operation = { pending: true, on, signature: collectionMemberSignature(members, allowed), text: `正在${label} ${targets.length} 台…` };
   collectionWrites.set(key, operation);
   refreshDeviceViews();
   const results = await Promise.allSettled(targets.map(async run => run()));
@@ -595,7 +607,11 @@ function applyDeviceChange(event) {
   if (input.id === 'dev-y') {
     const range = deviceInstallationRange(dev, state.floorHeight ?? WALL_H);
     if (parseFiniteInput(input.value, range.min, range.max) === null) {
-      showFieldError(input, `此模型的安装高度范围为 ${range.min.toFixed(2)}～${range.max.toFixed(2)} 米`);
+      showFieldError(input, `此模型的安装高度范围为 ${range.min}～${range.max} 米`);
+      return;
+    }
+    if (input.validity.stepMismatch) {
+      showFieldError(input, '安装高度最多保留三位小数');
       return;
     }
   }
@@ -692,7 +708,7 @@ export function initDevicesPanel() {
     if (!dev) return closePanel();
     if (!state.editMode) return syncDeviceVisual(dev);
     syncAreaField(dev);
-    syncEditorField($('dev-y'), Number(dev.y ?? 0).toFixed(2), `${state.activeFloorId}:${dev.id}`);
+    syncEditorField($('dev-y'), deviceHeightText(dev), `${state.activeFloorId}:${dev.id}`);
     fillOrganizationSelects(dev);
   });
   document.addEventListener('deviceorganizationrestore', () => {

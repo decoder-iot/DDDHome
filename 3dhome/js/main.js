@@ -660,7 +660,8 @@ async function bootLayout() {
     preferences, savePreference: rememberPreference,
     subscribeHa: callback => ha.onState(callback), formatLabel, furnitureLabelInfo,
     toggleDevicePower, canControl, openPanel, openFurnitureControls,
-    powerTask: (dev, on) => dev.kind === 'furniture' ? furniturePowerTask(dev.object, on) : devicePowerTask(dev, on),
+    powerTask: (dev, on, allowed) => dev.kind === 'furniture'
+      ? furniturePowerTask(dev.object, on) : devicePowerTask(dev, on, allowed),
   });
   initEditorFavorites();
   initHomeHub(sceneRunner);

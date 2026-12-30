@@ -8,6 +8,7 @@ import { metricSpecFor } from './metric-device.js';
 import { bindDevicePress } from './device-press.js';
 import { initLabelStyleMenu } from './label-style.js';
 import { initRoomPower } from './room-power.js';
+import { isWaterHeater } from './device-presentation.js';
 import { initSceneDeck } from './scene-deck.js';
 import { demoSamplesByArea, zoneReadings } from './zone-environment.js';
 
@@ -262,6 +263,7 @@ function paintRooms(deck, groups, environments, openPower) {
 }
 
 const isSwitch = dev => {
+  if (isWaterHeater(dev)) return false;
   if (dev.kind !== 'device' || !['light', 'fan', 'switch'].includes(dev.type)) return false;
   const metric = metricSpecFor(dev);
   return !metric || !!metric.auxiliary;

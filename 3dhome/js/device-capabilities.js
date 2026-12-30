@@ -1,4 +1,4 @@
-import { deviceBindingDomains, isFloorHeater, isRelayLight } from './device-presentation.js';
+import { deviceBindingDomains, isFloorHeater, isRelayLight, isWaterHeater } from './device-presentation.js';
 import { metricSpecFor, primaryEntityId } from './metric-device.js';
 import { lightCapabilities } from './light-color.js';
 
@@ -8,6 +8,7 @@ const CLIMATE = { temperature: 1, range: 2, humidity: 4, fan: 8, preset: 16, swi
 const FAN = { speed: 1, oscillate: 2, direction: 4, preset: 8, off: 16, on: 32 };
 const COVER = { open: 1, close: 2, position: 4, stop: 8, tiltOpen: 16, tiltClose: 32, tiltStop: 64, tiltPosition: 128 };
 const COVER_SPEED = 256;
+const WATER_HEATER = { temperature: 1, onOff: 8 };
 const choices = values => Array.isArray(values) ? [...new Set(values.filter(v => typeof v === 'string' && v.trim()))] : [];
 const within = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 const numberOr = (value, fallback) => Number.isFinite(value) ? value : fallback;
@@ -45,7 +46,19 @@ export function deviceCapabilities(dev, entity = null) {
     minKelvin: Number(attrs.min_color_temp_kelvin) || (attrs.max_mireds ? Math.round(1e6 / attrs.max_mireds) : 2000),
     maxKelvin: Number(attrs.max_color_temp_kelvin) || (attrs.min_mireds ? Math.round(1e6 / attrs.min_mireds) : 6500),
   };
-  if (type === 'switch' && metricSpecFor(dev)?.binding) {
+  if (type === 'switch' && dev.entityId?.startsWith('water_heater.')) {
+    const matching = isWaterHeater(dev) && entity?.entity_id === dev.entityId;
+    caps.waterHeater = true;
+    caps.power = matching && !!(features & WATER_HEATER.onOff);
+    caps.min = attrs.min_temp;
+    caps.max = attrs.max_temp;
+    caps.unit = attrs.temperature_unit || attrs.unit_of_measurement || '';
+    caps.step = attrs.target_temp_step ?? 1;
+    caps.temperature = matching && !!(features & WATER_HEATER.temperature)
+      && Number.isFinite(caps.min) && Number.isFinite(caps.max) && caps.max > caps.min
+      && Number.isFinite(caps.step) && caps.step > 0 && within(attrs.temperature, caps.min, caps.max);
+    caps.readOnly = !caps.power && !caps.temperature;
+  } else if (type === 'switch' && metricSpecFor(dev)?.binding) {
     caps.power = !!dev.entityId && isDeviceBindingCompatible(dev);
     caps.readOnly = !caps.power;
   } else if (type === 'light') {
@@ -109,6 +122,18 @@ export function extraService(dev, entity, key, value) {
       (entity.entity_id && entity.entity_id !== dev.entityId) ||
       ['unknown', 'unavailable'].includes(entity.state)) return null;
   const caps = deviceCapabilities(dev, entity);
+  if (caps.waterHeater) {
+    if (key === 'power' && caps.power && typeof value === 'boolean') {
+      return { domain: 'water_heater', service: value ? 'turn_on' : 'turn_off', data: {} };
+    }
+    if (key === 'temperature' && caps.temperature && within(value, caps.min, caps.max)) {
+      const steps = (value - caps.min) / caps.step;
+      if (Math.abs(steps - Math.round(steps)) < 1e-6) {
+        return { domain: 'water_heater', service: 'set_temperature', data: { temperature: value } };
+      }
+    }
+    return null;
+  }
   const domain = dev.type;
   const call = (service, data = {}) => ({ domain, service, data });
   if (domain === 'cover') {

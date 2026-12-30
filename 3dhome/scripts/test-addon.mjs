@@ -122,6 +122,35 @@ test('fan and switch controls pass the whitelist with their fields intact', asyn
   await once(client, 'close');
 });
 
+test('water heater bridge accepts only power and numeric single temperature commands', async t => {
+  const app = await fixture(t);
+  const socket = new WebSocket(app.base.replace('http:', 'ws:') + '/api/ha/websocket');
+  const read = async () => JSON.parse((await once(socket, 'message'))[0]);
+  assert.equal((await read()).type, 'auth_ok');
+  const target = { entity_id: 'water_heater.test' };
+  let id = 0;
+  async function call(service, service_data, to = target) {
+    socket.send(JSON.stringify({ id: ++id, type: 'call_service', domain: 'water_heater', service, target: to, service_data }));
+    return (await read()).success;
+  }
+  try {
+    assert.equal(await call('turn_on', {}), true);
+    assert.equal(await call('set_temperature', { temperature: 47.5 }), true);
+    assert.equal(await call('turn_off', {}), true);
+    assert.equal(await call('set_temperature', {}), false);
+    assert.equal(await call('set_temperature', { temperature: '47.5' }), false);
+    assert.equal(await call('set_temperature', { temperature: 47, operation_mode: 'gas' }), false);
+    assert.equal(await call('set_temperature', { temperature: 47 }, {entity_id: 'switch.test'}), false);
+    assert.equal(await call('turn_on', { temperature: 47 }), false);
+    assert.equal(await call('set_operation_mode', { operation_mode: 'gas' }), false);
+    assert.deepEqual(app.calls.filter(m => m.type === 'call_service').map(m => [m.domain, m.service, m.target, m.service_data]),
+      [['water_heater', 'turn_on', target, {}], ['water_heater', 'set_temperature', target, {temperature:47.5}],
+        ['water_heater', 'turn_off', target, {}]]);
+  } finally {
+    socket.close();
+  }
+});
+
 test('missing add-on credentials fail closed without offering manual credentials', async t => {
   const app = await testApplication(t, { ...ingress, connectCore() { assert.fail('no credentials'); } });
   const client = new WebSocket(app.base.replace('http:', 'ws:') + '/api/ha/websocket');

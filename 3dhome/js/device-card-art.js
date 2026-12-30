@@ -60,6 +60,31 @@ drawings.strip = `
     <path d="${ribbon}" stroke="#fff" stroke-width="6" stroke-dasharray="5 9"/>
   </g>`;
 
+drawings['table-lamp'] = `
+  <ellipse cx="150" cy="184" rx="60" ry="12" fill="url(#@metal)"/>
+  <ellipse cx="150" cy="178" rx="60" ry="12" fill="url(#@shell)"/>
+  <rect x="144" y="82" width="12" height="98" rx="5" fill="url(#@shell)"/>
+  <path d="M109 38Q150 24 191 38L220 109H80Z" fill="url(#@shell)"/>
+  <ellipse cx="150" cy="109" rx="70" ry="13" fill="url(#@edge)"/>
+  <ellipse cx="150" cy="110" rx="62" ry="9" fill="#fff1cf"/>
+  <ellipse cx="150" cy="115" rx="88" ry="35" fill="url(#@bloom)" opacity="var(--lamp-glow)"/>`;
+
+drawings['gas-water-heater'] = `
+  <rect x="130" y="9" width="40" height="24" rx="5" fill="url(#@edge)"/>
+  <rect x="90" y="21" width="120" height="166" rx="14" fill="url(#@shell)"/>
+  <rect x="94" y="24" width="106" height="160" rx="12" fill="url(#@shell)"/>
+  <rect x="118" y="47" width="59" height="20" rx="6" fill="url(#@dark)"/>
+  <path d="M132 57h30" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  <path d="M109 159h76" stroke="#687b8c" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="180" cy="159" r="3" fill="currentColor"/>`;
+
+drawings['electric-water-heater'] = `
+  <path d="M128 167v26m44-26v26" stroke="url(#@metal)" stroke-width="9" stroke-linecap="round"/>
+  <rect x="99" y="15" width="102" height="163" rx="35" fill="url(#@shell)"/>
+  <path d="M108 37q41 14 84 0M111 163q39 13 78 0" stroke="#708699" stroke-width="2" opacity=".5"/>
+  <rect x="123" y="126" width="54" height="23" rx="8" fill="url(#@dark)"/>
+  <path d="M136 138h28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>`;
+
 drawings.switch = `
   <rect x="81" y="26" width="138" height="174" rx="26" fill="url(#@metal)"/>
   <rect x="81" y="20" width="138" height="172" rx="24" fill="url(#@shell)" stroke="#ebf3ff"/>

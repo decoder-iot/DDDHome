@@ -68,9 +68,19 @@ byId.set('pendant-light-oak', byId.get('pendant-light'));
 byId.set('temperature-sensor-oak', byId.get('temperature-sensor'));
 export const deviceModel = id => byId.get(id) ?? null;
 
+export function isWaterHeater(device) {
+  const group = deviceModel(device?.modelId)?.groupId;
+  return group === 'gas-water-heater' || group === 'electric-water-heater';
+}
+
+// Remove arithmetic noise (e.g. 2.4 - .275 * 1.8) without rounding a
+// scaled model's physical mounting limits to the nearest centimetre.
+export const installationMetres = value => Number(value.toFixed(12));
+
 export function deviceInstallationRange(device, floorHeight = WALL_H) {
   const bounds = DEVICE_MODEL_Y_BOUNDS[deviceModel(device.modelId)?.id] || [0, 0], scale = device.scale?.y || 1;
-  return { min: Math.max(0, -bounds[0] * scale), max: floorHeight - Math.max(0, bounds[1] * scale) };
+  return { min: installationMetres(Math.max(0, -bounds[0] * scale)),
+    max: installationMetres(floorHeight - Math.max(0, bounds[1] * scale)) };
 }
 
 // Use the same installation planes as the inspector. Float32 mesh bounds can
@@ -113,6 +123,7 @@ export function templateHeight(template, floorHeight) {
 export const isRelayLight = device => device?.type === 'light' && device.entityId?.startsWith('switch.');
 
 export function deviceBindingDomains(device) {
+  if (device.type === 'switch' && isWaterHeater(device)) return ['water_heater', 'switch', 'input_boolean'];
   if (device.type === 'light') return ['light', 'switch'];
   if (['sensor', 'binary_sensor'].includes(device.type)) return ['sensor', 'binary_sensor'];
   return ({ switch: ['switch', 'input_boolean'], cover: ['cover'], fan: ['fan'], climate: ['climate'], scene: ['scene', 'script'], camera: ['camera'] })[device.type] || [];

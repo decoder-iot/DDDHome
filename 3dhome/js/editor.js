@@ -7,7 +7,7 @@ import { applyDaylight } from "./daylight.js";
 import { pickStackedFloor } from './floor-callouts.js';
 import { addArea, areaCenter, assignDeviceArea, captureAreas, restoreAreas, containsPoint, hasBoundary, validAreaBoundary, dragAreaBoundary, setBoundary, closingAreaLoop } from './areas.js';
 import { pickZoneHandle, projectZoneHandles, highlightZoneHandle } from './zone-handles.js';
-import { toast, $, escapeHtml, snap as snapVal, normalizeAngleRad, showPanel, hidePanel, openExclusivePanel, showConfirm } from "./utils.js";
+import { toast, $, escapeHtml, snap as snapVal, normalizeAngleRad, editedAngleRad, inputAngleRad, displayAngleDeg, showPanel, hidePanel, openExclusivePanel, showConfirm } from "./utils.js";
 import {
   GRID,
   WALL_H,
@@ -908,6 +908,7 @@ function applyLiveTransformConstraints() {
   if (!obj) return;
   const mode = anchoredTransform.mode || bubbleHold?.mode || transform.mode;
   if (mode === 'anchored-scale') return;
+  if (mode === 'rotate' && xformDragStart) obj.rotation.y = editedAngleRad(xformDragStart.rotY, obj.rotation.y);
   // Object transforms are free of the drawing grid, angle steps and axis locks.
   // Keep physical constraints such as openings staying attached to their wall.
   const kind = obj.userData?.kind;
@@ -1793,8 +1794,8 @@ export function refreshEditPanel() {
   const directPower = kitchen && kitchenPowerId(u);
   title.textContent = u.name || (u.kind === "wall" ? "墙体" : u.kind === "door" ? "门" : u.kind === "window" ? "窗户" : "家具");
   if (typeEl) typeEl.textContent = u.kind === "wall" ? "墙体" : u.kind === "door" ? "门" : u.kind === "window" ? "窗户" : `3D 模型 · ${furnitureGroupName(u.type)}`;
-  const rot = ((state.selected.rotation.y * 180) / Math.PI).toFixed(1);
-  const rotation = `<div class="field"><label for="ep-rot">旋转角度 (°)</label><input type="number" step="1" id="ep-rot" value="${rot}" /></div>`;
+  const rot = displayAngleDeg(state.selected.rotation.y);
+  const rotation = `<div class="field"><label for="ep-rot">旋转角度 (°)</label><input type="number" step="any" id="ep-rot" value="${rot}" /></div>`;
 
   let extra = "";
   if (u.kind === "wall") {
@@ -1920,6 +1921,8 @@ export function refreshEditPanel() {
       }
     }
     editEntity(obj, () => fn(event), { refresh: false });
+    // Enter commits while still focused; equivalent turns don't trigger any refresh.
+    if (id === 'ep-rot') input.value = String(displayAngleDeg(obj.rotation.y));
     commitEditorField(input);
   });
   bind("ep-name", (e) => {
@@ -1934,7 +1937,7 @@ export function refreshEditPanel() {
       return;
     }
     const deg = Number(e.target.value);
-    state.selected.rotation.y = normalizeAngleRad((deg * Math.PI) / 180);
+    state.selected.rotation.y = inputAngleRad(state.selected.rotation.y, deg);
     attachGizmoIfNeeded();
   });
 
@@ -2042,7 +2045,7 @@ function syncEditPanelNumbers() {
     const el = $(id);
     if (el && document.activeElement !== el) el.value = v;
   };
-  set("ep-rot", ((state.selected.rotation.y * 180) / Math.PI).toFixed(1));
+  set("ep-rot", displayAngleDeg(state.selected.rotation.y));
   syncFurnitureMountField();
   showFurnitureFacing();
   const u = state.selected.userData;

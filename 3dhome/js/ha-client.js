@@ -431,6 +431,12 @@ export function applyHaStateToDevice(dev, state) {
     if (attrs.friendly_name && !dev.nameLocked) {
       dev.name = attrs.friendly_name;
     }
+  } else if (domain === 'water_heater') {
+    // HA uses the current operation mode as the primary state.
+    dev.stateText = state.state;
+    dev.on = state.state !== 'off';
+    dev.temperature = Number.isFinite(attrs.temperature) ? attrs.temperature : null;
+    if (attrs.friendly_name && !dev.nameLocked) dev.name = attrs.friendly_name;
   } else if (domain === "switch" || domain === "input_boolean") {
     dev.on = state.state === "on";
     if (dev.type === 'light' && domain === 'switch') dev.brightness = dev.on ? 100 : 0;

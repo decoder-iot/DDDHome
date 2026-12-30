@@ -45,6 +45,11 @@ export function defaultSensorIconKey(device = {}) {
 
 /** Shared line icons for room cards, movable device markers and lists. */
 export function deviceGlyph(device) {
+  const model = deviceModel(device?.modelId);
+  if (model?.groupId === 'table-lamp') return glyphs.desk;
+  if (model?.groupId === 'gas-water-heater' || model?.groupId === 'electric-water-heater') {
+    return 'M8 2h8a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3ZM9 19v3m6-3v3M8 15h8M12 5q-5 7 0 7t0-7Z';
+  }
   if (device?.type === 'steamOven') return 'M3 3h18v18H3zM3 8h18M6 5.5h.4m11.2 0h.4M7 11h10M8 18c2-2-2-2 0-4m4 4c2-2-2-2 0-4m4 4c2-2-2-2 0-4';
   if (device?.type === 'dishwasher') return 'M4 3h16v18H4zM4 8h16M7 5.5h.3m6.7 0h3M7 14a5 5 0 0 0 10 0M9 14v-3m3 3v-3m3 3v-3';
   // An explicit choice always wins for sensors; other types keep their

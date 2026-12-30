@@ -14,12 +14,31 @@ export function snap(v, grid = 0.1) {
   return Math.round(v / grid) * grid;
 }
 
+const TAU = Math.PI * 2;
+
 /** Wrap an angle in radians into [0, 2π), snapping near-2π float residue to 0. */
 export function normalizeAngleRad(angle) {
   if (!Number.isFinite(angle)) return angle;
-  const tau = Math.PI * 2;
-  const wrapped = ((angle % tau) + tau) % tau;
-  return tau - wrapped < 1e-9 ? 0 : wrapped;
+  const remainder = angle % TAU;
+  const wrapped = remainder < 0 ? remainder + TAU : remainder;
+  return wrapped === 0 || TAU - wrapped < 1e-9 ? 0 : wrapped;
+}
+
+/** Preserve the original snapshot for equivalent turns, including legacy negative rotations. */
+export function editedAngleRad(before, next) {
+  const angle = normalizeAngleRad(next);
+  const delta = Math.abs(angle - normalizeAngleRad(before));
+  return Math.min(delta, TAU - delta) <= 1e-6 ? before : angle;
+}
+
+export function inputAngleRad(before, degrees) {
+  // Reduce before multiplying so even very large finite inputs stay finite.
+  return editedAngleRad(before, (degrees % 360) * Math.PI / 180);
+}
+
+/** Keep sub-degree edits visible; a value rounded up to 360° displays as zero. */
+export function displayAngleDeg(angle) {
+  return Number((normalizeAngleRad(angle) * 180 / Math.PI).toFixed(3)) % 360;
 }
 
 // ---------------------------------------------------------------------------

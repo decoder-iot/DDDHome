@@ -181,8 +181,11 @@ export function syncSelectionActions(force = false) {
     const box = anchor.getBoundingClientRect();
     // Leave the 44px resize handles straddling the selection edge reachable.
     const gap = 26, half = bar.offsetWidth / 2, height = bar.offsetHeight;
+    // In rotate mode the degree readout occupies the gap above the frame.
+    const angle = frame && frame.querySelector('#selection-rotation-indicator:not([hidden]) .selection-rotation-angle');
+    const above = angle ? Math.min(box.top - gap, angle.getBoundingClientRect().top - 6) : box.top - gap;
     left = Math.max(rect.left + 8 + half, Math.min(rect.right - 8 - half, (box.left + box.right) / 2));
-    if (box.top - gap - height >= top) top = box.top - gap - height;
+    if (above - height >= top) top = above - height;
     else if (box.bottom + gap + height <= rect.bottom - 8) top = box.bottom + gap;
     else if (box.right + gap + half * 2 <= rect.right - 8 || box.left - gap - half * 2 >= rect.left + 8) {
       left = box.right + gap + half * 2 <= rect.right - 8 ? box.right + gap + half : box.left - gap - half;

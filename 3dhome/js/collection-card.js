@@ -185,7 +185,7 @@ export function initCollectionCard({ ha, formatLabel, canControl, collectionCont
     const online = members.filter(canControl);
     const on = online.filter(d => d.on).length;
     const type = members.every(d => d.type === members[0].type) ? members[0]?.type : 'mixed';
-    const fields = collectionFields(members, ha);
+    const fields = collectionFields(members, ha, state.devices);
     const { onCount, offCount, pending, warning, text } = collectionControlStatus(group.id);
     const counts = { on: onCount, off: offCount, stop: fields.get('stop')?.targets.length };
     fields.delete('stop');

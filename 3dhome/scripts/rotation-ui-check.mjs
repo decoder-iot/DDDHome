@@ -55,14 +55,25 @@ export async function rotationUIFlow(browser, baseUrl) {
       await page.waitForFunction(id => {
         const current = window.rotationUiRead(id);
         const text = document.querySelector('#selection-rotation-indicator .selection-rotation-angle')?.textContent || '';
-        const match = /^旋转 (-?\d+\.\d)°$/.exec(text);
-        return current.selected === id && match && Math.abs(Number(match[1]) - current.object.rotation * 180 / Math.PI) <= .051;
+        const match = /^旋转 (\d+\.\d{1,3})°$/.exec(text);
+        if (current.selected !== id || !match || Number(match[1]) >= 360) return false;
+        // Legacy rotations remain signed in storage until edited; compare circularly.
+        const degrees = current.object.rotation * 180 / Math.PI;
+        const delta = Math.abs(Number(match[1]) - degrees) % 360;
+        return Math.min(delta, 360 - delta) <= .000501;
       }, id);
       assert.equal(await page.locator('#selection-frame').getAttribute('data-transform-mode'), 'rotate');
       assert.equal(await page.locator('.selection-resize-handle:visible').count(), 0, 'no resize targets during rotation');
       assert.equal(await indicator.evaluate(element => getComputedStyle(element).pointerEvents), 'none', 'the visual indicator must not capture the drag');
       assert.equal(await indicator.locator('svg').isVisible(), true, 'the rotation ring is rendered');
       assert.ok(await indicator.locator('svg path[d]').count() > 0, 'the direction marker is present');
+      await page.waitForFunction(() => {
+        const toolbar = document.querySelector('#selection-actions');
+        if (toolbar.hidden) return true; // Hidden during drags.
+        const bar = toolbar.getBoundingClientRect();
+        const angle = document.querySelector('.selection-rotation-angle').getBoundingClientRect();
+        return bar.bottom <= angle.top || bar.top >= angle.bottom || bar.right <= angle.left || bar.left >= angle.right;
+      });
       assert.doesNotMatch(await indicator.locator('.selection-rotation-angle').textContent(), /-0\.0°/, 'near-zero angles do not display negative zero');
       const current = await read(id);
       assert.equal(current.legacyTransform, false, 'the visual indicator does not restore the old axis controls');
@@ -221,6 +232,7 @@ export async function rotationUIFlow(browser, baseUrl) {
           await drag.move(42);
           await page.waitForFunction(id => window.rotationUiRead(id).dragging, id);
           const during = await assertIndicator(id);
+          assert.ok(during.object.rotation >= 0 && during.object.rotation < 2 * Math.PI, 'live rotations wrap without changing the drag origin');
           assert.ok(Math.abs(during.object.rotation - before.object.rotation) > .1, 'angle changes before the pointer is released');
           assert.equal(during.history.undo, before.history.undo, 'an in-progress rotation has not committed history');
           assertUnchangedShape(before, during);
@@ -231,6 +243,7 @@ export async function rotationUIFlow(browser, baseUrl) {
           await drag.release();
           await page.waitForFunction(() => !window.rotationUiRead().dragging);
           const rotated = await assertIndicator(id);
+          assert.ok(rotated.object.rotation >= 0 && rotated.object.rotation < 2 * Math.PI, 'committed rotations are normalized');
           assertUnchangedShape(before, rotated);
           assert.equal(rotated.history.undo, before.history.undo + 1, 'one rotation gesture adds one history entry');
 

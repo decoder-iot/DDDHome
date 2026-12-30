@@ -27,7 +27,7 @@ const dimensions = {
   'water-leak-sensor-white': '落地 · 直径 7 cm', 'climate-sensor-white': '墙装 · 13 × 9 cm · 温度 + 湿度',
   'water-purifier-white': '台面/落地 · 高 43 cm · TDS + 滤芯',
   'gas-water-heater-white': '墙装 · 宽 42 × 高 55 cm · 顶部排烟管',
-  'electric-water-heater-white': '墙装 · 直径 42 × 高 86 cm · 储水式',
+  'electric-water-heater-white': '墙装 · 直径 42 × 高 78 cm · 储水式',
 };
 function deviceGroup({ groupId, groupName, id, type, name, variant }) {
   const model = { type, modelId: id, name, label: variant, detail: dimensions[id] };

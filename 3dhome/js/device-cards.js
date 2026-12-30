@@ -44,6 +44,7 @@ function variant({ type, deviceClass, modelId, unit, name, entityId }, { hvacMod
     if (isFloorHeater({ name, entityId }, hvacModes) || /暖气|温控器|恒温器/.test(name)) return 'thermostat';
   }
   if (type === 'light') {
+    if (modelId === 'table-lamp') return 'table-lamp';
     if (modelId === 'light-strip') return 'strip';
     if (modelId === 'ceiling-light') return 'ceiling';
     if (modelId === 'downlight') return 'spot';
@@ -65,6 +66,13 @@ function description(dev, caps, kind, attrs = {}) {
   const { type, on } = dev;
   const power = on ? '已开启' : '已关闭';
   const level = Math.round(bounded(dev.brightness)) + '%';
+  if (caps.waterHeater) {
+    const mode = ({ off: '已关闭', on: '已开启', eco: '节能', electric: '电加热',
+      gas: '燃气', performance: '高性能', heat_pump: '热泵', high_demand: '高需求' })[dev.stateText] || power;
+    if (Number.isFinite(attrs.current_temperature)) return [attrs.current_temperature + caps.unit, '当前水温 · ' + mode];
+    if (Number.isFinite(dev.temperature)) return [dev.temperature + caps.unit, '目标水温 · ' + mode];
+    return [mode, '工作状态'];
+  }
   const metric = metricSpecFor(dev);
   if (metric && !metric.auxiliary) {
     const view = dev.metricView;
@@ -123,6 +131,7 @@ function installStepper(input) {
 }
 
 const titles = { light: '灯光调节', fan: '风量调节', cover: '开合控制', switch: '电源控制',
+  'table-lamp': '台灯调节', 'gas-water-heater': '燃气热水器', 'electric-water-heater': '电热水器',
   climate: '空调温控', scene: '场景控制', sensor: '实时读数', binary_sensor: '感应状态',
   'electricity-meter': '电费', 'gas-meter': '燃气费', 'air-quality-monitor': '空气质量',
   'gas-safety-sensor': '燃气安全', 'climate-sensor': '温湿度', camera: '摄像头',
@@ -718,7 +727,7 @@ export function renderDeviceCard(panel, dev, caps, enabled, client) {
     if (dev.type === 'binary_sensor') setText(byId('sensor-value'), value);
   }
   renderControlTracks(panel, dev, caps);
-  if (dev.type === 'climate') syncStepper(panel, caps, enabled);
+  if (dev.type === 'climate' || caps.waterHeater) syncStepper(panel, caps, enabled);
   const submit = (key, value) => submitCard(panel, dev, client, key, value);
   const root = find('.light-card');
   const lightDetails = find('.light-card-details');

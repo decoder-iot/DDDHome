@@ -1,12 +1,14 @@
 import { canControlDevice, deviceCapabilities, snapFanPercentage } from './device-capabilities.js';
 import { colorPayload, lightColorService, readLightColor, rgbFromHue } from './light-color.js';
+import { batchControlFilter } from './home-logic.js';
 
 // A collection's category controls where it is shown, not what it can do.
 // Keep each field's targets independent, even within a single group of lights.
-export function collectionFields(members, ha) {
+export function collectionFields(members, ha, floorDevices = members) {
+  const allowed = batchControlFilter(floorDevices);
   const available = [];
   for (const dev of members) {
-    if (!canControlDevice(dev, ha)) continue;
+    if (!allowed(dev) || !canControlDevice(dev, ha)) continue;
     const entity = ha.getState(dev.entityId);
     const caps = deviceCapabilities(dev, entity);
     available.push({ dev, caps, attrs: entity?.attributes });

@@ -1,7 +1,17 @@
 import { matchesDevicePreviewLayer, matchesPreviewLayer } from './device-organization.js';
 import { containsPoint, deviceArea } from './areas.js';
-import { deviceModel, isRelayLight } from './device-presentation.js';
+import { deviceModel, isRelayLight, isWaterHeater } from './device-presentation.js';
 import { computeMetricView } from './metric-device.js';
+
+// Build from the entire current floor, before filtering by room, layer or
+// collection. A heater can share its relay with a lamp outside that scope.
+export function batchControlFilter(floorDevices) {
+  const protectedIds = new Set();
+  for (const dev of floorDevices) {
+    if (dev?.entityId && isWaterHeater(dev)) protectedIds.add(dev.entityId);
+  }
+  return dev => !isWaterHeater(dev) && !protectedIds.has(dev.entityId);
+}
 
 /** One logical control per bound entity within a floor. Local models stay independent. */
 export function uniqueByEntity(records, scope = null) {
@@ -85,9 +95,10 @@ export function applySceneToDevices(devices, sceneId) {
     return { sceneMode: null, def: null };
   }
 
+  const allowed = batchControlFilter(devices);
   const matches = new Map();
   for (const dev of devices) {
-    if (dev.type !== "light") continue;
+    if (dev.type !== "light" || !allowed(dev)) continue;
     if (dev.entityId && !matches.has(dev.entityId)) matches.set(dev.entityId, def.match(dev));
     const hit = dev.entityId ? matches.get(dev.entityId) : def.match(dev);
     if (def.id === "away") {
@@ -108,7 +119,9 @@ export function applySceneToDevices(devices, sceneId) {
 
 /** Split scene lights by whether they can be executed by Home Assistant. */
 export function partitionSceneLightTargets(devices) {
-  const lights = (Array.isArray(devices) ? devices : []).filter((dev) => dev?.type === "light");
+  const list = Array.isArray(devices) ? devices : [];
+  const allowed = batchControlFilter(list);
+  const lights = list.filter(dev => dev?.type === "light" && allowed(dev));
   return {
     bound: uniqueByEntity(lights.filter((dev) => !!dev.entityId)),
     local: lights.filter((dev) => !dev.entityId),

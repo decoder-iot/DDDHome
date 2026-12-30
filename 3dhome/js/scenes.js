@@ -10,6 +10,7 @@ import { setSceneLightCorrection } from './daylight.js';
 import {
   SCENE_DEFS,
   applySceneToDevices,
+  batchControlFilter,
   computeQuickStats,
   uniqueByEntity,
   executeSceneWrites,
@@ -47,8 +48,9 @@ export async function applySceneMode(sceneId, lights = {}, { execution = "auto" 
   const executionId = ++sceneExecutionId;
   const connected = sceneHooks.isConnected();
   const shouldExecuteHa = execution === "ha" || (execution === "auto" && connected);
-  const targets = state.devices.filter((dev) => !dev.entityId ||
-    (shouldExecuteHa && connected && sceneHooks.canControl(dev)));
+  const allowed = batchControlFilter(state.devices);
+  const targets = state.devices.filter(dev => allowed(dev) && (!dev.entityId ||
+    (shouldExecuteHa && connected && sceneHooks.canControl(dev))));
   const skipped = uniqueByEntity(state.devices.filter((dev) => dev.type === "light" && !targets.includes(dev))).length;
   // An explicitly shared switch mirrors its lamp without a second service
   // call. Include it in the optimistic state and the same failure rollback.

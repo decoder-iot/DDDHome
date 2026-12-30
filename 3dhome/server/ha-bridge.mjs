@@ -6,6 +6,7 @@ const services = {
   light: { turn_on: ['brightness', 'color_temp', 'color_temp_kelvin', 'white', 'effect',
     'hs_color', 'xy_color', 'rgb_color', 'rgbw_color', 'rgbww_color'], turn_off: [] },
   switch: { turn_on: [], turn_off: [] },
+  water_heater: { turn_on: [], turn_off: [], set_temperature: ['temperature'] },
   input_boolean: { turn_on: [], turn_off: [] },
   scene: { turn_on: [] },
   script: { turn_on: [] },
@@ -47,6 +48,7 @@ function command(msg) {
   if (typeof entity !== 'string' || !entity.startsWith(domain + '.') || !/^[a-z_]+\.[a-z0-9_]+$/.test(entity) ||
       Object.keys(target).length !== 1 || !data || typeof data !== 'object' || Array.isArray(data)) return null;
   const allowed = services[domain][service];
+  if (domain === 'water_heater' && service === 'set_temperature' && !Number.isFinite(data.temperature)) return null;
   if (!Object.entries(data).every(([key, value]) => allowed.includes(key) && validValue(value))) return null;
   return { id, type, domain, service, service_data: data, target: { entity_id: entity } };
 }

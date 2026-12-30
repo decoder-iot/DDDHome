@@ -4,6 +4,7 @@ import { camera, canvas, wrap, requestRender } from './scene.js';
 import { selectionBounds, resizeAxes } from './selection-resize.js';
 import { canEditKind } from './canvas-layers.js';
 import { frontOffset } from './furniture-facing.js';
+import { normalizeAngleRad, displayAngleDeg } from './utils.js';
 
 const HANDLES = [
   ['nw', -1, -1, '左上角'], ['n', 0, -1, '上边'], ['ne', 1, -1, '右上角'],
@@ -110,7 +111,7 @@ export function createSelectionFrame(hooks) {
     const facing = (forwardZ ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0))
       .applyQuaternion(object.getWorldQuaternion(new THREE.Quaternion()));
     const heading = Math.atan2(-facing.z, facing.x);
-    const sweep = object.rotation.y % (Math.PI * 2);
+    const sweep = normalizeAngleRad(object.rotation.y);
     const reference = heading - sweep;
     const ring = Array.from({ length: 65 }, (_, index) => point(index * Math.PI / 32));
     rotationSvg.style.display = ring.every(inDepth) ? '' : 'none';
@@ -128,8 +129,8 @@ export function createSelectionFrame(hooks) {
     rotationPaths.arrow.setAttribute('d', `M${xy(wing(-1))} L${xy(end)} L${xy(wing(1))}`);
     rotationPaths.pivot.setAttribute('cx', origin.x);
     rotationPaths.pivot.setAttribute('cy', origin.y);
-    const degrees = THREE.MathUtils.radToDeg(object.rotation.y);
-    rotationAngle.textContent = `旋转 ${(Math.abs(degrees) < .05 ? 0 : degrees).toFixed(1)}°`;
+    const degrees = displayAngleDeg(sweep);
+    rotationAngle.textContent = `旋转 ${Number.isInteger(degrees) ? degrees.toFixed(1) : degrees}°`;
     rotationAngle.style.left = `${THREE.MathUtils.clamp(origin.x, 72, Math.max(72, rect.width - 72))}px`;
     const above = layout.top - 26;
     rotationAngle.style.top = `${THREE.MathUtils.clamp(above >= 48 ? above : origin.y + 28, 24, Math.max(24, rect.height - 24))}px`;

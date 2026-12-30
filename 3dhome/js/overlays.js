@@ -46,7 +46,7 @@ import { DEVICE_PLACEHOLDER_SIZE, markerPositions, isPlanDeviceLayout, tickPlanL
 import { currentDeviceRecords } from './device-runtime.js';
 import { AREA_FILL_COLOR, AREA_FILL_TRANSPARENCY, areaFillOverrides, assignDeviceArea, captureAreas, hasBoundary, followsPosition } from './areas.js';
 import { polygonArea } from './draw-geom.js';
-import { climateActivity, deviceModel, labelSettings, HVAC_MODE_NAMES, DEVICE_TYPE_NAMES } from './device-presentation.js';
+import { climateActivity, deviceModel, isWaterHeater, labelSettings, HVAC_MODE_NAMES, DEVICE_TYPE_NAMES } from './device-presentation.js';
 import { hasHaBinding, metricLabelValue, metricSpecFor } from './metric-device.js';
 import { previewLabelStyle, paintLabelContent, labelCenter, measureSmartLabel, placeLeaderFace } from './label-style.js';
 import { createSmartLabels } from './smart-labels.js';
@@ -376,6 +376,7 @@ function canGrabLight(item) {
 }
 
 function hasPowerShortcut(device) {
+  if (isWaterHeater(device)) return false;
   if (!['light', 'switch', 'fan'].includes(device?.type)) return false;
   const metric = metricSpecFor(device);
   return !metric || !!metric.auxiliary;

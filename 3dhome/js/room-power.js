@@ -2,16 +2,18 @@ import { state } from './state.js';
 import { currentDeviceRecords } from './device-runtime.js';
 import { DEVICE_LAYERS, matchesDevicePreviewLayer } from './device-organization.js';
 import { isFloorSceneReady } from './floors.js';
+import { batchControlFilter } from './home-logic.js';
 
 // Build tasks from live records, never from the cards of a departing floor.
 function tasksFor(members, on, powerTask) {
+  const allowed = batchControlFilter(state.devices);
   // Don't reach the dishwasher indirectly via a shared indicator switch.
   const tasks = [], seen = new Set(members
     .filter(d => d.kind === 'furniture' && d.type === 'dishwasher' && d.entityId)
     .map(d => d.entityId));
   for (const dev of members) {
-    if (dev.entityId && seen.has(dev.entityId)) continue;
-    const run = powerTask(dev, on);
+    if (!allowed(dev) || (dev.entityId && seen.has(dev.entityId))) continue;
+    const run = powerTask(dev, on, allowed);
     if (!run) continue;
     tasks.push(run);
     if (dev.entityId) seen.add(dev.entityId);
