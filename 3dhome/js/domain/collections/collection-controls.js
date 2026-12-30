@@ -14,8 +14,8 @@ export function collectionFields(members, ha, floorDevices = members) {
     available.push({ dev, caps, attrs: entity?.attributes });
   }
   const fields = new Map();
-  function add(key, label, read, options = {}) {
-    const targets = available.filter(item => item.caps[key]);
+  function add(key, label, read, options = {}, type) {
+    const targets = available.filter(item => item.caps[key] && (!type || item.dev.type === type));
     if (!targets.length) return;
     const values = targets.map(read).filter(Number.isFinite);
     const value = values[0] ?? 0;
@@ -26,7 +26,7 @@ export function collectionFields(members, ha, floorDevices = members) {
   add('brightness', '亮度', ({ dev }) => dev.on ? dev.brightness : 0);
   add('kelvin', '色温', ({ dev }) => dev.kelvin ?? 4000, { unit: ' K' });
   add('color', '色彩', ({ attrs, caps }) => readLightColor(attrs, caps).hue);
-  add('speed', '风量', ({ dev }) => dev.on ? dev.brightness : 0);
+  add('speed', '风量', ({ dev }) => dev.on ? dev.brightness : 0, {}, 'fan');
   add('position', '窗帘开度', level);
   add('stop', '停止窗帘', level);
   add('temperature', '设定温度', ({ dev }) => dev.temperature);
@@ -69,6 +69,7 @@ export function collectionFields(members, ha, floorDevices = members) {
 // Rebuild the field with the latest HA capabilities before dispatch. Send
 // only one attribute: changing brightness must not switch a light to white.
 export function collectionAdjustment({ dev, caps, attrs }, key, value) {
+  if (key === 'speed' && dev.type !== 'fan') return null;
   if (key === 'color') {
     const { hue, saturation } = value || {};
     if (!Number.isFinite(hue) || hue < 0 || hue > 360 ||

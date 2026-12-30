@@ -19,6 +19,7 @@ import { state } from "./core/state/state.js";
 import { DRAW_TOOLS } from './core/constants.js';
 import { toast, $, initModal, showConfirm, openExclusivePanel, showPanel, hidePanel } from "./ui/utils.js";
 import { resize, initViewportSizing, onViewportResize, renderFrame, drawScene, orbit, perspCamera, requestRender } from "./renderer/scene/scene.js";
+import { tickDeviceLights } from './renderer/lighting/device-lights.js';
 import { requestFrame, startFrameLoop } from './renderer/scene/frame-loop.js';
 import { loadPreferences, savePreference } from "./integrations/storage/storage.js";
 import { projectFloorCallouts } from './features/floors/floor-callouts.js';
@@ -49,7 +50,7 @@ import {
   registerOverlayHooks,
   openZonePanel,
   closeZonePanel,
-  tickDeviceLights,
+  lightOrganization,
   tickLabelAnimations,
 } from "./ui/labels/overlays.js";
 import {
@@ -135,6 +136,7 @@ import { initHomeHub } from './ui/home-hub.js';
 
 // ---------------------------------------------------------------------------
 // Cross-module hooks
+const readLightDevices = () => lightOrganization().devices;
 // ---------------------------------------------------------------------------
 
 registerDeviceLabels({ rebuild: rebuildDeviceLabels, update: updateAllLabels });
@@ -478,7 +480,7 @@ function animate() {
   const furnitureMoving = tickFurnitureAnimations(dt, canSpinFan);
   const bindingChanged = syncBindingHighlights(ready);
   const focusMoving = tickModelFocus(now);
-  const lightMoving = tickDeviceLights(dt);
+  const lightMoving = tickDeviceLights(dt, readLightDevices);
   const selectionMoving = tickSelectionScan(now);
   tickRoomDeck(dt);
   syncEditorSelection();

@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { state, nextId } from "../../core/state/state.js";
 import { requestFrame } from '../../renderer/scene/frame-loop.js';
+import { syncDeviceLight, syncDeviceLights } from '../../renderer/lighting/device-lights.js';
 import { toast, $, showConfirm, openExclusivePanel, hidePanel } from "../utils.js";
 import { FLOOR_STORY_H } from "../../core/constants.js";
 import {
@@ -12,7 +13,6 @@ import {
   wrap,
   labelsEl,
   home,
-  deviceLights,
   orbit,
   requestRender,
   entities,
@@ -36,9 +36,6 @@ import { getDeviceDragPreview } from '../../editor/transform/device-drag.js';
 import { canMoveCollection } from '../../editor/collections/collection-position.js';
 import { startCollectionSelection } from '../../editor/collections/device-collection-create.js';
 import { bindDevicePress } from '../../editor/selection/device-press.js';
-import { DEVICE_LIGHT_INTENSITY, DEVICE_LIGHT_DISTANCE, balancedLightTargets, fadeLightIntensity } from '../../renderer/lighting/light-balance.js';
-import { distributeDeviceLights, disposeDeviceLight } from '../../renderer/lighting/light-distribution.js';
-import { renderedLightRgb } from '../../domain/devices/light-color.js';
 import { defaultWallHeight, floorStackOffset } from '../../domain/layout/floor-height.js';
 import { visibleEditingRect } from '../../editor/placement/placement-space.js';
 import { syncDeviceModels, deviceLabelAnchor, updateDeviceModel } from '../../devices/device-models.js';
@@ -87,116 +84,10 @@ document.addEventListener('workspacelayoutchange', () => { labelChromeDirty = tr
 const closingLabels = new Map();
 let lastLabelTime = 0;
 const reducedLabelMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-let lightMarkersDirty = true;
-let lightsFading = false;
 let previewAnchors = null;
 let labelAnimating = false;
-const lightMarkerGeometry = new THREE.BufferGeometry();
-const lightMarkers = new THREE.Points(lightMarkerGeometry, new THREE.PointsMaterial({
-  size: 0.13, vertexColors: true, transparent: true, opacity: 0.9,
-  depthWrite: false, toneMapped: false,
-}));
-lightMarkers.name = 'device-light-feedback';
-lightMarkers.userData.canvasKind = 'device';
-lightMarkers.frustumCulled = false;
-home.add(lightMarkers);
 
 export { isDeviceVisibleForMode } from "../../domain/devices/home-logic.js";
-
-function kelvinToColor(k) {
-  const t = k / 100;
-  let r, g, b;
-  if (t <= 66) {
-    r = 255;
-    g = 99.4708025861 * Math.log(t) - 161.1195681661;
-    b = t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
-  } else {
-    r = 329.698727446 * Math.pow(t - 60, -0.1332047592);
-    g = 288.1221695283 * Math.pow(t - 60, -0.0755148492);
-    b = 255;
-  }
-  const clamp = (v) => Math.max(0, Math.min(255, v)) / 255;
-  // Kelvin formulas yield display RGB. Three lights use a linear working space.
-  const color = new THREE.Color(clamp(r), clamp(g), clamp(b)).convertSRGBToLinear();
-  // Warm lamps are contrasted with the blue night sky. Leave daylight white neutral.
-  const warm = 1 - THREE.MathUtils.smoothstep(k, 3000, 6200);
-  color.g *= 1 - .36 * warm;
-  color.b *= 1 - .41 * warm;
-  return color;
-}
-
-let lightPoints = [];
-function deviceLightColor(dev) {
-  const rgb = renderedLightRgb(dev);
-  return rgb ? new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace) : kelvinToColor(dev.kelvin || 4000);
-}
-
-function markLightFeedbackDirty() {
-  lightMarkersDirty = true;
-}
-
-export function tickDeviceLights(dt) {
-  if (home.children.some(child => child.userData?.isStackedFloor)) {
-    for (const dev of lightOrganization().devices) {
-      const light = deviceLights.get(dev.id);
-      const y = deviceLightHeight(dev);
-      if (light && (light.position.x !== dev.x || light.position.y !== y || light.position.z !== dev.z)) {
-        light.position.set(dev.x, y, dev.z);
-        lightMarkersDirty = true;
-      }
-    }
-  }
-  if (lightMarkersDirty) {
-    lightPoints = distributeDeviceLights(deviceLights.values());
-    const targets = balancedLightTargets(lightPoints.map(light => ({
-      id: light.id, x: light.position.x, y: light.position.y, z: light.position.z,
-      floorId: light.userData.floorId, intensity: (light.userData.rawIntensity || 0) / (light.userData.sampleCount || 1),
-    })));
-    for (const light of lightPoints) {
-      const target = targets.get(light.id) || 0;
-      if (light.userData.targetIntensity !== target) {
-        light.userData.fadeFrom = light.intensity;
-        light.userData.fadeElapsed = 0;
-        light.userData.targetIntensity = target;
-      }
-    }
-    const lit = lightOrganization().devices.filter(dev => dev.modelId && dev.type === 'light' && dev.on && dev.brightness > 0);
-    if (!lightMarkerGeometry.getAttribute('position') || lightMarkerGeometry.getAttribute('position').count < lit.length) {
-      lightMarkerGeometry.dispose();
-      const capacity = Math.max(16, lit.length * 2);
-      lightMarkerGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage));
-      lightMarkerGeometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    }
-    const positions = lightMarkerGeometry.getAttribute('position').array;
-    const colors = lightMarkerGeometry.getAttribute('color').array;
-    lit.forEach((dev, i) => {
-      positions.set([dev.x, (dev.y ?? 1.2) + 0.15, dev.z], i * 3);
-      const color = deviceLightColor(dev).multiplyScalar(0.4 + dev.brightness / 160);
-      colors.set([color.r, color.g, color.b], i * 3);
-    });
-    lightMarkerGeometry.getAttribute('position').needsUpdate = true;
-    lightMarkerGeometry.getAttribute('color').needsUpdate = true;
-    lightMarkerGeometry.setDrawRange(0, lit.length);
-    lightMarkers.visible = lit.length > 0;
-    lightMarkersDirty = false;
-    lightsFading = true;
-    requestRender();
-  }
-  if (!lightsFading) return false;
-  lightsFading = false;
-  let changed = false;
-  for (const light of lightPoints) {
-    const target = Math.max(0, light.userData.targetIntensity || 0);
-    light.userData.fadeElapsed = (light.userData.fadeElapsed || 0) + Math.max(0, dt);
-    const next = fadeLightIntensity(light.userData.fadeFrom || 0, target, light.userData.fadeElapsed);
-    changed ||= next !== light.intensity;
-    light.intensity = next;
-    light.visible = next > 0;
-    lightsFading ||= next !== target;
-  }
-  if (lightsFading) requestFrame();
-  return changed;
-}
 
 export function tickLabelAnimations() {
   const updateAnchors = labelAnimating;
@@ -205,12 +96,6 @@ export function tickLabelAnimations() {
   tickPlanLabelMotion(updateAnchors);
 }
 
-function deviceLightHeight(dev) {
-  const offset = dev.floorOffset || 0;
-  const below = deviceModel(dev.modelId)?.lightDrop;
-  return below ? Math.max(offset + .02, (dev.y ?? 1.2) - below * (dev.scale?.y || 1))
-    : Math.max(2.1, ((dev.y ?? 1.2) - offset) + .35) + offset;
-}
 document.addEventListener('device-model-transform', event => {
   const device = state.devices.find(device => device.id === event.detail.id);
   if (device) syncDeviceLight(device);
@@ -218,48 +103,6 @@ document.addEventListener('device-model-transform', event => {
   // target. Avoid rebuilding all zone geometry for every pointer movement.
   if (event.detail.areaChanged) rebuildZoneMeshes();
 });
-export function syncDeviceLight(dev) {
-  if (dev.type !== "light") {
-    const existing = deviceLights.get(dev.id);
-    if (existing) {
-      existing.userData.rawIntensity = 0;
-      markLightFeedbackDirty();
-    }
-    return;
-  }
-  let pl = deviceLights.get(dev.id);
-  // All-floor labels use qualified IDs; keep the same light through the handoff.
-  if (!pl) {
-    for (const [key, existing] of deviceLights) {
-      if (existing.userData.floorId === (dev.floorId || state.activeFloorId)
-          && existing.userData.sourceId === (dev.sourceId || dev.id)) {
-        pl = existing;
-        deviceLights.delete(key);
-        deviceLights.set(dev.id, pl);
-        break;
-      }
-    }
-  }
-  if (!pl) {
-    pl = new THREE.PointLight(0xfff0d0, 0, DEVICE_LIGHT_DISTANCE, 2);
-    pl.castShadow = false;
-    pl.visible = false;
-    home.add(pl);
-    deviceLights.set(dev.id, pl);
-  }
-  pl.position.set(dev.x, deviceLightHeight(dev), dev.z);
-  pl.color.copy(deviceLightColor(dev));
-  pl.userData.stripLength = deviceModel(dev.modelId)?.groupId === 'light-strip' ? Math.abs(dev.scale?.x || 1) : 0;
-  pl.userData.stripYaw = dev.rotY || 0;
-  const on = !!dev.on && (dev.brightness || 0) > 0;
-  const bri = on ? (dev.brightness || 0) / 100 : 0;
-  pl.userData.floorId = dev.floorId || state.activeFloorId;
-  pl.userData.sourceId = dev.sourceId || dev.id;
-  pl.userData.rawIntensity = on ? bri * DEVICE_LIGHT_INTENSITY : 0;
-  markLightFeedbackDirty();
-  requestRender();
-}
-
 export function formatLabel(dev) {
   if (hasHaBinding(dev) && (dev.haUnavailable || !isDeviceOnlineHook(dev))) return { name: dev.name || '设备', value: '离线', on: !!dev.on };
   // Multi-metric meters fall back to the persisted stateText snapshot when
@@ -442,7 +285,7 @@ function openLabelDevicePanel(id) {
   openDevicePanel(id);
 }
 
-function lightOrganization() {
+export function lightOrganization() {
   if (state.showAllFloors || home.children.some(child => child.userData?.isStackedFloor)) {
     const offsets = new Map(home.children.filter(child => child.userData?.isStackedFloor)
       .map(lift => [lift.userData.floorId, lift.position]));
@@ -560,24 +403,12 @@ export function rebuildDeviceLabels() {
   syncDeviceModels();
   const { devices, collections } = labelOrganization();
   const lightDevices = lightOrganization().devices;
+  syncDeviceLights(lightDevices);
   for (const lift of home.children.filter(child => child.userData?.isStackedFloor)) {
     for (const root of lift.children.filter(child => child.userData?.kind === 'device')) {
       const device = lightDevices.find(item => item.floorId === lift.userData.floorId && item.sourceId === root.userData.sourceId);
       if (device) updateDeviceModel(root, { ...device,
         x: device.x - lift.position.x, y: device.y - lift.position.y, z: device.z - lift.position.z });
-    }
-  }
-  const lightIds = new Set();
-  for (const dev of lightDevices) {
-    if (dev.type !== 'light') continue;
-    lightIds.add(dev.id);
-    syncDeviceLight(dev);
-  }
-  for (const [id, pl] of deviceLights) {
-    if (!lightIds.has(id)) {
-      disposeDeviceLight(pl);
-      deviceLights.delete(id);
-      markLightFeedbackDirty();
     }
   }
   const items = currentLabelItems();
@@ -751,7 +582,6 @@ export function rebuildDeviceLabels() {
     el.tabIndex = interactive ? 0 : -1;
   }
   paintedStyle = undefined;
-  markLightFeedbackDirty();
   syncModeEmptyState();
   requestRender();
   projectLabels();
@@ -769,7 +599,6 @@ function overlaySize() {
   const rect = wrap.getBoundingClientRect();
   return { width: rect.width, height: rect.height };
 }
-
 
 function projectPoint(x, y, z, w, h) {
   _proj.set(x, y, z).project(camera);
