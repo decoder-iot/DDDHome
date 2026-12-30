@@ -15,6 +15,9 @@ const groups = [
   { id: 'gas-meter', category: 'sensors', type: 'sensor', name: '燃气费', height: 1.5, icon: '⚱' },
   { id: 'air-quality-monitor', category: 'sensors', type: 'sensor', name: '空气质量', height: 1.5, icon: '≋' },
   { id: 'bath-heater', category: 'appliances', type: 'switch', name: '浴霸', mount: 'ceiling', icon: '▤' },
+  // Kitchen/bathroom heaters hang on the wall with a custom mounting height.
+  { id: 'gas-water-heater', category: 'appliances', type: 'switch', name: '燃气热水器', mount: 'wall', height: 1.6, icon: '♨' },
+  { id: 'electric-water-heater', category: 'appliances', type: 'switch', name: '电热水器', mount: 'wall', height: 1.9, icon: '♨' },
   { id: 'air-purifier', category: 'appliances', type: 'fan', name: '空气净化器', mount: 'floor', height: 0, icon: '▧' },
   { id: 'exhaust-fan', category: 'appliances', type: 'fan', name: '换气扇', mount: 'ceiling', icon: '✣' },
   { id: 'smart-plug', category: 'appliances', type: 'switch', name: '智能插座', mount: 'wall', height: .3, icon: '⏻' },
@@ -34,6 +37,11 @@ export const DEVICE_MODEL_Y_BOUNDS = Object.freeze({
   'temperature-sensor-white': [-.046, .046], 'motion-sensor-white': [-.048, .048],
   'contact-sensor-white': [-.045, .045], 'smoke-sensor-white': [-.062, 0],
   'bath-heater-white': [-.095, 0], 'air-purifier-white': [0, .64],
+  // Wall-mounted heaters straddle their mounting point (y=0 is the shell centre),
+  // so a custom installation height never pushes them through floor or ceiling.
+  // Gas: flue collar tops out at +.275; electric: tank ±.35 plus the drain
+  // stubs reaching -.43 below it.
+  'gas-water-heater-white': [-.275, .275], 'electric-water-heater-white': [-.43, .35],
   'exhaust-fan-white': [-.07, 0], 'smart-plug-white': [-.043, .043],
   'electricity-meter-white': [-.057, .052], 'gas-meter-white': [-.057, .057],
   'air-quality-monitor-white': [-.048, .048], 'camera-white': [-.042, .042],

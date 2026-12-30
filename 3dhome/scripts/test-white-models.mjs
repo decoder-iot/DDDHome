@@ -107,13 +107,17 @@ const appliances = {
   'smart-plug': { type: 'switch', mount: 'wall', height: .3 },
   'water-purifier': { type: 'switch', mount: 'floor', height: 0 },
   'camera': { type: 'camera', mount: 'wall', height: 1.9 },
+  // Wall heaters straddle their mounting point; default heights keep the tank
+  // and flue clear of floor and ceiling in a standard room.
+  'gas-water-heater': { type: 'switch', mount: 'wall', height: 1.6 },
+  'electric-water-heater': { type: 'switch', mount: 'wall', height: 1.9 },
 };
 // Multi-metric wall sensors share the temperature sensor's installation.
 const metricModels = { 'electricity-meter': 1.5, 'gas-meter': 1.5, 'air-quality-monitor': 1.5,
   'gas-safety-sensor': 1.5, 'climate-sensor': 1.5 };
 
 test('white devices match real mount bounds and have isolated light emitters', () => {
-  assert.equal(DEVICE_MODELS.length, 20);
+  assert.equal(DEVICE_MODELS.length, 22);
   assert.deepEqual(new Set(DEVICE_MODELS.map(v => v.id)), new Set(whiteDevices.keys()));
   for (const model of DEVICE_MODELS) {
     const { id, groupId, groupName, name, type, mount, category, lightDrop } = model;
@@ -187,7 +191,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       const original = await snapshot(), expected = [];
       assert.deepEqual(original.map(item => item.model), ['sofa', 'sofaOak']);
       const capture = await page.evaluateHandle(async () => (await import('/js/floors.js')).captureCurrentFloorData);
-      for (const [workspace, count] of Object.entries({ furnish: 15, appliances: 16, lighting: 4, sensors: 10 })) {
+      for (const [workspace, count] of Object.entries({ furnish: 15, appliances: 18, lighting: 4, sensors: 10 })) {
         const available = models.filter(m => m.workspace === workspace);
         const choices = available.filter(m => !hasTouch || sample.includes(m.id));
         // The appliance catalog contains both furniture and device-model rows.
@@ -270,7 +274,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
           }
         }
       }
-      assert.equal(expected.length, hasTouch ? sample.length : 78);
+      assert.equal(expected.length, hasTouch ? sample.length : 80);
       const placed = await snapshot();
       assert.deepEqual(placed.slice(0, original.length), original);
       assert.deepEqual(placed.slice(original.length).map(item => item.model), expected);
