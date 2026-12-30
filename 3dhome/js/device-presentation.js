@@ -6,7 +6,7 @@ const groups = [
   { id: 'downlight', category: 'lighting', type: 'light', name: '筒灯', mount: 'ceiling', icon: '◎' },
   { id: 'pendant-light', category: 'lighting', type: 'light', name: '吊灯', mount: 'ceiling', icon: '♧' },
   { id: 'light-strip', category: 'lighting', type: 'light', name: '灯带', mount: 'ceiling', icon: '━' },
-  { id: 'table-lamp', category: 'lighting', type: 'light', name: '台灯', mount: 'floor', height: .75, icon: '☀' },
+  { id: 'table-lamp', category: 'lighting', type: 'light', name: '台灯', mount: 'floor', height: .75, lightY: .28, icon: '☀' },
   { id: 'temperature-sensor', category: 'sensors', type: 'sensor', name: '温湿度传感器', height: 1.5, icon: '°' },
   { id: 'motion-sensor', category: 'sensors', type: 'binary_sensor', name: '人体传感器', height: 2.2, icon: '◔' },
   { id: 'contact-sensor', category: 'sensors', type: 'binary_sensor', name: '门磁传感器', height: 2, icon: '▯' },
@@ -45,11 +45,11 @@ export const DEVICE_MODEL_Y_BOUNDS = Object.freeze({
 export const DEVICE_MODELS = Object.freeze(groups.map(({ id: groupId, name: groupName, ...spec }) => {
   const id = groupId + '-white';
   const model = { ...spec, id, groupId, groupName, name: '基础白模' + groupName, variant: '基础白模' };
-  // Ceiling lights cast down from the mounting point; floor lamps emit from
-  // the top of the shade, above their base plane.
+  // Ceiling lights cast down from the mounting point; table/floor lamps
+  // declare their emitter height above the base via lightY.
   if (spec.type === 'light') {
     const [min, max] = DEVICE_MODEL_Y_BOUNDS[id];
-    model.lightDrop = spec.mount === 'ceiling' ? .025 - min : .025 - max;
+    model.lightDrop = spec.lightY != null ? -spec.lightY : spec.mount === 'ceiling' ? .025 - min : .025 - max;
   }
   return model;
 }));

@@ -116,7 +116,7 @@ test('white devices match real mount bounds and have isolated light emitters', (
   assert.equal(DEVICE_MODELS.length, 21);
   assert.deepEqual(new Set(DEVICE_MODELS.map(v => v.id)), new Set(whiteDevices.keys()));
   for (const model of DEVICE_MODELS) {
-    const { id, groupId, groupName, name, type, mount, category, lightDrop } = model;
+    const { id, groupId, groupName, name, type, mount, category, lightDrop, lightY } = model;
     assert.equal(deviceModel(groupId), model, 'legacy device IDs resolve to white models');
     assert.equal(id, groupId + '-white');
     assert.equal(name, '基础白模' + groupName);
@@ -139,7 +139,7 @@ test('white devices match real mount bounds and have isolated light emitters', (
     near(box.min.y, min, id);
     near(box.max.y, max, id);
     if (mount === 'ceiling') near(box.max.y, 0, id);
-    if (type === 'light') near(lightDrop, mount === 'ceiling' ? .025 - min : .025 - max, id);
+    if (type === 'light') near(lightDrop, lightY != null ? -lightY : mount === 'ceiling' ? .025 - min : .025 - max, id);
     near(templateHeight({ modelId: id }, 2.4), appliance?.height ?? wallHeight ?? 2.35, id);
   }
 });

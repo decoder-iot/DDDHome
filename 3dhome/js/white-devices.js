@@ -58,9 +58,12 @@ function strip() {
 function tableLamp() {
   const root = group();
   turned(root, mist, [[0, 0], [.08, 0], [.09, .008], [.09, .02], [.082, .026], [0, .026]], 40);
-  cyl(root, pearl, .011, .014, .3, 0, .176, 0, 20);
-  turned(root, pearl, [[.018, .3], [.055, .3], [.11, .43], [.11, .45], [.104, .45], [.05, .34], [.018, .34]], 40);
-  diffuser(turned(root, white, [[0, .312], [.052, .312], [.102, .432], [.102, .442], [0, .442]], 40));
+  cyl(root, pearl, .011, .014, .274, 0, .163, 0, 20);
+  // Wide open shade mouth faces down toward the desk; the diffuser sits
+  // just inside the mouth so the lamp lights the surface below.
+  turned(root, pearl, [[.102, .3], [.11, .3], [.11, .312], [.058, .44], [.052, .45],
+    [.042, .45], [.048, .435], [.098, .312], [.098, .3], [.102, .3]], 40);
+  diffuser(turned(root, white, [[0, .302], [.098, .302], [.098, .312], [0, .312]], 40));
   return root;
 }
 
