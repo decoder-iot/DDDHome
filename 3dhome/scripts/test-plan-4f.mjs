@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { createPlan4F } from '../js/plan-4f.js';
-import { resolveSavedLayout } from '../js/storage.js';
+import { createPlan4F } from '../js/features/floors/plan-4f.js';
+import { resolveSavedLayout } from '../js/integrations/storage/storage.js';
 
 const floor = createPlan4F('test');
 const other = createPlan4F('other');

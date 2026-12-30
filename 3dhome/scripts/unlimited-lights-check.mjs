@@ -15,10 +15,10 @@ export async function unlimitedLightsFlow(browser, baseUrl) {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { loadDefaultLayout } = await import('/js/floors.js');
-      const { refreshDeviceViews } = await import('/js/device-state.js');
-      const scene = await import('/js/scene.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { loadDefaultLayout } = await import('/js/features/floors/floors.js');
+      const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
+      const scene = await import('/js/renderer/scene/scene.js');
       loadDefaultLayout(true);
       const template = state.devices.find(device => device.type === 'light');
       state.devices = Array.from({ length: 12 }, (_, i) => ({
@@ -26,10 +26,10 @@ export async function unlimitedLightsFlow(browser, baseUrl) {
         room: i < 4 ? 'A' : 'B', on: i < 4, brightness: i < 4 ? 10 : 100, kelvin: 2700,
       }));
       state.zones = [];
-      for (const object of (await import('/js/furniture.js')).animatedFurniture) object.userData.running = false;
-      (await import('/js/daylight.js')).applyDaylight(22);
+      for (const object of (await import('/js/furniture/furniture.js')).animatedFurniture) object.userData.running = false;
+      (await import('/js/renderer/lighting/daylight.js')).applyDaylight(22);
       refreshDeviceViews({ rebuildLabels: true, save: false });
-      (await import('/js/view.js')).fitCameraToLayout();
+      (await import('/js/renderer/camera/view.js')).fitCameraToLayout();
       window.multiLightPixels = () => {
         scene.renderFrame(true);
         const gl = scene.renderer.getContext();
@@ -74,8 +74,8 @@ export async function unlimitedLightsFlow(browser, baseUrl) {
     await page.waitForFunction(() => window.multiLightsSettled(), null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => window.multiLightCount()), 12, 'all twelve enabled lamps illuminate');
     const selection = await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { deviceLights } = await import('/js/scene.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { deviceLights } = await import('/js/renderer/scene/scene.js');
       const before = [...deviceLights].map(([id, light]) => [id, light.intensity]);
       state.selectedDeviceId = 'unlimited-11';
       await new Promise(resolve => setTimeout(resolve, 450));
@@ -83,8 +83,8 @@ export async function unlimitedLightsFlow(browser, baseUrl) {
     });
     assert.deepEqual(selection.after, selection.before, 'selecting another room does not steal or dim lights');
     const dense = await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const scene = await import('/js/scene.js');
+      const { state } = await import('/js/core/state/state.js');
+      const scene = await import('/js/renderer/scene/scene.js');
       const beforeState = JSON.stringify(state.devices);
       const lights = [...scene.deviceLights.values()];
       const calibrated = lights.map(light => ({ intensity: light.intensity, distance: light.distance }));
@@ -128,9 +128,9 @@ export async function unlimitedLightsFlow(browser, baseUrl) {
     }
     await writeFile(join(output, 'metrics.json'), JSON.stringify(dense, null, 2));
     const remote = await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { deviceLights } = await import('/js/scene.js');
-      const { refreshDeviceViews } = await import('/js/device-state.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { deviceLights } = await import('/js/renderer/scene/scene.js');
+      const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
       const before = [...deviceLights].map(([id, light]) => [id, light.userData.targetIntensity]);
       const snapshot = JSON.stringify(state.devices);
       state.devices.push({ ...state.devices[0], id: 'distant-light', x: state.devices[0].x + 100, on: true, brightness: 100 });
@@ -144,7 +144,7 @@ export async function unlimitedLightsFlow(browser, baseUrl) {
     assert.deepEqual(remote.after, remote.before, 'a distant lamp does not dim unrelated local lights');
     assert.equal(remote.unchanged, true, 'isolated distant-light probe restores all devices');
     const fade = await page.evaluate(async () => {
-      const { deviceLights } = await import('/js/scene.js');
+      const { deviceLights } = await import('/js/renderer/scene/scene.js');
       const initial = deviceLights.get('unlimited-4').intensity;
       window.multiLightSet(4, false);
       const samples = [];

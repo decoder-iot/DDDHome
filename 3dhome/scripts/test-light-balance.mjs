@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { balancedLightTargets, fadeLightIntensity, DEVICE_LIGHT_INTENSITY as full } from '../js/light-balance.js';
+import { balancedLightTargets, fadeLightIntensity, DEVICE_LIGHT_INTENSITY as full } from '../js/renderer/lighting/light-balance.js';
 
 const lamp = (id, patch = {}) => ({ id, x: 0, y: 2.1, z: 0, floorId: 'one', intensity: full, ...patch });
 assert.equal(balancedLightTargets([lamp('a')]).get('a'), full);

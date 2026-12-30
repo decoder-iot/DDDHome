@@ -23,12 +23,12 @@ export async function selectionScanFlow(browser, baseUrl) {
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
         const THREE = await import('three');
-        const scene = await import('/js/scene.js');
-        const scan = await import('/js/selection-scan.js');
-        const { serializeLayout } = await import('/js/floors.js');
+        const scene = await import('/js/renderer/scene/scene.js');
+        const scan = await import('/js/editor/selection/selection-scan.js');
+        const { serializeLayout } = await import('/js/features/floors/floors.js');
         const root = scene.entities.get('scan-curtain');
         root.userData.entityId = 'cover.scan_fixture';
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         ha.status = 'connected'; ha.ready = true;
         ha.states.set(root.userData.entityId, { entity_id: root.userData.entityId, state: 'closed', attributes: { supported_features: 15, current_position: 0 } });
         ha.callService = async () => {};
@@ -77,7 +77,7 @@ export async function selectionScanFlow(browser, baseUrl) {
         return { ...scan.getSelectionScanState(), yellowGain, changed,
           boundsSame: bounds.min.distanceTo(nextBounds.min) < 1e-6 && bounds.max.distanceTo(nextBounds.max) < 1e-6,
           originalsSame: originals.every(item => item.mesh.material === item.material && item.mesh.geometry === item.geometry),
-          dataSame: snapshot === JSON.stringify((await import('/js/floors.js')).serializeLayout().floors),
+          dataSame: snapshot === JSON.stringify((await import('/js/features/floors/floors.js')).serializeLayout().floors),
           followingMeshes: effects.every(effect => effect.parent.isMesh),
           effectCount: effects.length,
           pointEffectCount: effects.filter(effect => effect.isPoints).length,
@@ -94,16 +94,16 @@ export async function selectionScanFlow(browser, baseUrl) {
       await page.waitForFunction(() => window.scanFixture.root.getObjectByName('curtainLeft').position.z < -0.69);
       assert.equal(await page.evaluate(() => window.scanFixture.scan.getSelectionScanState().active), true, 'scan follows opening curtain');
       await page.evaluate(async () => {
-        const fan = (await import('/js/entities.js')).createFurniture('fan', 1, 0, 0, { id: 'scan-fan' });
-        (await import('/js/furniture-controls.js')).openFurnitureControls(fan);
+        const fan = (await import('/js/renderer/scene/entities.js')).createFurniture('fan', 1, 0, 0, { id: 'scan-fan' });
+        (await import('/js/furniture/furniture-controls.js')).openFurnitureControls(fan);
       });
       assert.equal(await page.evaluate(() => window.scanFixture.scan.getSelectionScanState().id), 'scan-fan');
       assert.equal(await page.evaluate(() => { let count = 0; window.scanFixture.root.traverse(part => { if (part.userData.selectionScan) count++; }); return count; }), 0, 'previous model scan is removed');
-      await page.evaluate(async () => (await import('/js/furniture-controls.js')).openFurnitureControls(window.scanFixture.root));
+      await page.evaluate(async () => (await import('/js/furniture/furniture-controls.js')).openFurnitureControls(window.scanFixture.root));
       await page.keyboard.press('Escape');
       await page.locator('#device-card-dialog').waitFor({ state: 'hidden' });
       await page.waitForFunction(() => !window.scanFixture.scan.getSelectionScanState().active);
-      await page.evaluate(async () => (await import('/js/furniture-controls.js')).openFurnitureControls(window.scanFixture.root));
+      await page.evaluate(async () => (await import('/js/furniture/furniture-controls.js')).openFurnitureControls(window.scanFixture.root));
       await page.waitForTimeout(100);
       assert.equal(await page.evaluate(() => window.scanFixture.scan.getSelectionScanState().active), true, 'model scan survives panel handoff');
       await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -119,7 +119,7 @@ export async function selectionScanFlow(browser, baseUrl) {
         await page.locator('#btn-edit-toggle').click();
       }
       await page.evaluate(async () => {
-        (await import('/js/furniture-controls.js')).openFurnitureControls(window.scanFixture.root);
+        (await import('/js/furniture/furniture-controls.js')).openFurnitureControls(window.scanFixture.root);
         window.emptyPromptSeen = false;
         new MutationObserver(records => {
           if (document.getElementById('mode-empty-state') || records.some(record => [...record.addedNodes].some(node =>
@@ -128,7 +128,7 @@ export async function selectionScanFlow(browser, baseUrl) {
           }
         })
           .observe(document.body, { childList: true, subtree: true });
-        (await import('/js/floors.js')).switchToFloor('Empty');
+        (await import('/js/features/floors/floors.js')).switchToFloor('Empty');
       });
       await page.waitForTimeout(1500);
       assert.equal(await page.evaluate(() => window.scanFixture.scan.getSelectionScanState().active), false, 'floor switching clears selection scan');
@@ -138,7 +138,7 @@ export async function selectionScanFlow(browser, baseUrl) {
         await clickEditor(page, `.mode-btn[data-mode="${mode}"]`);
         assert.equal(await page.locator('#mode-empty-state').count(), 0, `empty ${mode} mode has no blocking prompt`);
         for (const floorId of ['Scan', 'Empty']) {
-          await page.evaluate(async id => (await import('/js/floors.js')).switchToFloor(id), floorId);
+          await page.evaluate(async id => (await import('/js/features/floors/floors.js')).switchToFloor(id), floorId);
           await page.waitForTimeout(1500);
           assert.equal(await page.locator('#mode-empty-state').count(), 0, `${mode} has no prompt after switching to ${floorId}`);
           assert.equal(await page.evaluate(() => window.emptyPromptSeen), false, `${mode} has no transient prompt while switching floors`);

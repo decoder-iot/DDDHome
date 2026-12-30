@@ -20,9 +20,9 @@ test('净水器角色绑定：加热与批控隔离，电源共享、双向转�
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   await page.evaluate(async () => {
-    const { ha, openPanel, devicePowerTask } = await import('/js/devices-panel.js');
-    const { state } = await import('/js/state.js');
-    const { isFloorSceneReady } = await import('/js/floors.js');
+    const { ha, openPanel, devicePowerTask } = await import('/js/devices/devices-panel.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { isFloorSceneReady } = await import('/js/features/floors/floors.js');
     const calls = [];
     window.qa = { openPanel, isFloorSceneReady, calls, devicePowerTask, device: id => state.devices.find(d => d.id === id) };
     ha.callService = async (domain, service, _data, target) => {

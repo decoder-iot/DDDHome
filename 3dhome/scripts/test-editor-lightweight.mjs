@@ -16,9 +16,9 @@ test('46 设备示例：自动精简、独立图层、连续添加和楼层条',
   page.setDefaultTimeout(10000);
   const click = selector => page.locator(selector).click();
   const open = name => click('#editor-workspaces [data-workspace=' + name + ']');
-  const layers = () => page.evaluate(async () => (await import('/js/canvas-layers.js')).canvasLayers());
+  const layers = () => page.evaluate(async () => (await import('/js/editor/canvas-layers.js')).canvasLayers());
   const view = () => page.evaluate(async () => {
-    const { camera, orbit } = await import('/js/scene.js');
+    const { camera, orbit } = await import('/js/renderer/scene/scene.js');
     // OrbitControls recomputes its spherical target every frame (roundoff ~1e-15).
     return [camera.position.toArray(), camera.quaternion.toArray(), camera.zoom, orbit.target.toArray(), camera.projectionMatrix.toArray()]
       .flat().map(n => Number(n.toFixed(10)));
@@ -37,7 +37,7 @@ test('46 设备示例：自动精简、独立图层、连续添加和楼层条',
   for (const mode of ['3d', 'plan']) {
     await click('#btn-view-' + mode);
     await page.waitForFunction(async mode => {
-      const { state } = await import('/js/state.js');
+      const { state } = await import('/js/core/state/state.js');
       return state.viewMode === mode && !state.viewTweening;
     }, mode);
     await settle();
@@ -114,7 +114,7 @@ test('46 设备示例：自动精简、独立图层、连续添加和楼层条',
   await click('#device-catalog-list [data-standalone] .device-keyboard-place');
   await page.locator('#control-panel').waitFor();
   assert.ok(await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     const selected = state.devices.find(item => item.id === state.selectedDeviceId);
     return selected?.type === 'sensor' && !selected.modelId;
   }));

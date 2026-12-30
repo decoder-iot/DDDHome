@@ -71,9 +71,9 @@ test('a closed stepped footprint stays filled while drawing partitions, in previ
   const results = [];
   async function check(stage, id, editing = false) {
     await page.waitForFunction(async ({ id, editing }) => {
-      const { state } = await import('/js/state.js');
-      const { camera } = await import('/js/scene.js');
-      const { isFloorSceneReady, getPreviewFloorStack } = await import('/js/floors.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { camera } = await import('/js/renderer/scene/scene.js');
+      const { isFloorSceneReady, getPreviewFloorStack } = await import('/js/features/floors/floors.js');
       return state.editMode === editing && !state.viewTweening && !getPreviewFloorStack()
         && (editing ? camera.isOrthographicCamera : camera.isPerspectiveCamera)
         && (id === 'all' ? state.showAllFloors : isFloorSceneReady() && state.activeFloorId === id);
@@ -82,7 +82,7 @@ test('a closed stepped footprint stays filled while drawing partitions, in previ
     await page.screenshot({ path: path.join(output, stage + '.png') });
     for (const target of id === 'all' ? floors.map(f => f.id) : [id]) {
       const triangles = await page.evaluate(async ({ target, stacked }) => {
-        const { home, floorsGroup } = await import('/js/scene.js');
+        const { home, floorsGroup } = await import('/js/renderer/scene/scene.js');
         const group = stacked ? home.children.find(o => o.userData.isStackedFloor && o.userData.floorId === target) : floorsGroup;
         const plates = group?.children.filter(o => o.visible && o.userData.floorPlate);
         if (!group?.visible || plates.length !== 1) throw new Error('Expected one visible floor plate on ' + target);

@@ -1,5 +1,5 @@
 import { recognitionFixture, calibrationFixture } from './ai-fixtures.mjs';
-import { frontAngle, frontOffset } from '../js/furniture-facing.js';
+import { frontAngle, frontOffset } from '../js/domain/furniture/furniture-facing.js';
 
 export function qualityFixtures() {
   const base = recognitionFixture(); base.rooms[0].name = '客厅';

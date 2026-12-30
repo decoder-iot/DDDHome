@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import { styleTransformControls } from "../js/transform-style.js";
+import { styleTransformControls } from "../js/editor/transform/transform-style.js";
 
 const element = () => ({
   style: {}, children: [], hidden: false,

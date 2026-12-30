@@ -26,7 +26,7 @@ const demoImages = new Map([
 const appFiles = new Set(['LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', 'README.zh-CN.md',
   'README.addon.md', 'DOCS.md', 'CHANGELOG.md', '.dockerignore', '.env.example', 'Dockerfile', 'compose.yaml',
   'config.yaml', 'index.html', 'package.json', 'package-lock.json', 'server.mjs']);
-const modulePath = /^(?:js\/[a-z0-9-]+\.js|css\/[a-z0-9-]+\.css|(?:server|scripts)\/[a-z0-9-]+\.mjs)$/;
+const modulePath = /^(?:js\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.js|css\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.css|server\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.mjs|scripts\/[a-z0-9-]+\.mjs)$/;
 const documents = new Set(['ai-modeling', 'architecture', 'editor-workbench-manual', 'home-tools',
   'layout-recovery', 'open-source-release', 'plan-4f', 'spatial-view', 'testing'].map(name => 'docs/' + name + '.md'));
 
@@ -82,7 +82,7 @@ for (const [file, text] of files) {
   if (forbidden.some(pattern => pattern.test(text))) throw Error('Review sensitive pattern in ' + file);
   const requireTarget = target => {
     // Playwright evaluates ./js/... imports in the app page, not in scripts/.
-    const fromPage = file.startsWith('3dhome/scripts/') && target.startsWith('./js/');
+    const fromPage = file.startsWith('3dhome/scripts/') && /^\.?\/js\//.test(target);
     const local = path.posix.join(fromPage ? '3dhome' : path.posix.dirname(file), target);
     // Browser imports such as PDF.js resolve inside the installed dependencies.
     const dependency = /^3dhome\/(node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(local);
@@ -94,7 +94,7 @@ for (const [file, text] of files) {
     for (const [, target] of text.matchAll(/<(?:img|a)\s[^>]*?\b(?:src|href)=["'](?!https?:|#)([^"'#]+)/gi)) requireTarget(target);
   }
   if (/\.[cm]?js$/.test(file)) {
-    const imports = /(?:^\s*(?:import|export)\s+(?:[^;'"()]*?\s+from\s*)?|\bimport\s*\(\s*)['"](\.{1,2}\/[^'"]+\.m?js)['"]/gm;
+    const imports = /(?:^\s*(?:import|export)\s+(?:[^;'"()]*?\s+from\s*)?|\bimport\s*\(\s*)['"]((?:\.{1,2}\/|\/js\/)[^'"]+\.m?js)['"]/gm;
     for (const [, target] of text.matchAll(imports)) requireTarget(target);
   }
 }
@@ -107,14 +107,14 @@ assert.ok(version, 'Missing app version in config.yaml');
 assert.equal(app('CHANGELOG.md').match(/^##\s+(\S+)/m)?.[1], version,
   'The first CHANGELOG.md version must match config.yaml');
 assert.ok(config.includes('ingress: true') && config.includes('ADDON_INGRESS: "1"'));
-for (const file of ['server.mjs', 'server/database.mjs', 'server/ai-service.mjs', 'server/ai-geometry.mjs', 'js/ai-wizard.js', 'js/ai-image.js', 'js/floor-geometry.js', 'js/furniture-geometry.js', 'css/ai-modeling.css', 'docs/ai-modeling.md']) {
+for (const file of ['server.mjs', 'server/database/database.mjs', 'server/ai/ai-service.mjs', 'server/ai/ai-geometry.mjs', 'js/features/ai-modeling/ai-wizard.js', 'js/features/ai-modeling/ai-image.js', 'js/renderer/geometry/floor-geometry.js', 'js/furniture/furniture-geometry.js', 'css/features/ai-modeling.css', 'docs/ai-modeling.md']) {
   assert.ok(app(file), `missing AI asset: ${file}`);
 }
 assert.match(config, /^ingress_port: 28256$/m);
 assert.match(config, /^panel_admin: true$/m);
 assert.match(config, /^homeassistant_api: true$/m);
 assert.match(config, /^auth_api: true$/m);
-assert.ok(app('server/ha-bridge.mjs'));
+assert.ok(app('server/home-assistant/ha-bridge.mjs'));
 assert.ok(!/^(?:ports|host_network|image):/m.test(config), 'build locally and expose only through Ingress');
 const repository = read('repository.yaml');
 assert.match(repository, /^url: https:\/\/github\.com\/yuanxin32323\/DDDHome$/m);
@@ -135,6 +135,10 @@ assert.equal(pkg.dependencies.ws, lock.packages['node_modules/ws'].version);
 assert.ok(docker.includes('/build/node_modules/ws /app/node_modules/ws'), 'container includes the HA WebSocket bridge dependency');
 assert.ok(docker.includes('HOST=0.0.0.0 PORT=28256 DATA_DIR=/data') && docker.includes('EXPOSE 28256'));
 const dockerIgnore = (app('.dockerignore')).split(/\r?\n/);
+for (const [folder, ext] of [['js', 'js'], ['css', 'css'], ['server', 'mjs']]) {
+  assert.ok(dockerIgnore.includes('!' + folder + '/**/*.' + ext), 'Docker must ship nested ' + folder + ' modules');
+  assert.ok(docker.includes('COPY ' + folder + '/ ./' + folder + '/'), 'Missing runtime folder: ' + folder);
+}
 for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) {
   assert.ok(read(file) === app(file), `Missing or inconsistent license file: ${file}`);
   assert.ok(dockerIgnore.includes(`!${file}`), `Docker build context must include ${file}`);

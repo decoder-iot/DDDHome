@@ -21,10 +21,10 @@ test('preview leaders glide around obstacles and keep a single projected pin', a
   await page.click('[data-label-style="leader"]');
   await page.evaluate(async () => {
     const { Vector3 } = await import('three');
-    const { camera, wrap } = await import('/js/scene.js');
-    const { state } = await import('/js/state.js');
-    const { defaultWallHeight } = await import('/js/floor-height.js');
-    const { refreshDeviceViews } = await import('/js/device-state.js');
+    const { camera, wrap } = await import('/js/renderer/scene/scene.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { defaultWallHeight } = await import('/js/domain/layout/floor-height.js');
+    const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
     const refresh = () => refreshDeviceViews({ rebuildLabels: true, save: false });
     const frame = () => new Promise(requestAnimationFrame);
     const read = () => {

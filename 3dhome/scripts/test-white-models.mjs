@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 import { Box3, Vector3 } from 'three';
 import { FURNITURE_CATALOG, FURNITURE_GROUPS, FURNITURE_DEVICE_DOMAINS, WHITE_FURNITURE,
-  furnitureBaseType, furnitureName, furnitureModel } from '../js/defaults.js';
-import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, compatibleDeviceModels, deviceModel, templateHeight } from '../js/device-presentation.js';
-import { modelWorkspace } from '../js/editor-categories.js';
-import { furnitureEditorLayer } from '../js/editor-layers.js';
-import { buildFurnitureParts, setCurtainGeometry } from '../js/furniture-geometry.js';
-import { cachedModel } from '../js/model-parts.js';
-import { whiteDevices } from '../js/white-devices.js';
+  furnitureBaseType, furnitureName, furnitureModel } from '../js/domain/furniture/defaults.js';
+import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, compatibleDeviceModels, deviceModel, templateHeight } from '../js/domain/devices/device-presentation.js';
+import { modelWorkspace } from '../js/editor/editor-categories.js';
+import { furnitureEditorLayer } from '../js/editor/editor-layers.js';
+import { buildFurnitureParts, setCurtainGeometry } from '../js/furniture/furniture-geometry.js';
+import { cachedModel } from '../js/renderer/geometry/model-parts.js';
+import { whiteDevices } from '../js/devices/models/white-devices.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 const near = (a, b, id) => assert.ok(Math.abs(a - b) < .001, id + ': ' + a + ' ≈ ' + b);
@@ -188,7 +188,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       const ready = () => page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
       const click = selector => hasTouch ? page.tap(selector) : page.click(selector);
       const snapshot = () => page.evaluate(async () => {
-        const floor = (await import('/js/floors.js')).captureCurrentFloorData();
+        const floor = (await import('/js/features/floors/floors.js')).captureCurrentFloorData();
         // The center placement can produce -0 on either axis; normalize it.
         const axis = value => value + 0 || 0;
         return [...floor.furniture, ...floor.devices].map(({ id, name, type, modelId, x, y, z }) =>
@@ -199,7 +199,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       await click('#btn-edit-toggle');
       const original = await snapshot(), expected = [];
       assert.deepEqual(original.map(item => item.model), ['sofa', 'sofaOak']);
-      const capture = await page.evaluateHandle(async () => (await import('/js/floors.js')).captureCurrentFloorData);
+      const capture = await page.evaluateHandle(async () => (await import('/js/features/floors/floors.js')).captureCurrentFloorData);
       for (const [workspace, count] of Object.entries({ furnish: 15, appliances: 19, lighting: 5, sensors: 10 })) {
         const available = models.filter(m => m.workspace === workspace);
         const choices = available.filter(m => !hasTouch || sample.includes(m.id));
@@ -300,8 +300,8 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       await ready();
       assert.deepEqual(await snapshot(), placed);
       const mounted = await page.evaluate(async () => {
-        const { getDeviceModel } = await import('/js/device-models.js');
-        const { devices } = (await import('/js/floors.js')).captureCurrentFloorData();
+        const { getDeviceModel } = await import('/js/devices/device-models.js');
+        const { devices } = (await import('/js/features/floors/floors.js')).captureCurrentFloorData();
         return devices.map(d => {
           const root = getDeviceModel(d.id);
           return root?.children.length && root.userData.modelId;
@@ -309,13 +309,13 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       });
       assert.deepEqual(mounted, expected.filter(id => whiteDevices.has(id)));
       const openModel = type => page.evaluate(async type => {
-        const { entities } = await import('/js/scene.js');
-        const { openFurnitureControls } = await import('/js/furniture-controls.js');
+        const { entities } = await import('/js/renderer/scene/scene.js');
+        const { openFurnitureControls } = await import('/js/furniture/furniture-controls.js');
         const model = [...entities.values()].find(item => item.userData.type === type);
         openFurnitureControls(model);
       }, type);
       const curtainPose = () => page.evaluate(async () => {
-        const { entities } = await import('/js/scene.js');
+        const { entities } = await import('/js/renderer/scene/scene.js');
         const model = [...entities.values()].find(item => item.userData.type === 'curtainWhite');
         const half = model.getObjectByName('curtainRight');
         return [model.userData.openness, half.position.z, half.scale.z];
@@ -326,7 +326,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       assert.deepEqual(await curtainPose(), [0, 0, 1]);
       await click('#furniture-control-close');
       const blindHem = () => page.evaluate(async () => {
-        const { entities } = await import('/js/scene.js');
+        const { entities } = await import('/js/renderer/scene/scene.js');
         const blind = [...entities.values()].find(item => item.userData.type === 'rollerBlindWhite');
         return blind.getObjectByName('rollerHem').position.y;
       });
@@ -339,8 +339,8 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       await click('#furniture-control-close');
       await openModel('fanWhite');
       const readFan = await page.evaluateHandle(async () => {
-        const { animatedFurniture } = await import('/js/furniture.js');
-        const { home } = await import('/js/scene.js');
+        const { animatedFurniture } = await import('/js/furniture/furniture.js');
+        const { home } = await import('/js/renderer/scene/scene.js');
         const fan = [...animatedFurniture].find(obj => obj.userData.type === 'fanWhite');
         return () => ({
           angle: fan.getObjectByName('fanBlades').rotation.z,

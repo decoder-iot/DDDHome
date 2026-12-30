@@ -28,7 +28,7 @@ test('grouped editor catalogs: browse, choose a model, undo and reload', async t
       const click = selector => press(page.locator(selector));
       const shot = name => page.screenshot({ path: join(output, `${width}x${height}-${name}.png`) });
       const floor = () => page.evaluate(async () => {
-        const { furniture, devices } = (await import('/js/floors.js')).captureCurrentFloorData();
+        const { furniture, devices } = (await import('/js/features/floors/floors.js')).captureCurrentFloorData();
         return { furniture: furniture.map(({ id, type, scale }) => ({ id, type, scale })), devices: devices.map(({ id, modelId, scale }) => ({ id, modelId, scale })) };
       });
       const thumbnails = selector => page.waitForFunction(selector => {
@@ -134,7 +134,7 @@ test('grouped editor catalogs: browse, choose a model, undo and reload', async t
       await page.locator('#edit-panel').waitFor();
       for (const [action, count] of [['undo', 0], ['redo', 1]]) {
         await click('#btn-' + action);
-        await page.waitForFunction(async n => (await import('/js/floors.js')).captureCurrentFloorData().furniture.length === n, count);
+        await page.waitForFunction(async n => (await import('/js/features/floors/floors.js')).captureCurrentFloorData().furniture.length === n, count);
         assert.deepEqual((await floor()).furniture, count ? placed.furniture : []);
       }
 

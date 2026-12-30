@@ -27,7 +27,7 @@ export async function uiAuditFlow(browser, baseUrl) {
     page.on('pageerror', error => errors.push(error.message));
     // Observe the private floor transition without advancing it or changing
     // production behavior. Edit mode can re-enable orbit before it settles.
-    await page.route('**/js/floors.js', async route => {
+    await page.route('**/js/features/floors/floors.js', async route => {
       const response = await route.fetch();
       await route.fulfill({ response, body: `${await response.text()}\nexport function __uiAuditFloorTransitionActive() { return floorTween !== null || pendingPlanFloor !== null || planFadeTimer !== null; }\n` });
     });
@@ -35,9 +35,9 @@ export async function uiAuditFlow(browser, baseUrl) {
     const shot = async (id, title, target = '') => {
       if (target) await page.locator(target).first().waitFor({ state: 'visible' });
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { orbit } = await import('/js/scene.js');
-        const { __uiAuditFloorTransitionActive } = await import('/js/floors.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { orbit } = await import('/js/renderer/scene/scene.js');
+        const { __uiAuditFloorTransitionActive } = await import('/js/features/floors/floors.js');
         window.__uiAuditSceneReady = () => !state.viewTweening && orbit.enabled && !__uiAuditFloorTransitionActive();
       });
       await page.waitForFunction(() => window.__uiAuditSceneReady());
@@ -45,8 +45,8 @@ export async function uiAuditFlow(browser, baseUrl) {
       const file = `${key}-${id}.png`;
       await page.screenshot({ path: path.join(output, file) });
       const metrics = await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { home, camera, orbit, floorsGroup, wallsGroup, furnitureGroup } = await import('/js/scene.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { home, camera, orbit, floorsGroup, wallsGroup, furnitureGroup } = await import('/js/renderer/scene/scene.js');
         const visible = el => el.checkVisibility() && el.getBoundingClientRect().width > 0;
         const within = rect => rect.left >= -.5 && rect.top >= -.5 && rect.right <= innerWidth + .5 && rect.bottom <= innerHeight + .5;
         const surfaces = [...document.querySelectorAll('#editor-topbar,#edit-toolbar,#panel-dock,.entity-picker-dialog[open],#floor-height-dialog[open],#modal-overlay:not(.hidden) .modal')]
@@ -76,14 +76,14 @@ export async function uiAuditFlow(browser, baseUrl) {
       console.log(`UI capture ${key}: ${title}`);
     };
     const closePanels = () => page.evaluate(async () => {
-      const { hidePanel } = await import('/js/utils.js');
+      const { hidePanel } = await import('/js/ui/utils.js');
       for (const el of document.querySelectorAll('.panel:not(.hidden)')) hidePanel(el.id);
     });
     const selectModel = async (kind, type) => {
       await page.evaluate(async ({ kind, type }) => {
-        const { entities } = await import('/js/scene.js');
-        const { setEditorWorkspace } = await import('/js/editor-menu.js');
-        const { setEditorLayer, setTool, selectEntity } = await import('/js/editor.js');
+        const { entities } = await import('/js/renderer/scene/scene.js');
+        const { setEditorWorkspace } = await import('/js/editor/editor-menu.js');
+        const { setEditorLayer, setTool, selectEntity } = await import('/js/editor/editor.js');
         setEditorWorkspace('layout'); setTool('select'); setEditorLayer('layout');
         const obj = [...entities.values()].find(item => item.userData.kind === kind && (!type || item.userData.type === type));
         if (!obj) throw new Error(`Missing audit model ${kind}/${type}`);
@@ -91,7 +91,7 @@ export async function uiAuditFlow(browser, baseUrl) {
       }, { kind, type });
     };
     const mockStatus = connected => page.evaluate(async connected => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       ha.ready = connected; ha._setStatus(connected ? 'connected' : 'disconnected');
     }, connected);
     try {
@@ -101,8 +101,8 @@ export async function uiAuditFlow(browser, baseUrl) {
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await shot('01-preview-local', '预览首页 · 本地模拟');
       await page.evaluate(async () => {
-        const { serializeLayout, applyLayout } = await import('/js/floors.js');
-        const { ha } = await import('/js/devices-panel.js');
+        const { serializeLayout, applyLayout } = await import('/js/features/floors/floors.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         const fixture = serializeLayout();
         const floor = fixture.floors[0];
         floor.name = '一层 · 客厅与主卧';
@@ -192,13 +192,13 @@ export async function uiAuditFlow(browser, baseUrl) {
           await shot(id, title, '#edit-panel');
         }
         await page.evaluate(async () => {
-          const { state } = await import('/js/state.js');
-          (await import('/js/overlays.js')).openZonePanel(state.zones[0].id);
+          const { state } = await import('/js/core/state/state.js');
+          (await import('/js/ui/labels/overlays.js')).openZonePanel(state.zones[0].id);
         });
         await shot('17-area', '区域属性 · 名称与快捷命名', '#zone-panel');
         await page.evaluate(async () => {
-          const { state } = await import('/js/state.js');
-          (await import('/js/overlays.js')).openZonePanel(state.zones[0].id);
+          const { state } = await import('/js/core/state/state.js');
+          (await import('/js/ui/labels/overlays.js')).openZonePanel(state.zones[0].id);
         });
         await shot('18-zone', '安防区域属性 · 实体绑定', '#zone-panel');
       }
@@ -252,8 +252,8 @@ export async function uiAuditFlow(browser, baseUrl) {
       await closePanels();
       if (!profile.compact) {
         await page.evaluate(async () => {
-          const { state } = await import('/js/state.js');
-          (await import('/js/collection-panel.js')).openCollectionPanel(state.deviceCollections[0].id);
+          const { state } = await import('/js/core/state/state.js');
+          (await import('/js/editor/collections/collection-panel.js')).openCollectionPanel(state.deviceCollections[0].id);
         });
         await shot('30-collection', '合集属性 · 名称与解散', '#collection-panel');
         await tap('#collection-panel .property-advanced > summary');
@@ -320,9 +320,9 @@ export async function uiAuditFlow(browser, baseUrl) {
         }
         for (const [type, id, title] of [['fan', '48-fan-control', '预览风扇 · 启停与转速'], ['curtain', '49-curtain-control', '预览窗帘 · 开度与控制'], ['wallAc', '50-ac-control', '预览空调 · 模式与温度']]) {
           await page.evaluate(async type => {
-            const { entities } = await import('/js/scene.js');
+            const { entities } = await import('/js/renderer/scene/scene.js');
             const object = [...entities.values()].find(obj => obj.userData.type === type && obj.userData.entityId);
-            (await import('/js/furniture-controls.js')).openFurnitureControls(object);
+            (await import('/js/furniture/furniture-controls.js')).openFurnitureControls(object);
           }, type);
           await shot(id, title, '#furniture-control-panel');
         }
@@ -331,21 +331,21 @@ export async function uiAuditFlow(browser, baseUrl) {
         await closePanels();
         await tap('[data-mode="lighting"]');
         await page.evaluate(async () => {
-          const { state } = await import('/js/state.js');
-          (await import('/js/devices-panel.js')).openPanel(state.devices[0].id);
+          const { state } = await import('/js/core/state/state.js');
+          (await import('/js/devices/devices-panel.js')).openPanel(state.devices[0].id);
         });
         await mockStatus(true);
         await shot('52-light-control', '预览灯光 · 开关亮度与色温', '#control-panel');
         for (const [type, title] of [['switch', '开关控制'], ['cover', '窗帘控制点'], ['fan', '风扇控制点'], ['scene', '场景控制点'], ['sensor', '环境传感器读数'], ['binary_sensor', '二元传感器状态']]) {
           await page.evaluate(async type => {
-            const { state } = await import('/js/state.js');
+            const { state } = await import('/js/core/state/state.js');
             const device = state.devices.find(item => item.type === type);
-            (await import('/js/devices-panel.js')).openPanel(device.id);
+            (await import('/js/devices/devices-panel.js')).openPanel(device.id);
           }, type);
           await shot(`61-control-${type}`, `预览设备 · ${title}`, '#control-panel');
         }
         await closePanels();
-        await page.evaluate(async () => (await import('/js/floors.js')).showAllFloorsView());
+        await page.evaluate(async () => (await import('/js/features/floors/floors.js')).showAllFloorsView());
         await shot('53-all-floors', '全楼层预览');
         await tap('#btn-edit-toggle');
         await tap('#editor-more-menu > summary');

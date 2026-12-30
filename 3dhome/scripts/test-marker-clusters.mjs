@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clusterMarkers, placeMarkerGroups } from '../js/marker-clusters.js';
+import { clusterMarkers, placeMarkerGroups } from '../js/ui/labels/marker-clusters.js';
 
 let result = clusterMarkers([{ id: 'a', x: 43, y: 20 }, { id: 'b', x: 44, y: 20 }]);
 assert.equal(result.clusters.length, 1);

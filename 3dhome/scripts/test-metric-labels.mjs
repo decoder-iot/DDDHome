@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
-import { hasHaBinding } from '../js/metric-device.js';
+import { hasHaBinding } from '../js/domain/devices/metric-device.js';
 
 const purifier = (id, x, metricBindings) => ({
   id, name: id, nameLocked: true, type: 'switch', modelId: 'water-purifier-white',
@@ -40,8 +40,8 @@ test('purifier roles stay distinct from main power in labels, room tiles and the
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   await page.evaluate(async () => {
-    const { ha, devicePowerTask } = await import('/js/devices-panel.js');
-    const { state } = await import('/js/state.js');
+    const { ha, devicePowerTask } = await import('/js/devices/devices-panel.js');
+    const { state } = await import('/js/core/state/state.js');
     window.qa = { ha, calls: [] };
     ha.callService = async (...args) => window.qa.calls.push(args);
     window.qa.publish = (entity_id, value) => {

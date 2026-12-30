@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { areaAt, containsPoint, deviceArea, deviceAreaName, assignDeviceArea, buildRecognizedZones, validAreaBoundary } from '../js/areas.js';
-import { zoneStatus, zoneStatuses, zoneOccupied } from '../js/home-logic.js';
-import { polygonArea } from '../js/draw-geom.js';
-import { normalizeWalls } from '../js/wall-topology.js';
+import { areaAt, containsPoint, deviceArea, deviceAreaName, assignDeviceArea, buildRecognizedZones, validAreaBoundary } from '../js/domain/areas/areas.js';
+import { zoneStatus, zoneStatuses, zoneOccupied } from '../js/domain/devices/home-logic.js';
+import { polygonArea } from '../js/domain/layout/draw-geom.js';
+import { normalizeWalls } from '../js/domain/layout/wall-topology.js';
 
 const box = (left, top, right, bottom) => [
   { x: left, z: top }, { x: right, z: top }, { x: right, z: bottom }, { x: left, z: bottom },

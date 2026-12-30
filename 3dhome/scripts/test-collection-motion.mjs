@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { testApplication } from './server-test-helpers.mjs';
-import { createDemoHome } from '../js/demo-home.js';
+import { createDemoHome } from '../js/features/floors/demo-home.js';
 
 function maxStep(frames, kind) {
   let max = 0, count = 0;
@@ -72,10 +72,10 @@ test('pinned collections, member inertia, viewport turns, interrupted collapse a
     await page.locator('#boot-loader').waitFor({ state: 'hidden' });
     await page.evaluate(async () => {
       const THREE = await import('three');
-      const { camera, orbit, renderer, wrap } = await import('/js/scene.js');
-      const { projectLabels } = await import('/js/overlays.js');
-      const { state } = await import('/js/state.js');
-      const { defaultWallHeight } = await import('/js/floor-height.js');
+      const { camera, orbit, renderer, wrap } = await import('/js/renderer/scene/scene.js');
+      const { projectLabels } = await import('/js/ui/labels/overlays.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { defaultWallHeight } = await import('/js/domain/layout/floor-height.js');
       const axis = new THREE.Vector3(0, 1, 0);
       const read = () => [...document.querySelectorAll('#labels .device-label:not([data-closing])')]
         .filter(el => (el.matches('.cluster, .expanded-light') && el.checkVisibility({ visibilityProperty: true })))

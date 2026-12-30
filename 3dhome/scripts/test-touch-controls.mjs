@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { initTouchControls } from '../js/touch-controls.js';
+import { initTouchControls } from '../js/renderer/camera/touch-controls.js';
 
 // Exercise the shipped state machine with DOM-like controls and native event
 // metadata. No browser, user layout, or HA service participates in these tests.

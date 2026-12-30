@@ -27,17 +27,17 @@ export async function touchEditorFlow(browser, baseUrl) {
     const draw = name => tap(`#drawing-actions [data-draw-action="${name}"]`);
     const tool = name => tap(`[data-tool="${name}"]`);
     const read = () => page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { entities } = await import('/js/scene.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { entities } = await import('/js/renderer/scene/scene.js');
       const all = [...entities.values()].map(object => ({ id: object.userData.id, kind: object.userData.kind, type: object.userData.type || null,
         x: object.position.x, y: object.position.y, z: object.position.z, rotation: object.rotation.y, scale: object.scale.toArray(), entityId: object.userData.entityId || null }));
       return { tool: state.currentTool, view: state.viewMode, wallStart: !!state.wallDrawStart,
         selected: state.selected?.userData.id, devices: state.devices.map(device => ({ id: device.id, x: device.x, y: device.y || 0, z: device.z, entityId: device.entityId || null })), all,
-        history: (await import('/js/undo.js')).historyState() };
+        history: (await import('/js/core/history/undo.js')).historyState() };
     });
     const settledCamera = async mode => {
       await page.evaluate(async () => {
-        window.touchTestCamera = { scene: await import('/js/scene.js'), state: (await import('/js/state.js')).state };
+        window.touchTestCamera = { scene: await import('/js/renderer/scene/scene.js'), state: (await import('/js/core/state/state.js')).state };
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });
       await page.waitForFunction(mode => {
@@ -52,7 +52,7 @@ export async function touchEditorFlow(browser, baseUrl) {
     };
     const worldPoint = (x, z, y = 0) => page.evaluate(async ({ x, y, z }) => {
       const THREE = await import('three');
-      const { camera, canvas } = await import('/js/scene.js');
+      const { camera, canvas } = await import('/js/renderer/scene/scene.js');
       const v = new THREE.Vector3(x, y, z).project(camera);
       const r = canvas.getBoundingClientRect();
       return { x: r.x + (v.x + 1) * r.width / 2, y: r.y + (1 - v.y) * r.height / 2 };
@@ -77,7 +77,7 @@ export async function touchEditorFlow(browser, baseUrl) {
     };
     const furniturePoint = id => page.evaluate(async id => {
       const THREE = await import('three');
-      const { entities, camera, canvas } = await import('/js/scene.js');
+      const { entities, camera, canvas } = await import('/js/renderer/scene/scene.js');
       const object = entities.get(id);
       const point = new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3()).project(camera);
       const rect = canvas.getBoundingClientRect();
@@ -199,7 +199,7 @@ export async function touchEditorFlow(browser, baseUrl) {
       assert.equal((await read()).history.undo, beforeDevice + 2, 'device drag has its own history');
       const beforeBinding = (await read()).history.undo;
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         ha.status = 'connected'; ha.ready = true; window.touchWrites = [];
         ha.callService = async (...args) => { window.touchWrites.push(args); };
         for (let i = 0; i < 60; i++) {
@@ -257,7 +257,7 @@ export async function touchEditorFlow(browser, baseUrl) {
       await search.fill('touch_42');
       await tap('.entity-picker-option[data-entity-id="light.touch_42"]');
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         window.touchRemovedCandidate = ha.states.get('light.touch_42');
         ha.states.delete('light.touch_42');
         for (const listener of ha.listeners) listener('light.touch_42', null, window.touchRemovedCandidate);
@@ -266,13 +266,13 @@ export async function touchEditorFlow(browser, baseUrl) {
       assert.match(await pendingCandidate.innerText(), /待选失效：.*light\.touch_42/s);
       assert.match(await page.locator('.entity-picker-status').innerText(), /待选实体已失效/);
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         ha.states.set('light.touch_42', window.touchRemovedCandidate);
         for (const listener of ha.listeners) listener('light.touch_42', window.touchRemovedCandidate, null);
       });
       assert.equal(await confirmCandidate.isDisabled(), false);
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         const old = ha.states.get('light.touch_42');
         const next = { ...old, state: 'on', attributes: { ...old.attributes, friendly_name: '实时测试灯 42', brightness: 192 } };
         ha.states.set(next.entity_id, next);
@@ -290,7 +290,7 @@ export async function touchEditorFlow(browser, baseUrl) {
       await tap('#btn-redo');
       assert.equal((await read()).devices[0].entityId, 'light.touch_42');
       await tap('#entity-select-picker-button');
-      await page.evaluate(async () => (await import('/js/devices-panel.js')).ha._setStatus('disconnected'));
+      await page.evaluate(async () => (await import('/js/devices/devices-panel.js')).ha._setStatus('disconnected'));
       assert.equal(await page.locator('.entity-picker-dialog [data-action="confirm"]').isDisabled(), true);
       assert.equal(await page.locator('.entity-picker-dialog [data-action="unbind"]').isDisabled(), true);
       assert.equal((await read()).devices[0].entityId, 'light.touch_42', 'offline retains original binding');
@@ -321,7 +321,7 @@ export async function touchEditorFlow(browser, baseUrl) {
       await page.waitForTimeout(100);
       const fanId = (await read()).selected;
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         ha.status = 'disconnected'; ha.ready = false;
         const remote = { entity_id: 'fan.touch_fixture', state: 'off', attributes: { friendly_name: '触屏风扇', percentage: 0, supported_features: 1 } };
         ha.states.set(remote.entity_id, remote);
@@ -330,7 +330,7 @@ export async function touchEditorFlow(browser, baseUrl) {
       await page.locator('.entity-picker-search').fill('重连风扇');
       assert.equal(await page.locator('.entity-picker-option').count(), 0, 'offline furniture chooser starts without candidates');
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         ha.states.get('fan.touch_fixture').attributes.friendly_name = '重连风扇';
         ha.ready = true;
         ha._setStatus('connected');
@@ -338,7 +338,7 @@ export async function touchEditorFlow(browser, baseUrl) {
       assert.equal(await page.locator('.entity-picker-search').inputValue(), '重连风扇', 'reconnect keeps the current query');
       await tap('.entity-picker-option[data-entity-id="fan.touch_fixture"]');
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         const old = ha.states.get('fan.touch_fixture');
         const next = { ...old, attributes: { ...old.attributes, friendly_name: '实时风扇' } };
         ha.states.set(next.entity_id, next);
@@ -402,9 +402,9 @@ export async function catalogStateGestureFlow(browser, baseUrl) {
     page.on('pageerror', error => errors.push(error.message));
     const cdp = profile.touch ? await context.newCDPSession(page) : null;
     const activate = selector => profile.touch ? page.locator(selector).tap() : page.locator(selector).click();
-    const read = () => page.evaluate(async () => ({ devices: (await import('/js/state.js')).state.devices.map(item => ({ ...item })), history: (await import('/js/undo.js')).historyState() }));
+    const read = () => page.evaluate(async () => ({ devices: (await import('/js/core/state/state.js')).state.devices.map(item => ({ ...item })), history: (await import('/js/core/history/undo.js')).historyState() }));
     const emit = (id, name, removed = false) => page.evaluate(async ({ id, name, removed }) => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       const old = ha.getState(id);
       const next = removed ? null : { ...old, entity_id: id, state: 'on', attributes: { ...old?.attributes, friendly_name: name, brightness: 204 } };
       ha._handleMessage({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: id, old_state: old, new_state: next } } });
@@ -441,7 +441,7 @@ export async function catalogStateGestureFlow(browser, baseUrl) {
       else await page.mouse.up();
     };
     const canvasPoint = () => page.evaluate(async () => {
-      const area = (await import('/js/placement-space.js')).visibleEditingRect();
+      const area = (await import('/js/editor/placement/placement-space.js')).visibleEditingRect();
       for (let y = area.top + 140; y < area.bottom - 40; y += 60) for (let x = area.left + 80; x < area.right - 40; x += 60) {
         if (document.elementFromPoint(x, y)?.id === 'scene') return { x, y };
       }
@@ -452,8 +452,8 @@ export async function catalogStateGestureFlow(browser, baseUrl) {
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await activate('#btn-edit-toggle');
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
-        const { state } = await import('/js/state.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
+        const { state } = await import('/js/core/state/state.js');
         window.catalogDevicePlaced = id => state.devices.some(item => item.entityId === id);
         ha.ready = true; ha.status = 'connected'; window.catalogStateWrites = [];
         ha.callService = async (...args) => window.catalogStateWrites.push(args);
@@ -511,9 +511,9 @@ export async function catalogStateGestureFlow(browser, baseUrl) {
           await page.locator('.device-drag-ghost').waitFor({ state: 'visible' });
         }
         if (key === 'placed') await page.evaluate(async id => {
-          const { state } = await import('/js/state.js');
+          const { state } = await import('/js/core/state/state.js');
           state.devices.push({ id: 'externally-placed', entityId: id, name: '已被其他操作放置', type: 'light', layerId: 'lighting', collectionId: null, x: 3, y: 1.2, z: 2, on: false, brightness: 0, kelvin: 4000 });
-          (await import('/js/device-state.js')).refreshDeviceViews({ rebuildLabels: true, save: false });
+          (await import('/js/core/state/device-state.js')).refreshDeviceViews({ rebuildLabels: true, save: false });
         }, id);
         await emit(id, '本次已失效', key === 'removed');
         if (key === 'removed') assert.equal(await page.locator(`.device-catalog-item[data-device-key="${id}"]`).count(), 0);

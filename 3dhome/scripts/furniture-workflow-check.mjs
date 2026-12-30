@@ -26,7 +26,7 @@ export async function furnitureWorkflowFlow(browser, baseUrl) {
     const target = { x: canvas.x + canvas.width * 0.5, y: canvas.y + canvas.height * 0.5 };
     assert.equal(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, target), 'CANVAS');
     const readFurniture = () => page.evaluate(async () => {
-      const { entities } = await import('/js/scene.js');
+      const { entities } = await import('/js/renderer/scene/scene.js');
       return [...entities.values()].filter(obj => obj.userData.kind === 'furniture').map(obj => ({
         id: obj.userData.id, type: obj.userData.type, name: obj.userData.name,
         position: obj.position.toArray(), rotation: obj.rotation.toArray(), scale: obj.scale.toArray(),
@@ -45,7 +45,7 @@ export async function furnitureWorkflowFlow(browser, baseUrl) {
     await page.waitForTimeout(350);
     const mountedCenter = await page.evaluate(async (id) => {
       const THREE = await import('three');
-      const { entities, camera, canvas } = await import('/js/scene.js');
+      const { entities, camera, canvas } = await import('/js/renderer/scene/scene.js');
       const object = entities.get(id);
       const point = new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3()).project(camera);
       const box = canvas.getBoundingClientRect();
@@ -87,8 +87,8 @@ export async function furnitureWorkflowFlow(browser, baseUrl) {
 
     const models = await page.evaluate(async () => {
       const THREE = await import('three');
-      const { FURNITURE_CATALOG } = await import('/js/defaults.js');
-      const { buildFurnitureParts, animatedFurniture, tickFurnitureAnimations, setCurtainOpenness } = await import('/js/furniture.js');
+      const { FURNITURE_CATALOG } = await import('/js/domain/furniture/defaults.js');
+      const { buildFurnitureParts, animatedFurniture, tickFurnitureAnimations, setCurtainOpenness } = await import('/js/furniture/furniture.js');
       const geometry = FURNITURE_CATALOG.map(({ type }) => {
         const model = buildFurnitureParts(type);
         let vertices = 0;

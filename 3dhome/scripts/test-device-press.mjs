@@ -18,9 +18,9 @@ test('one device command per label press; holds open a card without toggling', a
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
   page.setDefaultTimeout(5000);
   await page.evaluate(async () => {
-    const { applyLayout } = await import('/js/floors.js');
-    const { ha } = await import('/js/devices-panel.js');
-    const { state } = await import('/js/state.js');
+    const { applyLayout } = await import('/js/features/floors/floors.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
+    const { state } = await import('/js/core/state/state.js');
     const devices = ['light', 'switch', 'fan'].map((type, index) => ({
       id: type, type, name: type, entityId: type + '.test', layerId: 'lighting',
       x: index ? 1 : -2, y: .8, z: index - 1, on: false, brightness: 0,
@@ -40,7 +40,7 @@ test('one device command per label press; holds open a card without toggling', a
       id: 'test', name: '测试层', floorBounds: { minX: -4, maxX: 4, minZ: -3, maxZ: 3 }, devices,
       deviceCollections: [{ id: 'group', name: '合集', layerId: 'lighting', x: 1, y: .8, z: .5 }],
     }] });
-    (await import('/js/view.js')).setViewMode('3d', { instant: true, forceFit: true, silent: true });
+    (await import('/js/renderer/camera/view.js')).setViewMode('3d', { instant: true, forceFit: true, silent: true });
     window.deviceOn = id => state.devices.find(d => d.id === id).on;
   });
 
@@ -132,9 +132,9 @@ test('one device command per label press; holds open a card without toggling', a
   // The narrow preview has no room deck; an unbound device only updates locally.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     state.devices.find(d => d.id === 'light').entityId = null;
-    (await import('/js/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
+    (await import('/js/core/state/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
   });
   await light.tap();
   assert.equal(await page.evaluate(() => window.deviceOn('light')), false);

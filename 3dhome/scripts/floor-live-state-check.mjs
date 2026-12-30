@@ -9,10 +9,10 @@ export async function floorLiveStateFlow(browser, baseUrl) {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const floors = await import('/js/floors.js');
-      const editor = await import('/js/editor.js');
-      const { ha } = await import('/js/devices-panel.js');
+      const { state } = await import('/js/core/state/state.js');
+      const floors = await import('/js/features/floors/floors.js');
+      const editor = await import('/js/editor/editor.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       const fixture = id => ({ id, name: id, walls: [], doors: [], windows: [], furniture: [],
         zones: [], sceneTags: [], deviceCollections: [],
         floorBounds: { minX: -3, maxX: 3, minZ: -3, maxZ: 3 },

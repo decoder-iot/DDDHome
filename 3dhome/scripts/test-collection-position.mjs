@@ -22,8 +22,8 @@ test('move only the selected collection label; cancel, undo, recenter and persis
     page.on('pageerror', error => errors.push(error.message));
     const ready = () => page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     const read = () => page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { historyState } = await import('/js/undo.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { historyState } = await import('/js/core/history/undo.js');
       return { group: state.deviceCollections[0], members: state.devices.map(({ id, collectionId, x, y, z }) =>
         ({ id, collectionId, x, y, z })), history: historyState(), expanded: state.expandedCollectionId };
     });

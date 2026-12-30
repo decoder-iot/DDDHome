@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   colorPayload, hueFromRgb, lightCapabilities, lightColorService, readLightColor, rgbFromHue,
-} from '../js/light-color.js';
+} from '../js/domain/devices/light-color.js';
 
 const modes = (...supported_color_modes) => ({ supported_color_modes });
 

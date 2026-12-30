@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { inferWallThickness } from '../js/ai-wall-profile.js';
+import { inferWallThickness } from '../js/features/ai-modeling/ai-wall-profile.js';
 
 const width = 480, height = 360;
 function fixture(ink) {

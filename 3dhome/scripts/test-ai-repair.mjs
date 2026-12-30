@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { compileFloorDraft } from '../js/ai-floor-plan.js';
-import { furnitureMetrics } from '../js/ai-preview.js';
-import { validateFloor } from '../server/ai-geometry.mjs';
+import { compileFloorDraft } from '../js/features/ai-modeling/ai-floor-plan.js';
+import { furnitureMetrics } from '../js/features/ai-modeling/ai-preview.js';
+import { validateFloor } from '../server/ai/ai-geometry.mjs';
 import { calibrationFixture, recognitionFixture } from './ai-fixtures.mjs';
 
 const compile = (input, options = {}) => compileFloorDraft(input, {

@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dragAreaBoundary, validAreaBoundary } from '../js/areas.js';
+import { dragAreaBoundary, validAreaBoundary } from '../js/domain/areas/areas.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 const rect = (x, right) => [{ x, z: -2 }, { x: right, z: -2 }, { x: right, z: 2 }, { x, z: 2 }];
@@ -47,11 +47,11 @@ test('edit selected area boundaries on desktop and tablet', async t => {
       await click('#btn-edit-toggle');
       await click('#btn-view-plan');
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const scene = await import('/js/scene.js');
-        const { captureCurrentFloorData, isFloorSceneReady, silentSave } = await import('/js/floors.js');
-        const { historyState } = await import('/js/undo.js');
-        const { setKindFrozen } = await import('/js/canvas-layers.js');
+        const { state } = await import('/js/core/state/state.js');
+        const scene = await import('/js/renderer/scene/scene.js');
+        const { captureCurrentFloorData, isFloorSceneReady, silentSave } = await import('/js/features/floors/floors.js');
+        const { historyState } = await import('/js/core/history/undo.js');
+        const { setKindFrozen } = await import('/js/editor/canvas-layers.js');
         window.probe = { state, scene, captureCurrentFloorData, isFloorSceneReady, silentSave, historyState, setKindFrozen };
       });
       await page.waitForFunction(() => !probe.state.viewTweening && probe.isFloorSceneReady() && probe.scene.camera.isOrthographicCamera);
@@ -165,7 +165,7 @@ test('edit selected area boundaries on desktop and tablet', async t => {
       await page.evaluate(() => probe.silentSave());
       await page.reload();
       await ready();
-      const saved = await page.evaluate(async () => (await import('/js/state.js')).state.zones);
+      const saved = await page.evaluate(async () => (await import('/js/core/state/state.js')).state.zones);
       assert.deepEqual(saved[0].points, final.zones[0].points);
       assert.equal(await page.locator('#zone-handles circle').count(), 0);
       assert.deepEqual(errors, []);

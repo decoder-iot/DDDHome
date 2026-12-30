@@ -33,7 +33,7 @@ export async function tabletWorkspaceFlow(browser, baseUrl) {
       await page.locator('#edit-panel').waitFor({ state: 'visible' });
       assert.equal(await page.locator('#edit-panel :is(#ep-x, #ep-y, #ep-z, #ep-sx, #ep-sy, #ep-sz, .property-advanced)').count(), 0);
       assert.ok(await page.locator('#ep-rot').isVisible(), 'model rotation remains editable');
-      assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.currentTool), 'select');
+      assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.currentTool), 'select');
       assert.equal(await page.locator('#editor-library').isVisible(), false, 'adding closes the catalog');
       assert.equal(await page.locator('#selection-actions [data-action="properties"]').isVisible(), false, 'properties are automatic');
       const surface = await page.locator('#panel-dock').boundingBox();
@@ -45,11 +45,11 @@ export async function tabletWorkspaceFlow(browser, baseUrl) {
       await page.locator('#edit-panel').waitFor({ state: 'visible' });
       await page.locator('#ep-name').fill('保留的输入草稿');
       if (viewport.width === 768) {
-        const selected = await page.evaluate(async () => (await import('/js/state.js')).state.selected.userData.id);
+        const selected = await page.evaluate(async () => (await import('/js/core/state/state.js')).state.selected.userData.id);
         await page.setViewportSize({ width: 1024, height: 768 });
         assert.equal(await page.locator('#ep-name').inputValue(), '保留的输入草稿');
         assert.equal(Math.round((await page.locator('#panel-dock').boundingBox()).width), 300);
-        assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.selected.userData.id), selected);
+        assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.selected.userData.id), selected);
         await page.setViewportSize(viewport);
       }
       await page.locator('#ep-name').press('Tab');
@@ -61,8 +61,8 @@ export async function tabletWorkspaceFlow(browser, baseUrl) {
       assert.ok(await page.locator('#device-layer').isVisible(), 'preview category remains available');
       await tap('#control-panel .property-advanced summary');
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
-        const { state } = await import('/js/state.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
+        const { state } = await import('/js/core/state/state.js');
         window.tabletUiState = state; window.tabletCalls = [];
         ha.callService = async (...args) => window.tabletCalls.push(args);
         ha.states.set('light.ui_fixture', { entity_id: 'light.ui_fixture', state: 'on', attributes: { friendly_name: '远端灯光', brightness: 100, supported_color_modes: ['brightness'] } });
@@ -71,7 +71,7 @@ export async function tabletWorkspaceFlow(browser, baseUrl) {
       });
       await page.locator('#device-name').fill('未提交的名字');
       const emit = () => page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         const remote = { ...ha.getState('light.ui_fixture'), state: 'on', attributes: { ...ha.getState('light.ui_fixture').attributes, friendly_name: 'HA 实时更新', brightness: 200 } };
         ha.states.set(remote.entity_id, remote);
         for (const listener of ha.listeners) listener(remote.entity_id, remote);
@@ -88,13 +88,13 @@ export async function tabletWorkspaceFlow(browser, baseUrl) {
       await tap('#dev-y-error button');
       assert.notEqual(await page.locator('#dev-y').inputValue(), '');
       const prohibited = await page.evaluate(async () => {
-        const panel = await import('/js/devices-panel.js');
-        const { state } = await import('/js/state.js');
-        const { entities } = await import('/js/scene.js');
+        const panel = await import('/js/devices/devices-panel.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { entities } = await import('/js/renderer/scene/scene.js');
         const object = [...entities.values()].find(obj => obj.userData.type === 'fanWhite');
-        const opened = (await import('/js/furniture-controls.js')).openFurnitureControls(object);
+        const opened = (await import('/js/furniture/furniture-controls.js')).openFurnitureControls(object);
         panel.controlDevice(state.selectedDeviceId, { on: false });
-        await (await import('/js/scenes.js')).applySceneMode('reading');
+        await (await import('/js/features/scenes/scenes.js')).applySceneMode('reading');
         return { opened, calls: window.tabletCalls.length, edit: state.editMode };
       });
       assert.deepEqual(prohibited, { opened: false, calls: 0, edit: true });
@@ -134,8 +134,8 @@ export async function tabletWorkspaceFlow(browser, baseUrl) {
         await tap('[data-workspace="layout"]');
         await tap('[data-tool="zone"]');
         const start = await page.evaluate(async () => {
-          const { state } = await import('/js/state.js');
-          const area = (await import('/js/placement-space.js')).visibleEditingRect();
+          const { state } = await import('/js/core/state/state.js');
+          const area = (await import('/js/editor/placement/placement-space.js')).visibleEditingRect();
           return { count: state.zones.length, x: area.left + 60, y: area.top + 170 };
         });
         for (const [dx, dy] of [[0, 0], [110, 0], [110, 110]]) await page.touchscreen.tap(start.x + dx, start.y + dy);

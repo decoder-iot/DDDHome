@@ -22,11 +22,11 @@ async function boot(page) {
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   await page.evaluate(async fixtures => {
-    const { ha } = await import('/js/devices-panel.js');
-    const { state } = await import('/js/state.js');
-    const { entities } = await import('/js/scene.js');
-    const { selectEntity } = await import('/js/editor.js');
-    const floors = await import('/js/floors.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { entities } = await import('/js/renderer/scene/scene.js');
+    const { selectEntity } = await import('/js/editor/editor.js');
+    const floors = await import('/js/features/floors/floors.js');
     for (const [entity_id, state, friendly_name, unit_of_measurement] of fixtures) {
       ha.states.set(entity_id, { entity_id, state, attributes: { friendly_name, unit_of_measurement } });
     }
@@ -90,7 +90,7 @@ test('厨房模型：属性绑定、设备卡片、断线恢复、开关重试�
       }, id);
       const noBatchPower = async ids => {
         assert.ok(await page.evaluate(async ids => {
-          const { furniturePowerTask } = await import('/js/furniture-controls.js');
+          const { furniturePowerTask } = await import('/js/furniture/furniture-controls.js');
           return ids.every(id => [true, false].every(on => furniturePowerTask(qa.entities.get(id), on) === null));
         }, ids));
         await press('#room-deck [data-room=厨房区] h2');
@@ -272,7 +272,7 @@ test('独立开关与洗碗机共享电源时可分开查看，转移和撤销�
   await page.click('#room-power header button');
   await page.click('#btn-edit-toggle');
   // Remove the generic binding, then transfer the still-bound power back from the appliance.
-  await page.evaluate(async () => (await import('/js/devices-panel.js')).openPanel('relay'));
+  await page.evaluate(async () => (await import('/js/devices/devices-panel.js')).openPanel('relay'));
   await page.click('#entity-select-picker-button');
   await page.click('.entity-picker-dialog [data-action=unbind]');
   await page.click('#entity-select-picker-button');

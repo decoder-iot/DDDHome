@@ -12,8 +12,8 @@ export async function furnitureGalleryCheck(browser, baseUrl) {
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     const metrics = await page.evaluate(async () => {
       const THREE = await import('three');
-      const { buildFurnitureParts, setCurtainOpenness } = await import('/js/furniture.js');
-      const { FURNITURE_CATALOG } = await import('/js/defaults.js');
+      const { buildFurnitureParts, setCurtainOpenness } = await import('/js/furniture/furniture.js');
+      const { FURNITURE_CATALOG } = await import('/js/domain/furniture/defaults.js');
       const gallery = document.createElement('main');
       gallery.id = 'model-gallery';
       gallery.style.cssText = 'position:absolute;inset:0;background:#292d31;z-index:99999;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px;overflow:auto;align-content:start';

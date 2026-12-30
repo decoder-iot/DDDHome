@@ -117,8 +117,8 @@ const devices = [
 
 async function seed(page) {
   await page.evaluate(async ({ devices }) => {
-    const { ha } = await import('/js/devices-panel.js');
-    const { applyLayout } = await import('/js/floors.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
+    const { applyLayout } = await import('/js/features/floors/floors.js');
     window.cardCalls = [];
     ha.callService = async (domain, service, data, target) => {
       window.cardCalls.push({ service: domain + '.' + service, entity: target.entity_id, data });
@@ -173,7 +173,7 @@ test('metric and camera models render cards, labels and persist through export',
   // Dedicated 温湿度 sensor model shows the combined glyph even for a pure temperature binding.
   await page.waitForFunction(() => !!document.querySelector('.device-label[data-id="temp"] .face-icon path'));
   assert.equal(await page.evaluate(async () => {
-    const { glyphs } = await import('/js/glyph-paths.js');
+    const { glyphs } = await import('/js/core/glyph-paths.js');
     const path = document.querySelector('.device-label[data-id="temp"] .face-icon path')?.getAttribute('d');
     return path === glyphs.sensor && glyphs.sensor.includes('M17.5');
   }), true, 'temperature-sensor label uses the 温湿度 combo icon');
@@ -185,7 +185,7 @@ test('metric and camera models render cards, labels and persist through export',
   const control = dialog.locator('#control-panel');
   const openCard = async id => {
     await page.evaluate(async id => {
-      const { openPanel } = await import('/js/devices-panel.js');
+      const { openPanel } = await import('/js/devices/devices-panel.js');
       openPanel(id);
     }, id);
     await dialog.locator('#panel-dock.device-card-open').waitFor();
@@ -196,7 +196,7 @@ test('metric and camera models render cards, labels and persist through export',
     await dialog.waitFor({ state: 'hidden' });
   };
   const publishEntity = (id, state, attributes) => page.evaluate(async ([id, state, attributes]) => {
-    const { ha } = await import('/js/devices-panel.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     const event = { entity_id: id, state, attributes };
     ha.states.set(id, event);
     for (const listener of ha.listeners) listener(id, event);
@@ -336,7 +336,7 @@ test('metric and camera models render cards, labels and persist through export',
   await control.locator('.card-filter-item[data-filter-key="filter1"] strong').filter({ hasText: '55' }).waitFor();
   assert.equal(await control.locator('.card-filter-item[data-filter-key="filter1"] strong').innerText(), '55 %');
   assert.equal(await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     const dev = state.devices.find(item => item.id === 'purifierFan');
     return dev.name;
   }), '客厅空气净化器主控', 'filter friendly_name never overwrites fan name');
@@ -363,7 +363,7 @@ test('metric and camera models render cards, labels and persist through export',
 
   // Camera snapshot flow.
   await page.evaluate(async () => {
-    const { ha } = await import('/js/devices-panel.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     const entity = { entity_id: 'camera.chuangmi_026c02_7830_camera_control', state: 'streaming',
       attributes: { friendly_name: 'Mi 360° Camera (1080p) 摄像机控制', entity_picture: '/api/camera_proxy/camera.chuangmi_026c02_7830_camera_control?token=signed' } };
     ha.states.set(entity.entity_id, entity);
@@ -404,7 +404,7 @@ test('metric and camera models render cards, labels and persist through export',
   await page.locator('#btn-edit-toggle').click();
   await page.waitForFunction(() => document.body.classList.contains('edit-mode'));
   await page.evaluate(async () => {
-    const { openPanel } = await import('/js/devices-panel.js');
+    const { openPanel } = await import('/js/devices/devices-panel.js');
     openPanel('purifierFan');
   });
   await page.locator('.device-metric-fields').waitFor({ state: 'visible' });
@@ -422,13 +422,13 @@ test('metric and camera models render cards, labels and persist through export',
     select.dispatchEvent(new Event('change', { bubbles: true }));
   });
   assert.equal(await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     const dev = state.devices.find(item => item.id === 'purifierFan');
     return dev.entityId + '|' + (dev.metricBindings.filter3 || 'none');
   }), 'fan.living_purifier|none');
   await page.locator('#btn-undo').click();
   assert.equal(await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     return state.devices.find(item => item.id === 'purifierFan').metricBindings.filter3;
   }), 'sensor.ap_filter3');
   await page.locator('#btn-edit-toggle').click();
@@ -437,7 +437,7 @@ test('metric and camera models render cards, labels and persist through export',
   // Custom sensor icon: pick, undo, re-pick, and one glyph everywhere.
   await page.locator('#btn-edit-toggle').click();
   await page.evaluate(async () => {
-    const { openPanel } = await import('/js/devices-panel.js');
+    const { openPanel } = await import('/js/devices/devices-panel.js');
     openPanel('custom');
   });
   const picker = page.locator('.device-icon-fields');
@@ -445,26 +445,26 @@ test('metric and camera models render cards, labels and persist through export',
   await page.locator('.device-icon-fields input[type=search]').fill('CO');
   await picker.locator('[data-icon="co2"]').click();
   assert.equal(await page.evaluate(async () =>
-    (await import('/js/floors.js')).captureCurrentFloorData().devices.find(d => d.id === 'custom').sensorIcon), 'co2');
+    (await import('/js/features/floors/floors.js')).captureCurrentFloorData().devices.find(d => d.id === 'custom').sensorIcon), 'co2');
   await page.locator('#btn-undo').click();
   assert.equal(await page.evaluate(async () =>
-    (await import('/js/floors.js')).captureCurrentFloorData().devices.find(d => d.id === 'custom').sensorIcon), undefined);
+    (await import('/js/features/floors/floors.js')).captureCurrentFloorData().devices.find(d => d.id === 'custom').sensorIcon), undefined);
   await page.locator('.device-icon-fields input[type=search]').fill('水浸');
   await picker.locator('[data-icon="flood"]').click();
   assert.equal(await page.evaluate(async () =>
-    (await import('/js/floors.js')).captureCurrentFloorData().devices.find(d => d.id === 'custom').sensorIcon), 'flood');
+    (await import('/js/features/floors/floors.js')).captureCurrentFloorData().devices.find(d => d.id === 'custom').sensorIcon), 'flood');
   await page.locator('#btn-edit-toggle').click();
   await openMode('env');
   await page.waitForFunction(() => document.querySelector('.device-label[data-id="custom"] .face-icon path'));
   assert.equal(await page.evaluate(async () => {
-    const { glyphs } = await import('/js/glyph-paths.js');
+    const { glyphs } = await import('/js/core/glyph-paths.js');
     return document.querySelector('.device-label[data-id="custom"] .face-icon path').getAttribute('d') === glyphs.flood;
   }), true, 'the preview label shows the chosen glyph');
 
   // Export → validate → re-import keeps bindings; runtime caches never leak out.
   const roundTrip = await page.evaluate(async () => {
-    const { serializeLayout } = await import('/js/floors.js');
-    const { validateLayout } = await import('/js/layout-schema.js');
+    const { serializeLayout } = await import('/js/features/floors/floors.js');
+    const { validateLayout } = await import('/js/domain/layout/layout-schema.js');
     const layout = serializeLayout();
     validateLayout(layout);
     return layout.floors[0].devices;
@@ -484,13 +484,13 @@ test('metric and camera models render cards, labels and persist through export',
   // Reload from SQLite: models, bindings and the classic binding survive.
   await Promise.all([
     page.waitForResponse(response => response.url().endsWith('/api/layout') && response.request().method() === 'PUT' && response.ok()),
-    page.evaluate(async () => { await (await import('/js/floors.js')).saveLayout(); }),
+    page.evaluate(async () => { await (await import('/js/features/floors/floors.js')).saveLayout(); }),
   ]);
   await page.reload();
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   await page.locator('#floor-switcher').getByText('计量层').waitFor();
   await page.evaluate(async () => {
-    const { ha } = await import('/js/devices-panel.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     for (const [entityId, entity] of Object.entries(window.__states)) {
       const event = { entity_id: entityId, ...entity };
       ha.states.set(entity.entity_id, event);
@@ -501,7 +501,7 @@ test('metric and camera models render cards, labels and persist through export',
     for (const [entityId, event] of ha.states) for (const listener of ha.listeners) listener(entityId, event, null, { full: true });
   });
   const restored = await page.evaluate(async () => {
-    const { captureCurrentFloorData } = await import('/js/floors.js');
+    const { captureCurrentFloorData } = await import('/js/features/floors/floors.js');
     return captureCurrentFloorData().devices;
   });
   const restoredBill = restored.find(device => device.id === 'bill');

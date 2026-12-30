@@ -6,11 +6,11 @@ import { timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LayoutStore, LayoutConflictError } from './server/database.mjs';
-import { AIService, AIError } from './server/ai-service.mjs';
-import { attachHaBridge } from './server/ha-bridge.mjs';
+import { LayoutStore, LayoutConflictError } from './server/database/database.mjs';
+import { AIService, AIError } from './server/ai/ai-service.mjs';
+import { attachHaBridge } from './server/home-assistant/ha-bridge.mjs';
 
-export { LayoutStore, LayoutConflictError, validateLayout, EMPTY_LAYOUT } from './server/database.mjs';
+export { LayoutStore, LayoutConflictError, validateLayout, EMPTY_LAYOUT } from './server/database/database.mjs';
 export const ROOT = path.dirname(fileURLToPath(import.meta.url));
 export const MAX_BODY = 20 * 1024 * 1024;
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
-import { cameraPictureUrl } from '../js/device-cards.js';
+import { cameraPictureUrl } from '../js/ui/cards/device-cards.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 test('camera snapshots use the HA HTTP origin, including socket and host:port connections', () => {
@@ -46,8 +46,8 @@ test('metric cards recover without stale actions or camera content', async t => 
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   await page.evaluate(async () => {
-    const { ha, openPanel } = await import('/js/devices-panel.js');
-    const { state } = await import('/js/state.js');
+    const { ha, openPanel } = await import('/js/devices/devices-panel.js');
+    const { state } = await import('/js/core/state/state.js');
     window.fixture = { ha, openPanel, state, calls: [] };
     ha.url = 'ws://' + location.host + '/api/websocket';
     ha.ready = true;

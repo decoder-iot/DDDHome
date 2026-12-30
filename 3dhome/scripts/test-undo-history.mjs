@@ -1,4 +1,4 @@
-import { clearUndo, historyState, performRedo, performUndo, pushUndo, setUndoApplier } from "../js/undo.js";
+import { clearUndo, historyState, performRedo, performUndo, pushUndo, setUndoApplier } from "../js/core/history/undo.js";
 
 let value = 0;
 let passed = 0;

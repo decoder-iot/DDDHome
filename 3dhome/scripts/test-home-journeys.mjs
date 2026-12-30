@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
-import { meterSeries, summarizeReading } from '../js/home-insights.js';
+import { meterSeries, summarizeReading } from '../js/domain/devices/home-insights.js';
 
 const layout = () => ({version:5,activeFloorId:'a',floors:['a','b'].map(id=>({
   id,name:id.toUpperCase(),floorBounds:{minX:-4,maxX:4,minZ:-3,maxZ:3},
@@ -30,7 +30,7 @@ const more = async (p, selector) => {
   await click(p,'#editor-more-menu summary');
   await click(p,selector);
 };
-const live = p => p.evaluate(async ()=>(await import('/js/floors.js')).captureCurrentFloorData());
+const live = p => p.evaluate(async ()=>(await import('/js/features/floors/floors.js')).captureCurrentFloorData());
 
 test('first-use choices clear only the unsaved demo and preserve an existing home',async t=>{
   const buttons = page => page.locator('#guide-overlay button:visible').allTextContents();
@@ -101,7 +101,7 @@ test('tablet placeholders stay tappable, filter is per-floor and never changes t
     await click(p,'#btn-view-'+mode);
     // A reduced-motion camera can finish before the DOM overlay is repainted.
     await p.waitForFunction(async mode => {
-      const { state } = await import('/js/state.js');
+      const { state } = await import('/js/core/state/state.js');
       const names = document.getElementById('plan-device-names');
       const labels = [...document.querySelectorAll('#labels .device-label:not(.cluster)')];
       return state.viewMode === mode && !state.viewTweening &&
@@ -119,7 +119,7 @@ test('tablet placeholders stay tappable, filter is per-floor and never changes t
   assert.ok(ids.every(id=>before.devices.find(d=>d.id===id)?.layerId==='lighting'));
   assert.deepEqual((await live(p)).devices,before.devices);
   await markers.first().tap();
-  assert.equal(await p.evaluate(async ()=>(await import('/js/state.js')).state.selectedDeviceId),ids[0]);
+  assert.equal(await p.evaluate(async ()=>(await import('/js/core/state/state.js')).state.selectedDeviceId),ids[0]);
 });
 
 test('meter rollover, gaps and missing midnight never produce invented daily usage',()=>{
@@ -148,7 +148,7 @@ test('preview area taps never open status in plan or 3D; device and status contr
     });
     const pressFloor = async () => {
       const [x,y] = await p.evaluate(async () => {
-        const { camera, canvas, orbit } = await import('/js/scene.js');
+        const { camera, canvas, orbit } = await import('/js/renderer/scene/scene.js');
         const pos = orbit.target.clone().set(-1.5,0,-1.5).project(camera);
         const x = (1 + pos.x) * canvas.clientWidth / 2, y = (1 - pos.y) * canvas.clientHeight / 2;
         if (document.elementFromPoint(x,y) !== canvas) throw Error('area must be unobstructed');
@@ -198,7 +198,7 @@ test('phone control, room readings, automation and energy history go offline saf
   floor.sceneTags=[{id:'night',name:'晚安',entityId:'scene.night',zoneId:'living'}];
   const p=await (await setup(t,{viewport:{width:390,height:844},hasTouch:true},data))();
   await p.evaluate(async ()=>{
-    const {ha}=await import('/js/devices-panel.js');
+    const {ha}=await import('/js/devices/devices-panel.js');
     window.commands=[];
     ha.ready=true;ha._setStatus('connected');
     const energy={device_class:'energy',unit_of_measurement:'kWh',state_class:'total_increasing'};
@@ -291,7 +291,7 @@ test('editor menu, floor-local undo, safe duplication and single-floor restore',
   assert.ok(await p.isDisabled('#btn-undo'));
   await click(p,menu);
   await click(p,'#floor-switcher [data-floor-id="a"]');
-  await p.waitForFunction(async ()=>(await import('/js/floors.js')).isFloorSceneReady());
+  await p.waitForFunction(async ()=>(await import('/js/features/floors/floors.js')).isFloorSceneReady());
   await click(p,'#btn-undo');
   assert.equal(await p.innerText('#editor-floor-name'),'A');
   await click(p,'#btn-redo');
@@ -315,10 +315,10 @@ test('view-only tabs never advance layout revision; All saves the preceding edit
   const rev=(await db(display)).revision;
   await click(display,'#floor-switcher .floor-btn:has-text("B")');
   const reading = await display.evaluate(async()=>{
-    const {ha} = await import('/js/devices-panel.js');
-    const {state}=await import('/js/state.js');
-    const {formatLabel}=await import('/js/overlays.js');
-    const {silentSave}=await import('/js/floors.js');
+    const {ha} = await import('/js/devices/devices-panel.js');
+    const {state}=await import('/js/core/state/state.js');
+    const {formatLabel}=await import('/js/ui/labels/overlays.js');
+    const {silentSave}=await import('/js/features/floors/floors.js');
     ha.ready=true;ha._setStatus('connected');
     const id=state.devices[0].entityId;
     for(const value of ['off','on']){
@@ -386,12 +386,12 @@ test('device inspector rotates a model without rewriting its position or scale',
   Object.assign(data.floors[0].devices[0],{modelId:'light-strip',scale,x:-.25,y:1.8,z:.75,rotY:0});
   const p=await (await setup(t,{},data))();
   await click(p,'#btn-edit-toggle');
-  await p.evaluate(async ()=>(await import('/js/devices-panel.js')).openPanel('light-a'));
+  await p.evaluate(async ()=>(await import('/js/devices/devices-panel.js')).openPanel('light-a'));
   await click(p,'#control-panel .property-advanced summary');
   assert.equal(await p.locator('#control-panel :is(#dev-x,#dev-z,[id^="device-scale-"])').count(),0);
   const read=()=>p.evaluate(async ()=>{
-    const {x,y,z,scale,rotY}=(await import('/js/floors.js')).captureCurrentFloorData().devices[0];
-    const model=(await import('/js/device-models.js')).getDeviceModel('light-a');
+    const {x,y,z,scale,rotY}=(await import('/js/features/floors/floors.js')).captureCurrentFloorData().devices[0];
+    const model=(await import('/js/devices/device-models.js')).getDeviceModel('light-a');
     return {x,y,z,scale,rotY,modelAngle:model.rotation.y};
   });
   const before=await read();
@@ -415,9 +415,9 @@ test('linked endpoints move areas and walls atomically; invalid cuts and frozen 
   await click(p,'#btn-edit-toggle');
   await more(p,'#btn-link-walls');
   const move=(z,frozen=false)=>p.evaluate(async ([z,frozen])=>{
-    const {entities}=await import('/js/scene.js');
-    const {editEntity}=await import('/js/editor.js');
-    (await import('/js/canvas-layers.js')).setKindFrozen('opening',frozen);
+    const {entities}=await import('/js/renderer/scene/scene.js');
+    const {editEntity}=await import('/js/editor/editor.js');
+    (await import('/js/editor/canvas-layers.js')).setKindFrozen('opening',frozen);
     return editEntity(entities.get('wall-a'),o=>{o.position.z=z;});
   },[z,frozen]);
   const read=async ()=>{
@@ -441,16 +441,16 @@ test('doors follow walls; unfinished drawing owns Ctrl+Z', async t=>{
   await click(p,'#btn-edit-toggle');
   await click(p,'#btn-view-plan');
   const point = (x,z) => p.evaluate(async ([x,z])=>{
-    const {camera,canvas,orbit}=await import('/js/scene.js');
+    const {camera,canvas,orbit}=await import('/js/renderer/scene/scene.js');
     const v=orbit.target.clone().set(x,0,z).project(camera);
     const r=canvas.getBoundingClientRect();
     return [r.left+(1+v.x)*r.width/2,r.top+(1-v.y)*r.height/2];
   },[x,z]);
   const at = async (x,z) => p.mouse.click(...await point(x,z));
   const read = () => p.evaluate(async()=>{
-    const {captureCurrentFloorData}=await import('/js/floors.js');
-    const {collectOpeningsForWall}=await import('/js/entities.js');
-    const {entities}=await import('/js/scene.js');
+    const {captureCurrentFloorData}=await import('/js/features/floors/floors.js');
+    const {collectOpeningsForWall}=await import('/js/renderer/scene/entities.js');
+    const {entities}=await import('/js/renderer/scene/scene.js');
     const {doors,walls}=captureCurrentFloorData();
     return [walls[0].z1,doors[0]?.z,collectOpeningsForWall(entities.get('wall-a')).length,walls.length];
   });

@@ -8,7 +8,7 @@ export async function editorMenuFlow(browser, baseUrl) {
     try {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden' });
-      await page.evaluate(async () => { window.menuState = (await import('/js/state.js')).state; });
+      await page.evaluate(async () => { window.menuState = (await import('/js/core/state/state.js')).state; });
       await page.locator('#btn-edit-toggle').click();
       assert.deepEqual(await page.locator('[data-group="draw"] [data-tool]').evaluateAll(items => items.map(item => item.dataset.tool)), ['wall', 'door', 'window', 'zone']);
       assert.deepEqual(await page.locator('#entity-placement-tools [data-placement] span').allTextContents(), ['全部模型', '窗帘', '空调', '风扇']);
@@ -21,22 +21,22 @@ export async function editorMenuFlow(browser, baseUrl) {
         await page.locator('#device-catalog-close').click();
       }
       for (const type of ['curtain', 'wallAc', 'fan']) {
-        const before = await page.evaluate(async () => (await import('/js/scene.js')).entities.size);
+        const before = await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.size);
         await clickEditor(page, `[data-placement="${type}"]`);
-        assert.equal(await page.evaluate(async () => (await import('/js/scene.js')).entities.size), before, 'category opens a catalog without adding');
-        assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.currentTool), 'furniture');
+        assert.equal(await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.size), before, 'category opens a catalog without adding');
+        assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.currentTool), 'furniture');
         assert.equal(await page.locator('#catalog-grid .catalog-item:visible').count(), 1);
         await clickEditor(page, '[data-tool="select"]');
       }
       await clickEditor(page, '[data-placement="light"]');
-      const devicesBefore = await page.evaluate(async () => (await import('/js/state.js')).state.devices.length);
+      const devicesBefore = await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices.length);
       await page.locator('.device-keyboard-place').click();
       await page.waitForFunction(count => window.menuState.devices.length === count, devicesBefore + 1);
       assert.equal(await page.locator('.device-drag-ghost').count(), 0, 'click adds immediately without a keyboard placement preview');
-      assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.currentTool), 'select');
+      assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.currentTool), 'select');
       const result = await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { activateDeviceScene, ha } = await import('/js/devices-panel.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { activateDeviceScene, ha } = await import('/js/devices/devices-panel.js');
         const dev = { id: 'scene-check', type: 'scene', layerId: 'devices', name: 'Scene', x: 0, y: 1, z: 0 };
         state.devices.push(dev);
         const edit = await activateDeviceScene(dev.id);

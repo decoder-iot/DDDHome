@@ -9,8 +9,8 @@ const intersects = (a, b) => a.x < b.right - 1 && a.right > b.x + 1 && a.y < b.b
 async function snapshot(page) {
   await page.waitForTimeout(400);
   const result = await page.evaluate(async () => {
-    const { camera, orbit } = await import('/js/scene.js');
-    const { state } = await import('/js/state.js');
+    const { camera, orbit } = await import('/js/renderer/scene/scene.js');
+    const { state } = await import('/js/core/state/state.js');
     const wrap = document.getElementById('canvas-wrap');
     const device = state.devices.find(item => item.id === 'overlay-device');
     const projected = device && camera.position.clone().set(device.x, device.y + .15, device.z).project(camera);
@@ -75,15 +75,15 @@ export async function panelOverlayFlow(browser, baseUrl) {
       await page.waitForTimeout(600);
       await page.evaluate(async () => {
         const THREE = await import('three');
-        const { state } = await import('/js/state.js');
-        const { camera } = await import('/js/scene.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { camera } = await import('/js/renderer/scene/scene.js');
         const ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2(-0.15, 0.1), camera);
         const point = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.35), new THREE.Vector3());
         state.deviceCollections = [];
         state.expandedCollectionId = null;
         state.devices = [{ id: 'overlay-device', type: 'switch', layerId: 'devices', collectionId: null, name: 'Overlay test', room: '', x: point.x, z: point.z, y: 1.2, on: false }];
-        (await import('/js/device-state.js')).refreshDeviceViews({ rebuildLabels: true, save: false });
+        (await import('/js/core/state/device-state.js')).refreshDeviceViews({ rebuildLabels: true, save: false });
       });
       await clickEditor(page, '[data-mode="devices"]');
       let before = await snapshot(page);

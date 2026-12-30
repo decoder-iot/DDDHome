@@ -29,11 +29,11 @@ test('angle inputs, quarter turns and dragging share one display and preserve le
     await page.locator('#boot-loader').waitFor({ state: 'hidden' });
     await click('#btn-edit-toggle');
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { entities } = await import('/js/scene.js');
-      const { selectEntity } = await import('/js/editor.js');
-      const { historyState } = await import('/js/undo.js');
-      const { captureCurrentFloorData, isFloorSceneReady } = await import('/js/floors.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { entities } = await import('/js/renderer/scene/scene.js');
+      const { selectEntity } = await import('/js/editor/editor.js');
+      const { historyState } = await import('/js/core/history/undo.js');
+      const { captureCurrentFloorData, isFloorSceneReady } = await import('/js/features/floors/floors.js');
       window.angleTest = {
         ready: () => state.editMode && isFloorSceneReady(),
         select: id => { selectEntity(entities.get(id)); return state.gizmoMode; },

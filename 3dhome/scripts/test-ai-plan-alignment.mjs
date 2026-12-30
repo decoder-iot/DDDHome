@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { refinePlan } from '../js/ai-plan-alignment.js';
-import { validateDraftRecognition } from '../server/ai-geometry.mjs';
+import { refinePlan } from '../js/features/ai-modeling/ai-plan-alignment.js';
+import { validateDraftRecognition } from '../server/ai/ai-geometry.mjs';
 
 const width = 800, height = 600;
 function drawing({ hatch = false, solid = true } = {}) {

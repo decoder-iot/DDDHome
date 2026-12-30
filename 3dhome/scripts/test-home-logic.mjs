@@ -1,5 +1,5 @@
 /**
- * Gating tests: drive shipped pure logic in js/home-logic.js
+ * Gating tests: drive shipped pure logic in js/domain/devices/home-logic.js
  * (not a reimplementation of scene engine).
  *
  * Run: node scripts/test-home-logic.mjs
@@ -20,7 +20,7 @@ import {
   isOccupancySensor,
   zoneOccupied,
   pointInZone,
-} from "../js/home-logic.js";
+} from "../js/domain/devices/home-logic.js";
 
 let passed = 0;
 let failed = 0;

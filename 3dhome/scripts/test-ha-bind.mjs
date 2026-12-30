@@ -7,7 +7,7 @@ import {
   fanSpeedRatioFromHa,
   isOccupancySensor,
   partitionSceneLightTargets,
-} from "../js/home-logic.js";
+} from "../js/domain/devices/home-logic.js";
 import {
   HomeAssistantClient,
   applyHaEventToDevices,
@@ -15,11 +15,11 @@ import {
   deviceTypeFromEntity,
   getHaDeviceStateVersion,
   syncDevicesFromHa,
-} from "../js/ha-client.js";
+} from "../js/integrations/home-assistant/ha-client.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildFurnitureParts } from "../js/furniture-geometry.js";
+import { buildFurnitureParts } from "../js/furniture/furniture-geometry.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
@@ -38,8 +38,8 @@ function assert(cond, msg) {
 
 console.log("=== structural (shipped sources) ===");
 {
-  const furn = fs.readFileSync(path.join(root, "js", "furniture.js"), "utf8");
-  const overlays = fs.readFileSync(path.join(root, "js", "overlays.js"), "utf8");
+  const furn = fs.readFileSync(path.join(root, "js/furniture/furniture.js"), "utf8");
+  const overlays = fs.readFileSync(path.join(root, "js/ui/labels/overlays.js"), "utf8");
   assert(['fan', 'fanWhite'].every(type => buildFurnitureParts(type).getObjectByName('fanBlades')?.isGroup), "fan has named blade group");
   assert(furn.includes("curtainLeft") && furn.includes("setCurtainOpenness"), "curtain openness helper exists");
   assert(!/SphereGeometry\(0\.06/.test(overlays), "light bulb mesh removed from overlays");

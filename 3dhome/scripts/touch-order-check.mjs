@@ -88,7 +88,7 @@ export async function touchOrderFlow(browser, baseUrl, options = {}) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         window.touchOrderViewReady = () => !state.viewTweening;
       });
       await page.locator('#btn-edit-toggle').click();
@@ -127,7 +127,7 @@ export async function touchOrderFlow(browser, baseUrl, options = {}) {
 
       if (await page.locator('#editor-inspector-toggle[aria-expanded=false]').isVisible()) await clickEditor(page, '#editor-inspector-toggle');
       await clickEditor(page, '#btn-floor-scenes');
-      const sceneOrder = () => page.evaluate(async () => (await import('/js/state.js')).state.sceneTags.map(tag => tag.id));
+      const sceneOrder = () => page.evaluate(async () => (await import('/js/core/state/state.js')).state.sceneTags.map(tag => tag.id));
       const beforeScenes = await sceneOrder();
       assert.equal(beforeScenes.length, 10);
       await assertTarget(page.locator('.floor-scene-drag').first());

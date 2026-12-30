@@ -15,10 +15,10 @@ const fixtures = [
 
 async function installGroup(points) {
   const THREE = await import('three');
-  const { state } = await import('/js/state.js');
-  const { camera, orbit, wrap } = await import('/js/scene.js');
-  const { defaultWallHeight } = await import('/js/floor-height.js');
-  const { refreshDeviceViews } = await import('/js/device-state.js');
+  const { state } = await import('/js/core/state/state.js');
+  const { camera, orbit, wrap } = await import('/js/renderer/scene/scene.js');
+  const { defaultWallHeight } = await import('/js/domain/layout/floor-height.js');
+  const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
   const center = orbit.target.clone().setY(defaultWallHeight(state)), origin = center.clone().project(camera);
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -center.y);
   const id = 'lights-' + points.length;
@@ -38,9 +38,9 @@ async function installGroup(points) {
 
 async function readLeaders(rotate) {
   const THREE = await import('three');
-  const { camera, orbit, wrap, requestRender } = await import('/js/scene.js');
-  const { state } = await import('/js/state.js');
-  const { projectLabels } = await import('/js/overlays.js');
+  const { camera, orbit, wrap, requestRender } = await import('/js/renderer/scene/scene.js');
+  const { state } = await import('/js/core/state/state.js');
+  const { projectLabels } = await import('/js/ui/labels/overlays.js');
   if (rotate) {
     const offset = camera.position.clone().sub(orbit.target);
     camera.position.copy(orbit.target).add(offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * .65));

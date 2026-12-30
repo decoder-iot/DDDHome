@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import * as THREE from 'three';
-import { floorFramingHeight } from '../js/floor-height.js';
+import { floorFramingHeight } from '../js/domain/layout/floor-height.js';
 
 // Execute the real view behavior with scene/UI ports stubbed; no layout or HA I/O.
-const source = (await fs.readFile(new URL('../js/view.js', import.meta.url), 'utf8'))
+const source = (await fs.readFile(new URL('../js/renderer/camera/view.js', import.meta.url), 'utf8'))
   .replace(/import[\s\S]*?from\s+"[^"]+";/g, '')
   .replace(/export\s+(?=(?:function|const|let)\b)/g, '');
 const state = { activeFloorId: 'f1', viewMode: '3d', floorsStore: [{ id: 'f1' }], orthoHalfHeight: 8 };

@@ -141,7 +141,7 @@ export async function resizeHandlesFlow(browser, baseUrl) {
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
         const [THREE, { state }, scene, view, floors, undo] = await Promise.all([
-          import('three'), import('/js/state.js'), import('/js/scene.js'), import('/js/view.js'), import('/js/floors.js'), import('/js/undo.js'),
+          import('three'), import('/js/core/state/state.js'), import('/js/renderer/scene/scene.js'), import('/js/renderer/camera/view.js'), import('/js/features/floors/floors.js'), import('/js/core/history/undo.js'),
         ]);
         const ray = new THREE.Raycaster();
         const rayAt = (point, rect) => ray.setFromCamera(new THREE.Vector2((point.x - rect.left) / rect.width * 2 - 1, 1 - (point.y - rect.top) / rect.height * 2), scene.camera);

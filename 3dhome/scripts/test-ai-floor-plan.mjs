@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { compileFloorDraft, normalizeWalls } from '../js/ai-floor-plan.js';
-import { furnitureMetrics } from '../js/ai-preview.js';
-import { openingCutsForWall } from '../js/floor-geometry.js';
-import { polygonArea } from '../js/draw-geom.js';
+import { compileFloorDraft, normalizeWalls } from '../js/features/ai-modeling/ai-floor-plan.js';
+import { furnitureMetrics } from '../js/features/ai-modeling/ai-preview.js';
+import { openingCutsForWall } from '../js/renderer/geometry/floor-geometry.js';
+import { polygonArea } from '../js/domain/layout/draw-geom.js';
 import { recognitionFixture, calibrationFixture } from './ai-fixtures.mjs';
-import { validateFloor } from '../server/ai-geometry.mjs';
-import { FURNITURE_CATALOG } from '../js/defaults.js';
+import { validateFloor } from '../server/ai/ai-geometry.mjs';
+import { FURNITURE_CATALOG } from '../js/domain/furniture/defaults.js';
 
 for (const item of FURNITURE_CATALOG) {
   const bounds = furnitureMetrics(item.type);

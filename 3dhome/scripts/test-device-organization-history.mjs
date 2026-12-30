@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { captureDeviceOrganization, restoreDeviceOrganization, normalizeDeviceOrganization, mergeDeviceOrganization } from '../js/device-organization.js';
+import { captureDeviceOrganization, restoreDeviceOrganization, normalizeDeviceOrganization, mergeDeviceOrganization } from '../js/domain/devices/device-organization.js';
 
-const source = (await fs.readFile(new URL('../js/device-organization-history.js', import.meta.url), 'utf8'))
+const source = (await fs.readFile(new URL('../js/core/history/device-organization-history.js', import.meta.url), 'utf8'))
   .replace(/import[\s\S]*?from\s+'[^']+';/g, '')
   .replace(/export\s+/g, '');
 const state = normalizeDeviceOrganization({ devices: ['a', 'b'].map(id => ({ id, name: id, type: 'light', x: 0, y: 1.2, z: 0, on: false })) });

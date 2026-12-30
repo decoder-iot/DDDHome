@@ -11,10 +11,10 @@ export async function plan4fFlow(browser, baseUrl) {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     const before = await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
+      const { state } = await import('/js/core/state/state.js');
       const original = state.activeFloorId;
       window.plan4fAreasReady = () => original !== state.activeFloorId && state.zones.some(zone => zone.name === '厨房' && zone.points.length === 4);
-      return (await import('/js/floors.js')).serializeLayout().floors;
+      return (await import('/js/features/floors/floors.js')).serializeLayout().floors;
     });
     await page.locator('#btn-edit-toggle').click();
     await clickEditor(page, '#btn-new-floor');
@@ -25,7 +25,7 @@ export async function plan4fFlow(browser, baseUrl) {
       page.locator('#new-floor-create').click(),
     ]);
     await page.waitForFunction(() => window.plan4fAreasReady());
-    const after = await page.evaluate(async () => (await import('/js/floors.js')).serializeLayout());
+    const after = await page.evaluate(async () => (await import('/js/features/floors/floors.js')).serializeLayout());
     assert.deepEqual(after.floors.slice(0, -1), before, 'adding 4F preserves existing floors');
     const floor = after.floors.at(-1);
     assert.equal(floor.name, '4F');
@@ -40,22 +40,22 @@ export async function plan4fFlow(browser, baseUrl) {
     assert.equal(new Set(all.map(x => x.id)).size, all.length);
     for (const opening of [...floor.doors, ...floor.windows]) assert.ok(floor.walls.some(w => w.id === opening.wallId));
     await mkdir('tmp/4f', { recursive: true });
-    await page.evaluate(async () => (await import('/js/editor.js')).setEditorLayer('layout'));
+    await page.evaluate(async () => (await import('/js/editor/editor.js')).setEditorLayer('layout'));
     await page.waitForTimeout(1000);
     await page.screenshot({ path: 'tmp/4f/edit-plan.png' });
     await page.reload({ waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
-    const saved = await page.evaluate(async () => (await import('/js/floors.js')).serializeLayout());
+    const saved = await page.evaluate(async () => (await import('/js/features/floors/floors.js')).serializeLayout());
     const rounded = value => JSON.parse(JSON.stringify(value, (_, v) => typeof v === 'number' ? Number(v.toFixed(8)) : v));
     assert.deepEqual(rounded(saved.floors), rounded(after.floors), 'new floor survives save/reload without altering old floors');
     await page.evaluate(async () => {
-      (await import('/js/editor.js')).setEditMode(false);
-      (await import('/js/view.js')).setViewMode('3d', { instant: true, fit: true, silent: true });
+      (await import('/js/editor/editor.js')).setEditMode(false);
+      (await import('/js/renderer/camera/view.js')).setViewMode('3d', { instant: true, fit: true, silent: true });
     });
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'tmp/4f/preview-3d.png' });
     const pixels = await page.evaluate(async () => {
-      const { renderer, scene, camera } = await import('/js/scene.js');
+      const { renderer, scene, camera } = await import('/js/renderer/scene/scene.js');
       renderer.render(scene, camera);
       const gl = renderer.getContext();
       const data = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
@@ -67,7 +67,7 @@ export async function plan4fFlow(browser, baseUrl) {
     assert.ok(pixels > 30, '3D canvas contains rendered geometry');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
-    await page.evaluate(async () => (await import('/js/view.js')).setViewMode('3d', { instant: true, fit: true, silent: true }));
+    await page.evaluate(async () => (await import('/js/renderer/camera/view.js')).setViewMode('3d', { instant: true, fit: true, silent: true }));
     await page.waitForTimeout(300);
     await page.screenshot({ path: 'tmp/4f/mobile-3d.png' });
     assert.deepEqual(errors, []);

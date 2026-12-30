@@ -38,10 +38,10 @@ test('合集定位框跟随可见标签或图标，不平移、缩放、改变�
       await page.goto('/');
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { historyState } = await import('/js/undo.js');
-        const scene = await import('/js/scene.js');
-        const { isFloorSceneReady } = await import('/js/floors.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { historyState } = await import('/js/core/history/undo.js');
+        const scene = await import('/js/renderer/scene/scene.js');
+        const { isFloorSceneReady } = await import('/js/features/floors/floors.js');
         window.ready = view => state.editMode && state.viewMode === view && !state.viewTweening && isFloorSceneReady();
         // Sample every frame: a fly-to followed by a reset would pass a before/after test.
         const snapshot = () => {

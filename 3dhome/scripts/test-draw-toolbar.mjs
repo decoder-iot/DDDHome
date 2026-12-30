@@ -58,8 +58,8 @@ test('drawing tools replace the main toolbar in place until cancel, finish or re
     const click = selector => touch ? page.locator(selector).tap() : page.locator(selector).click();
     const shot = name => page.screenshot({ path: join(output, width + '-' + name + '.png') });
     const ready = (tool, mode = 'plan') => page.waitForFunction(async ([tool, mode]) => {
-      const { state } = await import('/js/state.js');
-      const { isFloorSceneReady } = await import('/js/floors.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { isFloorSceneReady } = await import('/js/features/floors/floors.js');
       return state.editMode && state.currentTool === tool && state.viewMode === mode &&
         !state.viewTweening && isFloorSceneReady();
     }, [tool, mode]);
@@ -91,7 +91,7 @@ test('drawing tools replace the main toolbar in place until cancel, finish or re
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     if (touch) await click(action('snap'));
     else await page.keyboard.press('n');
-    assert.ok(await page.evaluate(async () => (await import('/js/state.js')).state.snapEnabled));
+    assert.ok(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.snapEnabled));
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
     if (touch) await click(action('cancel'));
     else await page.keyboard.press('Escape');
@@ -103,7 +103,7 @@ test('drawing tools replace the main toolbar in place until cancel, finish or re
     }
     await choose('wall', 'wall-plan');
     const points = await page.evaluate(async () => {
-      const { camera, canvas, orbit } = await import('/js/scene.js');
+      const { camera, canvas, orbit } = await import('/js/renderer/scene/scene.js');
       const r = canvas.getBoundingClientRect();
       return [-1.5, 1.5].map(x => {
         const p = orbit.target.clone().set(x, 0, .5).project(camera);
@@ -122,7 +122,7 @@ test('drawing tools replace the main toolbar in place until cancel, finish or re
     await click(action('finish'));
     await noDrawing();
     await shot('finished');
-    assert.equal(await page.evaluate(async () => (await import('/js/floors.js')).captureCurrentFloorData().walls.length), walls.length + 1);
+    assert.equal(await page.evaluate(async () => (await import('/js/features/floors/floors.js')).captureCurrentFloorData().walls.length), walls.length + 1);
     assert.deepEqual(errors, []);
     await context.close();
   }

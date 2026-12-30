@@ -56,8 +56,8 @@ try {
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   assert.equal(await page.title(), 'DDDHome');
   const result = await page.evaluate(async () => {
-    const storage = await import('./js/storage.js');
-    const view = await import('./js/scene.js');
+    const storage = await import('./js/integrations/storage/storage.js');
+    const view = await import('./js/renderer/scene/scene.js');
     const layout = await (await fetch(storage.SQLITE_API)).json();
     const settings = { haUrl: 'https://ha.example.invalid', token: 'fake-ingress-test', autoConnect: false };
     const saved = await fetch(storage.SETTINGS_API, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) });

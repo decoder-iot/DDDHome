@@ -37,13 +37,13 @@ export async function editorInputFlow(browser, baseUrl) {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     await page.evaluate(async () => {
-      window.inputScene = await import('/js/scene.js'); window.inputState = await import('/js/state.js');
-      window.inputEditor = await import('/js/editor.js');
+      window.inputScene = await import('/js/renderer/scene/scene.js'); window.inputState = await import('/js/core/state/state.js');
+      window.inputEditor = await import('/js/editor/editor.js');
     });
     await page.locator('#btn-edit-toggle').click();
     await page.evaluate(async () => {
       window.inputEditor.setEditorLayer('layout'); window.inputEditor.setTool('select');
-      (await import('/js/view.js')).setViewMode('plan', { instant: true, silent: true });
+      (await import('/js/renderer/camera/view.js')).setViewMode('plan', { instant: true, silent: true });
     });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await clickModel('box-input');
@@ -84,7 +84,7 @@ export async function editorInputFlow(browser, baseUrl) {
     await page.evaluate(async () => {
       window.inputEditor.setEditorLayer('layout');
       window.inputEditor.selectEntity(window.inputScene.entities.get('box-input'));
-      (await import('/js/view.js')).setViewMode('3d', { instant: true, silent: true });
+      (await import('/js/renderer/camera/view.js')).setViewMode('3d', { instant: true, silent: true });
     });
     await page.locator('#selection-actions [data-action="more"]').click();
     const scale = page.locator('#gizmo-bubble [data-gizmo="scale"]');

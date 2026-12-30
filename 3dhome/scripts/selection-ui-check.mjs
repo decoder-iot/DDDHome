@@ -29,13 +29,13 @@ export async function selectionUIFlow(browser, baseUrl) {
     const cdp = profile.touch ? await context.newCDPSession(page) : null;
     const activate = selector => profile.touch ? page.locator(selector).tap() : page.locator(selector).click();
     const read = () => page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { entities, transform, orbit } = await import('/js/scene.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { entities, transform, orbit } = await import('/js/renderer/scene/scene.js');
       return { tool: state.currentTool, model: entities.has('model-ui'), selected: state.selected?.userData.id || null,
         device: state.selectedDeviceId, group: state.selectedCollectionId, zone: state.selectedZoneId,
         gizmo: !!transform.object, orbit: orbit.enabled, target: orbit.target.toArray(),
         zones: state.zones.map(item => ({ ...item })), devices: state.devices.map(item => ({ ...item })), groups: state.deviceCollections.map(item => ({ ...item })),
-        history: (await import('/js/undo.js')).historyState(),
+        history: (await import('/js/core/history/undo.js')).historyState(),
       };
     });
     const center = async selector => {
@@ -56,7 +56,7 @@ export async function selectionUIFlow(browser, baseUrl) {
       throw new Error(`${selector} did not settle after panel/view changes`);
     };
     const destination = from => page.evaluate(async from => {
-      const area = (await import('/js/placement-space.js')).visibleEditingRect();
+      const area = (await import('/js/editor/placement/placement-space.js')).visibleEditingRect();
       const candidates = [];
       for (const [dx, dy] of [[80, 60], [-80, 60], [80, -60], [-80, -60], [0, 100], [0, -100]]) {
         const point = { x: from.x + dx, y: from.y + dy };
@@ -99,7 +99,7 @@ export async function selectionUIFlow(browser, baseUrl) {
       await fit();
       const point = await page.evaluate(async () => {
         const THREE = await import('three');
-        const { camera, canvas, entities } = await import('/js/scene.js');
+        const { camera, canvas, entities } = await import('/js/renderer/scene/scene.js');
         const v = new THREE.Box3().setFromObject(entities.get('model-ui')).getCenter(new THREE.Vector3()).project(camera);
         const rect = canvas.getBoundingClientRect();
         return { x: rect.left + (v.x + 1) * rect.width / 2, y: rect.top + (1 - v.y) * rect.height / 2 };
@@ -112,7 +112,7 @@ export async function selectionUIFlow(browser, baseUrl) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
-        const scene = await import('/js/scene.js');
+        const scene = await import('/js/renderer/scene/scene.js');
         window.selectionUiPlanReady = () => scene.camera.isOrthographicCamera === true;
         window.selectionUiEvents = [];
         for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click']) document.addEventListener(type, event => {
@@ -123,7 +123,7 @@ export async function selectionUIFlow(browser, baseUrl) {
 
       // The name stays on the floor and is never a separate hit target, even when labels are unlocked.
       const letteringCenter = () => page.evaluate(async () => {
-        const { zonesGroup, camera, canvas } = await import('/js/scene.js');
+        const { zonesGroup, camera, canvas } = await import('/js/renderer/scene/scene.js');
         const text = zonesGroup.children.find(node => node.userData.kind === 'zone').children[0];
         const point = text.getWorldPosition(text.position.clone()).project(camera);
         const rect = canvas.getBoundingClientRect();
@@ -296,8 +296,8 @@ export async function collectionUIFlow(browser, baseUrl) {
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
         const [{ state }, scene, view, layers, selection, undo, floors, THREE] = await Promise.all([
-          import('/js/state.js'), import('/js/scene.js'), import('/js/view.js'), import('/js/canvas-layers.js'),
-          import('/js/editor-selection.js'), import('/js/undo.js'), import('/js/floors.js'), import('three'),
+          import('/js/core/state/state.js'), import('/js/renderer/scene/scene.js'), import('/js/renderer/camera/view.js'), import('/js/editor/canvas-layers.js'),
+          import('/js/editor/selection/editor-selection.js'), import('/js/core/history/undo.js'), import('/js/features/floors/floors.js'), import('three'),
         ]);
         window.collectionUiSnapshot = () => {
           const selected = selection.getEditorSelection();

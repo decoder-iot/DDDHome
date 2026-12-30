@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deviceCapabilities, extraService, isDeviceBindingCompatible } from '../js/device-capabilities.js';
-import { applyHaStateToDevice } from '../js/ha-client.js';
-import { deviceBindingDomains, deviceModel } from '../js/device-presentation.js';
+import { deviceCapabilities, extraService, isDeviceBindingCompatible } from '../js/domain/devices/device-capabilities.js';
+import { applyHaStateToDevice } from '../js/integrations/home-assistant/ha-client.js';
+import { deviceBindingDomains, deviceModel } from '../js/domain/devices/device-presentation.js';
 
 const id = 'water_heater.tank';
 const entity = { entity_id: id, state: 'eco', attributes: { temperature_unit: '°C', temperature: 48,

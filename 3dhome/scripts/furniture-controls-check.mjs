@@ -27,16 +27,16 @@ export async function furnitureControlsFlow(browser, baseUrl) {
   const output = await mkdtemp(path.join(tmpdir(), '3dhome-furniture-controls-'));
   console.log('Screenshots:', output);
   const open = id => page.evaluate(async id => {
-    const { entities } = await import('/js/scene.js');
-    (await import('/js/furniture-controls.js')).openFurnitureControls(entities.get(id));
+    const { entities } = await import('/js/renderer/scene/scene.js');
+    (await import('/js/furniture/furniture-controls.js')).openFurnitureControls(entities.get(id));
   }, id);
-  const position = () => page.evaluate(async () => (await import('/js/scene.js')).entities.get('curtain-test').userData.openness);
+  const position = () => page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.get('curtain-test').userData.openness);
   const number = async amount => {
     await page.locator('#furniture-cover-percent').fill(String(amount));
     await page.locator('#furniture-cover-percent').press('Tab');
   };
   const installMock = () => page.evaluate(async () => {
-    const { ha } = await import('/js/devices-panel.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     window.furnitureWrites = [];
     ha.callService = async (domain, service, data, target) => { window.furnitureWrites.push({ domain, service, data, target }); };
     ha.status = 'connected'; ha.ready = true;
@@ -48,7 +48,7 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     for (const fn of ha.listeners) fn(null, null, null, { full: true });
   });
   const emit = (entityId, state, attributes) => page.evaluate(async ({ entityId, state, attributes }) => {
-    const { ha } = await import('/js/devices-panel.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     const previous = ha.states.get(entityId);
     const next = { entity_id: entityId, state, attributes: { ...previous?.attributes, ...attributes } };
     ha.states.set(entityId, next);
@@ -60,9 +60,9 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     await installMock();
     await page.locator('#btn-edit-toggle').click();
     await page.evaluate(async () => {
-      const { entities } = await import('/js/scene.js');
-      (await import('/js/editor.js')).setEditorLayer('curtains');
-      (await import('/js/editor.js')).selectEntity(entities.get('curtain-test'));
+      const { entities } = await import('/js/renderer/scene/scene.js');
+      (await import('/js/editor/editor.js')).setEditorLayer('curtains');
+      (await import('/js/editor/editor.js')).selectEntity(entities.get('curtain-test'));
     });
     await page.locator('#editor-layers-toggle').click();
     // Furniture placement auto-hides captions. Inspect the user's full label layer.
@@ -89,12 +89,12 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     await emit('cover.fixture', 'closed', { current_position: 0 });
     await curtain.locator('.value').filter({ hasText: '0%' }).waitFor();
     // The selected object's floating toolbar is an obstacle for labels.
-    await page.evaluate(async () => (await import('/js/editor.js')).deselect());
+    await page.evaluate(async () => (await import('/js/editor/editor.js')).deselect());
     const anchor = await page.evaluate(async () => {
       await document.fonts.ready;
       for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
       const THREE = await import('three');
-      const { entities, camera, wrap } = await import('/js/scene.js');
+      const { entities, camera, wrap } = await import('/js/renderer/scene/scene.js');
       const model = entities.get('curtain-test');
       const bounds = new THREE.Box3().setFromObject(model);
       const top = new THREE.Vector3((bounds.min.x + bounds.max.x) / 2, bounds.max.y + .3, (bounds.min.z + bounds.max.z) / 2).project(camera);
@@ -117,7 +117,7 @@ export async function furnitureControlsFlow(browser, baseUrl) {
       const rect = document.querySelector('.furniture-device-label[data-model-id="curtain-test"]').getBoundingClientRect();
       return Math.abs(rect.x + rect.width / 2 - originalX) > 5;
     }, anchor.labelX);
-    assert.ok(await page.evaluate(async () => Math.abs((await import('/js/scene.js')).entities.get('curtain-test').position.x) > .1),
+    assert.ok(await page.evaluate(async () => Math.abs((await import('/js/renderer/scene/scene.js')).entities.get('curtain-test').position.x) > .1),
       'the edit label selects its model for dragging on the canvas');
     await page.waitForFunction(() => {
       const a = document.querySelector('.furniture-device-label').getBoundingClientRect();
@@ -132,16 +132,16 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     await page.screenshot({ path: path.join(output, 'bound-model-edit.png') });
     await page.locator('#btn-undo').click();
     await page.evaluate(async () => {
-      const { entities } = await import('/js/scene.js');
+      const { entities } = await import('/js/renderer/scene/scene.js');
       if (Math.abs(entities.get('curtain-test').position.x) > 1e-5) throw Error('undo did not restore the curtain');
-      (await import('/js/editor.js')).deselect();
+      (await import('/js/editor/editor.js')).deselect();
     });
     await page.waitForFunction(originalX => {
       const rect = document.querySelector('.furniture-device-label[data-model-id="curtain-test"]').getBoundingClientRect();
       return Math.abs(rect.x + rect.width / 2 - originalX) < 1;
     }, anchor.labelX);
     await page.locator('#btn-undo').click();
-    assert.equal(await page.evaluate(async () => (await import('/js/scene.js')).entities.get('curtain-test').userData.entityId || ''), '');
+    assert.equal(await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.get('curtain-test').userData.entityId || ''), '');
     await expectLocal();
     await page.locator('#btn-redo').click();
     await curtain.locator('.name').filter({ hasText: 'Test curtain' }).waitFor();
@@ -156,7 +156,7 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     await page.locator('#mode-tabs [data-mode="devices"][aria-pressed=true]').waitFor();
     await page.reload({ waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
-    assert.equal(await page.evaluate(async () => (await import('/js/scene.js')).entities.get('curtain-test').userData.entityId), 'cover.fixture');
+    assert.equal(await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.get('curtain-test').userData.entityId), 'cover.fixture');
     await installMock();
     await clickEditor(page, '[data-mode="devices"]');
     await modelLabel('curtain-test').waitFor({ state: 'visible' });
@@ -172,7 +172,7 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     await page.waitForTimeout(500);
     const target = await page.evaluate(async () => {
       const THREE = await import('three');
-      const { entities, camera, canvas, scene } = await import('/js/scene.js');
+      const { entities, camera, canvas, scene } = await import('/js/renderer/scene/scene.js');
       const object = entities.get('curtain-test');
       scene.updateMatrixWorld(true);
       const rect = canvas.getBoundingClientRect();
@@ -223,7 +223,7 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     await page.waitForTimeout(250);
     assert.deepEqual(await page.evaluate(() => window.furnitureWrites.map(c => c.data.position)), [30], '200ms debounce coalesces repeated inputs');
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       ha.callService = () => new Promise((_, reject) => { window.rejectFurnitureRequest = reject; });
     });
     await number(20);
@@ -232,18 +232,18 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     await page.waitForTimeout(850);
     assert.equal(await position(), 0.73, 'old failure cannot overwrite newer authoritative state');
     await page.evaluate(async () => {
-      const { createFurniture } = await import('/js/entities.js');
+      const { createFurniture } = await import('/js/renderer/scene/entities.js');
       createFurniture('curtain', 2, 0, 0, { id: 'curtain-second', entityId: 'cover.fixture' });
     });
     await emit('cover.fixture', 'open', { current_position: 62 });
     await page.waitForTimeout(850);
-    assert.equal(await page.evaluate(async () => (await import('/js/scene.js')).entities.get('curtain-second').userData.openness), 0.62);
-    await page.evaluate(async () => (await import('/js/devices-panel.js')).ha._setStatus('disconnected'));
+    assert.equal(await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.get('curtain-second').userData.openness), 0.62);
+    await page.evaluate(async () => (await import('/js/devices/devices-panel.js')).ha._setStatus('disconnected'));
     await page.waitForFunction(() => document.querySelector('.furniture-device-label[data-model-id="curtain-test"]')?.textContent.includes('离线'));
     assert.match(await modelLabel('curtain-test').innerText(), /离线/, 'bound model label communicates offline state');
     assert.equal(await page.locator('#furniture-cover-open').isDisabled(), true);
     assert.equal(await position(), 0.62);
-    await page.evaluate(async () => { const { ha } = await import('/js/devices-panel.js'); ha._setStatus('connected'); });
+    await page.evaluate(async () => { const { ha } = await import('/js/devices/devices-panel.js'); ha._setStatus('connected'); });
     assert.equal(await page.locator('#furniture-cover-open').isDisabled(), true, 'connected but not synchronized stays disabled');
     await installMock();
     assert.equal(await page.locator('#furniture-cover-open').isDisabled(), false);
@@ -252,11 +252,11 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     assert.equal(await page.locator('#furniture-cover-stop').isVisible(), false);
     await emit('cover.fixture', 'closed', { supported_features: 15 });
     await page.evaluate(async () => {
-      const { createFurniture } = await import('/js/entities.js');
+      const { createFurniture } = await import('/js/renderer/scene/entities.js');
       createFurniture('fan', -2, 0, 0, { id: 'fan-test', entityId: 'fan.fixture' });
       createFurniture('wallAc', 0, 2, 0, { id: 'climate-test', entityId: 'climate.fixture' });
       createFurniture('curtain', 0, -2, 0, { id: 'local-curtain' });
-      (await import('/js/overlays.js')).rebuildDeviceLabels();
+      (await import('/js/ui/labels/overlays.js')).rebuildDeviceLabels();
     });
     assert.match(await modelLabel('local-curtain').innerText(), /本地模拟/, 'unbound model is explicitly marked as local');
     await page.locator('#furniture-control-close').click();
@@ -315,7 +315,7 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     await card.locator('.card-extra summary').click();
     await field('direction').selectOption('reverse');
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       const slider = document.getElementById('furniture-fan-speed');
       slider.value = 33;
       slider.dispatchEvent(new Event('input', { bubbles: true }));
@@ -339,14 +339,14 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     const beforeLocal = (await page.evaluate(() => window.furnitureWrites)).length;
     await number(37);
     await page.waitForTimeout(850);
-    assert.equal(await page.evaluate(async () => (await import('/js/scene.js')).entities.get('local-curtain').userData.openness), 0.37);
+    assert.equal(await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.get('local-curtain').userData.openness), 0.37);
     assert.equal((await page.evaluate(() => window.furnitureWrites)).length, beforeLocal);
     await page.locator('#furniture-cover-open').click();
     await page.waitForTimeout(80);
     await page.locator('#furniture-cover-stop').click();
-    const stopped = await page.evaluate(async () => (await import('/js/scene.js')).entities.get('local-curtain').userData.openness);
+    const stopped = await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.get('local-curtain').userData.openness);
     await page.waitForTimeout(850);
-    assert.equal(await page.evaluate(async () => (await import('/js/scene.js')).entities.get('local-curtain').userData.openness), stopped, 'stop freezes intermediate curtain geometry');
+    assert.equal(await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.get('local-curtain').userData.openness), stopped, 'stop freezes intermediate curtain geometry');
     for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(viewport);
       await page.waitForTimeout(400);
@@ -372,22 +372,22 @@ export async function furnitureControlsFlow(browser, baseUrl) {
     await page.setViewportSize({ width: 1280, height: 720 });
     await clickEditor(page, '[data-mode="devices"]');
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
+      const { state } = await import('/js/core/state/state.js');
       state.deviceCollections.push({ id: 'model-label-group', name: 'Test collection', layerId: 'devices', x: 0, y: 1, z: 0 });
       for (let i = 0; i < 2; i++) state.devices.push({ id: `model-label-member-${i}`, name: `Switch ${i}`, type: 'switch',
         layerId: 'devices', collectionId: 'model-label-group', x: i * 0.1, y: 1, z: 0, on: false });
-      (await import('/js/overlays.js')).rebuildDeviceLabels();
+      (await import('/js/ui/labels/overlays.js')).rebuildDeviceLabels();
     });
     await page.locator('.device-label[data-id="model-label-group"]').click();
     await modelLabel('fan-test').waitFor({ state: 'detached' });
     assert.equal(await modelLabel('fan-test').isVisible(), false, 'expanded collection hides model labels too');
     await page.locator('.device-label[data-id="model-label-group"]').click();
     await modelLabel('fan-test').waitFor({ state: 'visible' });
-    await page.evaluate(async () => (await import('/js/floors.js')).showAllFloorsView());
-    await page.evaluate(async () => { window.modelLabelScene = await import('/js/scene.js'); });
+    await page.evaluate(async () => (await import('/js/features/floors/floors.js')).showAllFloorsView());
+    await page.evaluate(async () => { window.modelLabelScene = await import('/js/renderer/scene/scene.js'); });
     await page.waitForFunction(() => window.modelLabelScene.orbit.enabled && !document.querySelector('.furniture-device-label'));
     assert.equal(await page.locator('.furniture-device-label').count(), 0, 'All preview hides bound furniture labels');
-    await page.evaluate(async () => (await import('/js/floors.js')).switchToFloor('controls'));
+    await page.evaluate(async () => (await import('/js/features/floors/floors.js')).switchToFloor('controls'));
     await modelLabel('fan-test').waitFor({ state: 'visible' });
     assert.deepEqual(errors, []);
     console.log('Furniture controls: bound model labels in edit/preview, binding removal/history/save, HA name/status/offline, layer filters, label/model clicks, cover 0/37/100, local/HA, capabilities, reconnect, race, duplicate sync, fan/climate and responsive panels passed');

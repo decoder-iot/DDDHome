@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-const mobileUi = fs.readFileSync(new URL("../js/mobile-ui.js", import.meta.url), "utf8");
+const css = fs.readFileSync(new URL("../css/base/style.css", import.meta.url), "utf8");
+const mobileUi = fs.readFileSync(new URL("../js/ui/mobile-ui.js", import.meta.url), "utf8");
 
-assert.match(html, /js\/mobile-ui\.js/, "mobile interaction module is loaded");
+assert.match(html, /js\/ui\/mobile-ui\.js/, "mobile interaction module is loaded");
 assert.match(html, /id="btn-edit-toggle"[^>]*aria-label="编辑户型"/, "the edit button has an accessible name in the compact dock");
 assert.match(html, /id="daylight-slider"[^>]*aria-label="光照时间"/, "daylight slider has an accessible name");
 assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.floor-rail[\s\S]*overflow-x: auto/, "mobile floors scroll horizontally");

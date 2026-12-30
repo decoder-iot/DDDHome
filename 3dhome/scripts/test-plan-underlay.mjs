@@ -34,8 +34,8 @@ async function exercise(t, browser, width, height, touch) {
   page.setDefaultTimeout(6000);
   const type = !touch ? 'png' : width === 768 ? 'webp' : 'jpeg';
   const data = await page.evaluate(async type => {
-    const scene = await import('/js/scene.js'), floors = await import('/js/floors.js');
-    const { state } = await import('/js/state.js');
+    const scene = await import('/js/renderer/scene/scene.js'), floors = await import('/js/features/floors/floors.js');
+    const { state } = await import('/js/core/state/state.js');
     const floor = id => ({ id, name: id, floorBounds: { minX: -6, maxX: 6, minZ: -4, maxZ: 4 },
       walls: [], furniture: [], devices: [], doors: [], windows: [], zones: [] });
     floors.applyLayout({ version: 5, activeFloorId: '1F', floors: [floor('1F'), floor('2F')] });
@@ -106,7 +106,7 @@ async function exercise(t, browser, width, height, touch) {
     const draws = [];
     mesh.onBeforeRender = (renderer, _, camera) => draws.push(renderer === scene.renderer && camera === scene.orthoCamera);
     scene.renderFrame(true);
-    const { tickEditorPreview } = await import('/js/editor-preview.js');
+    const { tickEditorPreview } = await import('/js/editor/editor-preview.js');
     tickEditorPreview(performance.now() + 100, true);
     const preview = document.querySelector('#editor-preview-canvas');
     if (!preview.checkVisibility() || !document.querySelector('#editor-preview-error').hidden) {

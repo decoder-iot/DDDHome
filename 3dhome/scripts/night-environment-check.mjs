@@ -17,9 +17,9 @@ export async function nightEnvironmentFlow(browser, baseUrl) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       assert.equal(await page.locator('#daylight-slider').inputValue(), '22');
-      assert.equal(await page.evaluate(async () => (await import('/js/daylight.js')).getDaylightTime()), 22);
+      assert.equal(await page.evaluate(async () => (await import('/js/renderer/lighting/daylight.js')).getDaylightTime()), 22);
       const theme = await page.evaluate(async () => {
-        const { scene, amb, hemi } = await import('/js/scene.js');
+        const { scene, amb, hemi } = await import('/js/renderer/scene/scene.js');
         const modeTargets = [...document.querySelectorAll('.mode-btn')].filter(button => button.getClientRects().length).map(button => {
           const rect = button.getBoundingClientRect();
           const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
@@ -45,16 +45,16 @@ export async function nightEnvironmentFlow(browser, baseUrl) {
       if (!theme.coolAmbient || !theme.reachableModes) await shot('mode-reachability-failure');
       assert.ok(theme.coolAmbient && theme.reachableModes, `cool environment and unobstructed touch-size mode controls: ${JSON.stringify(theme)}`);
       await page.evaluate(async () => {
-        const scene = await import('/js/scene.js');
-        const floors = await import('/js/floors.js');
-        const { state } = await import('/js/state.js');
+        const scene = await import('/js/renderer/scene/scene.js');
+        const floors = await import('/js/features/floors/floors.js');
+        const { state } = await import('/js/core/state/state.js');
         floors.loadDefaultLayout(true);
         for (const device of state.devices) {
           device.entityId = null;
           if (device.type === 'light') { device.on = false; device.brightness = 0; device.kelvin = 2700; }
         }
-        (await import('/js/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
-        (await import('/js/view.js')).fitCameraToLayout();
+        (await import('/js/core/state/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
+        (await import('/js/renderer/camera/view.js')).fitCameraToLayout();
         window.modelFinish = () => {
           const wall = scene.wallsGroup.children[0];
           const edge = wall.children.find(mesh => mesh.userData.wallEdge);
@@ -137,15 +137,15 @@ export async function nightEnvironmentFlow(browser, baseUrl) {
       });
       assert.ok(night.colors > 12 && night.foregroundPixels > 500, `night model remains visible: ${JSON.stringify(night)}`);
       await shot('night-lights-off');
-      await page.evaluate(async () => (await import('/js/daylight.js')).applyDaylight(13));
+      await page.evaluate(async () => (await import('/js/renderer/lighting/daylight.js')).applyDaylight(13));
       const day = await page.evaluate(() => window.nightStats(window.nightPixels()));
       assert.ok(day.foregroundMean > night.foregroundMean * 1.15, `night model visibly darker than day: ${JSON.stringify({ night, day })}`);
       await shot('day-comparison');
       await page.evaluate(async () => {
-        (await import('/js/daylight.js')).applyDaylight(22);
-        const { state } = await import('/js/state.js');
+        (await import('/js/renderer/lighting/daylight.js')).applyDaylight(22);
+        const { state } = await import('/js/core/state/state.js');
         for (const device of state.devices) if (device.type === 'light') { device.on = true; device.brightness = 100; }
-        (await import('/js/device-state.js')).refreshDeviceViews();
+        (await import('/js/core/state/device-state.js')).refreshDeviceViews();
       });
       await page.waitForFunction(() => window.lampsSettled(true));
       const lit = await page.evaluate(async () => {
@@ -154,8 +154,8 @@ export async function nightEnvironmentFlow(browser, baseUrl) {
         for (let i = 0; i < pixels.length; i += 4) {
           if (pixels[i] + pixels[i + 1] + pixels[i + 2] - window.nightOffPixels[i] - window.nightOffPixels[i + 1] - window.nightOffPixels[i + 2] > 18) brighter++;
         }
-        const { deviceLights } = await import('/js/scene.js');
-        const { state } = await import('/js/state.js');
+        const { deviceLights } = await import('/js/renderer/scene/scene.js');
+        const { state } = await import('/js/core/state/state.js');
         return { ...window.nightStats(pixels), brighter, expectedLights: state.devices.filter(device => device.type === 'light' && device.on && device.brightness > 0).length,
           lights: [...deviceLights.values()].filter(light => light.visible && light.intensity > 0).length };
       });
@@ -165,7 +165,7 @@ export async function nightEnvironmentFlow(browser, baseUrl) {
       await shot('night-lights-on');
       await page.getByRole('button', { name: '平面', exact: true }).click();
       await page.getByRole('button', { name: '3D', exact: true }).click();
-      assert.equal(await page.evaluate(async () => (await import('/js/daylight.js')).getDaylightTime()), 22, 'view changes retain night environment');
+      assert.equal(await page.evaluate(async () => (await import('/js/renderer/lighting/daylight.js')).getDaylightTime()), 22, 'view changes retain night environment');
       assert.deepEqual(errors, []);
       results.push({ viewport, theme, night, day, lit });
       console.log(`Night environment ${viewport.width}x${viewport.height}: night ${night.mean.toFixed(2)}, day ${day.mean.toFixed(2)}, ${lit.brighter} illuminated pixels; lighting and view changes passed`);

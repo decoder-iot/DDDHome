@@ -31,9 +31,9 @@ test('安防地面跟随区域内任一报警，指定来源优先，全部解�
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   await page.evaluate(async () => {
-    const { ha, openPanel } = await import('/js/devices-panel.js');
-    const scene = await import('/js/scene.js');
-    const view = await import('/js/view.js');
+    const { ha, openPanel } = await import('/js/devices/devices-panel.js');
+    const scene = await import('/js/renderer/scene/scene.js');
+    const view = await import('/js/renderer/camera/view.js');
     const calls = [];
     ha.send = ha.callService = async (...args) => calls.push(args);
     ha.states.set('sensor.level', { entity_id: 'sensor.level', state: '0', attributes: { unit_of_measurement: '%LEL' } });

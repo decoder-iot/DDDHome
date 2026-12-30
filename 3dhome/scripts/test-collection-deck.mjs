@@ -70,7 +70,7 @@ test('preview collection cards dispatch by live member capability', async t => {
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
       page.setDefaultTimeout(7000);
       await page.evaluate(async entries => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         window.calls = [];
         ha.callService = async (domain, service, data, target) => {
           window.calls.push([target.entity_id, domain, service, data]);
@@ -84,7 +84,7 @@ test('preview collection cards dispatch by live member capability', async t => {
         ha.ready = true;
         ha._setStatus('connected');
         for (const listener of ha.listeners) listener(null, null, null, { full: true });
-        (await import('/js/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
+        (await import('/js/core/state/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
       }, members);
       const deck = page.locator('#room-deck'), host = page.locator('#device-card-dialog[open]');
       const panel = host.locator('#collection-control-panel');
@@ -212,7 +212,7 @@ test('preview collection cards dispatch by live member capability', async t => {
       await open('local', ['brightness', 'kelvin']);
       await command('brightness', 40, []);
       await command('kelvin', 3500, []);
-      const local = await page.evaluate(async () => (await import('/js/state.js')).state.devices
+      const local = await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices
         .filter(dev => dev.collectionId === 'local').map(dev => [dev.brightness, dev.kelvin]));
       assert.deepEqual(local, [[40, 3500], [40, 3500]], 'unbound lamps update locally without HA calls');
       await close('local');
@@ -221,7 +221,7 @@ test('preview collection cards dispatch by live member capability', async t => {
       await open('fans', ['speed']);
       await command('speed', 75, [['fan.variable', 'set_percentage', { percentage: 75 }]]);
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         const id = 'fan.variable', previous = ha.states.get(id), next = { ...previous, state: 'unavailable' };
         ha.states.set(id, next);
         for (const listener of ha.listeners) listener(id, next, previous);
@@ -329,7 +329,7 @@ test('preview collection cards dispatch by live member capability', async t => {
           await deck.waitFor({ state: 'hidden' });
           await staleCommand.evaluate(el => el.click());
           assert.equal(await panel.isVisible(), false, mode + ' cannot open stale controls');
-          assert.equal(await page.evaluate(async () => (await import('/js/devices-panel.js'))
+          assert.equal(await page.evaluate(async () => (await import('/js/devices/devices-panel.js'))
             .controlCollection('lights', 'brightness', 90)), false, mode + ' blocks group commands');
           assert.deepEqual(await calls(), []);
         };

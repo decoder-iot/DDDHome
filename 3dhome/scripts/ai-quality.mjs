@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { qualityFixtures, qualityThresholds, wallTolerance, furnitureTolerance, scoreRecognition, meetsQualityTargets } from './ai-quality-fixtures.mjs';
 import { floorPlanPdf } from './ai-fixtures.mjs';
-import { compileFloorDraft, calibrationScale } from '../js/ai-floor-plan.js';
-import { furnitureMetrics } from '../js/ai-preview.js';
-import { frontAngle } from '../js/furniture-facing.js';
+import { compileFloorDraft, calibrationScale } from '../js/features/ai-modeling/ai-floor-plan.js';
+import { furnitureMetrics } from '../js/features/ai-modeling/ai-preview.js';
+import { frontAngle } from '../js/domain/furniture/furniture-facing.js';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const option = name => process.argv.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3);

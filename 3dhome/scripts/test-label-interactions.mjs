@@ -16,8 +16,8 @@ async function checkEditorLabel(page, screenshot) {
   const floor = page.locator("#editor-floor-properties");
   const marker = page.locator('#labels .device-label[data-id="motion-0"]');
   await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
-    const { refreshDeviceViews } = await import("/js/device-state.js");
+    const { state } = await import("/js/core/state/state.js");
+    const { refreshDeviceViews } = await import("/js/core/state/device-state.js");
     state.devices = [{ id: "motion-0", type: "light", layerId: "lighting", collectionId: null,
       name: "Test light", room: "Motion", x: 0, z: 0, y: 1.2, on: true, brightness: 60, kelvin: 4000 }];
     state.deviceCollections = [];
@@ -63,8 +63,8 @@ export async function labelInteractionFlow(browser, baseUrl, viewport) {
     if (editor) await checkEditorLabel(page, path.join(screenshotDir, `device-panel-${viewport.width}x${viewport.height}.png`));
 
     await page.evaluate(async () => {
-      const { state } = await import("/js/state.js");
-      const { refreshDeviceViews } = await import("/js/device-state.js");
+      const { state } = await import("/js/core/state/state.js");
+      const { refreshDeviceViews } = await import("/js/core/state/device-state.js");
       state.devices = Array.from({ length: 8 }, (_, i) => ({
         id: `motion-${i}`, type: "light", layerId: "lighting", collectionId: "motion-group", name: `Test light ${i + 1}`, room: "Motion",
         x: 2 + (i % 4) * 0.2, z: 1 + Math.floor(i / 4) * 0.2,
@@ -143,7 +143,7 @@ export async function labelInteractionFlow(browser, baseUrl, viewport) {
     // Step the camera far enough to force avoidance, then inspect every animation frame.
     const frames = await page.evaluate(async () => {
       const THREE = await import("three");
-      const { camera, orbit, requestRender } = await import("/js/scene.js");
+      const { camera, orbit, requestRender } = await import("/js/renderer/scene/scene.js");
       const read = () => [...document.querySelectorAll(".expanded-light")].filter((el) => getComputedStyle(el).visibility !== "hidden").map((el) => {
         const leader = document.querySelector(`.device-label-leader[data-id="${el.dataset.id}"]`);
         const box = el.getBoundingClientRect();
@@ -220,8 +220,8 @@ export async function labelInteractionFlow(browser, baseUrl, viewport) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const reducedFrames = await page.evaluate(async () => {
       const THREE = await import("three");
-      const { camera, orbit } = await import("/js/scene.js");
-      const { projectLabels } = await import("/js/overlays.js");
+      const { camera, orbit } = await import("/js/renderer/scene/scene.js");
+      const { projectLabels } = await import("/js/ui/labels/overlays.js");
       const offset = camera.position.clone().sub(orbit.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
       camera.position.copy(orbit.target).add(offset);
       orbit.update();
@@ -245,8 +245,8 @@ export async function labelInteractionFlow(browser, baseUrl, viewport) {
     const wideDeck = viewport.width >= 1024 && viewport.height >= 620;
     if (wideDeck) {
       await page.evaluate(async () => {
-        const { state } = await import("/js/state.js");
-        const { refreshDeviceViews } = await import("/js/device-state.js");
+        const { state } = await import("/js/core/state/state.js");
+        const { refreshDeviceViews } = await import("/js/core/state/device-state.js");
         for (let i = state.devices.length; i < 150; i++) {
           state.devices.push({ ...state.devices[0], id: `motion-${i}`, name: `Test light ${i + 1}`, on: false });
         }
@@ -270,7 +270,7 @@ export async function labelInteractionFlow(browser, baseUrl, viewport) {
       const power = await tile.getAttribute('aria-pressed');
       await tile.press('Shift+Enter');
       await page.locator("#device-card-dialog").waitFor({ state: "visible" });
-      const selected = await page.evaluate(async () => (await import("/js/state.js")).state.selectedDeviceId);
+      const selected = await page.evaluate(async () => (await import("/js/core/state/state.js")).state.selectedDeviceId);
       assert.equal(selected, hiddenIds[0], "room deck details must open the correct device");
       assert.equal(String(await page.isChecked('#toggle-power')), power, "opening a hidden member must not toggle its power");
     }

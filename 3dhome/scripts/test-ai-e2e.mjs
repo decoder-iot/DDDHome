@@ -252,7 +252,7 @@ try {
       await page.goto(base, { waitUntil: 'domcontentloaded' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
       await page.locator('#btn-edit-toggle').click();
-      const before = await page.evaluate(async () => (await import('./js/floors.js')).serializeLayout());
+      const before = await page.evaluate(async () => (await import('./js/features/floors/floors.js')).serializeLayout());
       await open(page);
       await page.locator('[data-ai-step="1"]').click();
       const recommendation = page.locator('#ai-model-recommendation');
@@ -379,7 +379,7 @@ try {
       assert.match(await page.locator('#ai-log-lines').textContent(), /完成|就绪/);
       assert.ok(!/fixture-ai-key|data:image|127\.0\.0\.1/.test(await page.locator('#ai-log-lines').textContent()), 'logs contain no credential, image or service URL');
       assert.equal(await page.locator('#ai-apply').isDisabled(), true, 'uncalibrated result cannot be applied');
-      const draftOnly = await page.evaluate(async () => (await import('./js/floors.js')).serializeLayout());
+      const draftOnly = await page.evaluate(async () => (await import('./js/features/floors/floors.js')).serializeLayout());
       assert.deepEqual(draftOnly, before, 'AI preview does not touch the real layout');
       await page.screenshot({ path: path.join(output, `scale-${viewport.width}.png`), fullPage: true });
       if (viewport.width === 1440) {
@@ -535,7 +535,7 @@ try {
       assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= viewport.width + 1 && bounds.y + bounds.height <= viewport.height + 1);
       const action = await page.locator('#ai-apply').boundingBox();
       assert.ok(action.y >= 0 && action.y + action.height <= viewport.height);
-      const beforeApply = await page.evaluate(async () => JSON.parse(JSON.stringify((await import('./js/floors.js')).serializeLayout())));
+      const beforeApply = await page.evaluate(async () => JSON.parse(JSON.stringify((await import('./js/features/floors/floors.js')).serializeLayout())));
       const applyWrites = [];
       page.on('request', request => { if (request.method() === 'PUT' && request.url().endsWith('/api/layout')) applyWrites.push(request.url()); });
       if (viewport.width === 1440) {
@@ -549,14 +549,14 @@ try {
         await page.locator('#ai-apply').click();
         await page.waitForFunction(() => document.getElementById('ai-status').textContent.includes('旧版本'));
         assert.equal(legacyApplyCalls, 0, 'new client does not silently drop unsaved edits through an old backend');
-        assert.equal(await page.evaluate(async () => (await import('./js/storage.js')).hasPendingAiAppend()), false);
+        assert.equal(await page.evaluate(async () => (await import('./js/integrations/storage/storage.js')).hasPendingAiAppend()), false);
         page.off('request', countLegacyApply);
         expectedNetworkAbort = true;
         await page.route('**/api/ai/jobs/*/apply', async route => { await route.fetch(); await route.abort('failed'); }, { times: 1 });
         await page.locator('#ai-apply').click();
         await page.waitForFunction(() => document.getElementById('ai-apply').textContent === '确认新建结果' && !document.getElementById('ai-apply').disabled);
-        assert.equal(await page.evaluate(async () => (await import('./js/storage.js')).hasPendingAiAppend()), true);
-        await page.evaluate(async () => (await import('./js/floors.js')).silentSave());
+        assert.equal(await page.evaluate(async () => (await import('./js/integrations/storage/storage.js')).hasPendingAiAppend()), true);
+        await page.evaluate(async () => (await import('./js/features/floors/floors.js')).silentSave());
         const committed = await fetch(base + 'api/layout').then(r => r.json());
         assert.equal(committed.floors.length, beforeApply.floors.length + 1, 'lost response cannot let autosave erase the committed floor');
         await page.locator('#ai-close').click();
@@ -568,7 +568,7 @@ try {
       assert.equal(await latestJob(), null, 'applied tasks must not return as pending drafts');
       await assertNoBrowserData(page);
       assert.equal(applyWrites.length, 0, 'append saves the page and new floor in one transaction without a separate layout PUT');
-      const after = await page.evaluate(async () => (await import('./js/floors.js')).serializeLayout());
+      const after = await page.evaluate(async () => (await import('./js/features/floors/floors.js')).serializeLayout());
       assert.equal(after.floors.length, before.floors.length + 1);
       assert.deepEqual(JSON.parse(JSON.stringify(after.floors.filter(f => beforeApply.floors.some(old => old.id === f.id)))), beforeApply.floors, 'AI append preserves the current persisted fields of every existing floor');
       const created = after.floors.find(f => f.id === after.activeFloorId);
@@ -588,7 +588,7 @@ try {
       assert.equal(duplicate.alreadyApplied, true);
       assert.equal(duplicate.layout.floors.length, after.floors.length);
       await page.reload({ waitUntil: 'domcontentloaded' }); await page.locator('#boot-loader').waitFor({ state: 'hidden' });
-      const reloaded = await page.evaluate(async () => (await import('./js/floors.js')).serializeLayout());
+      const reloaded = await page.evaluate(async () => (await import('./js/features/floors/floors.js')).serializeLayout());
       assert.equal(reloaded.floors.length, after.floors.length);
       assert.equal(reloaded.floors.find(f => f.id === after.activeFloorId).doors.length, 1);
       assert.deepEqual(reloaded.floors.find(f => f.id === after.activeFloorId).zones, created.zones);
@@ -597,8 +597,8 @@ try {
         assert.ok(Math.abs(Math.sin(cupboard.rotY) - 1) < .0001, 'the restored cabinet still faces up after applying and reloading');
         await page.locator('#btn-edit-toggle').click();
         await page.evaluate(async id => {
-          const { entities } = await import('./js/scene.js');
-          (await import('./js/editor.js')).selectEntity(entities.get(id));
+          const { entities } = await import('./js/renderer/scene/scene.js');
+          (await import('./js/editor/editor.js')).selectEntity(entities.get(id));
         }, cupboard.id);
         const orientation = () => page.locator('#ep-facing').textContent();
         assert.match(await orientation(), /柜门朝上/);
@@ -612,8 +612,8 @@ try {
         assert.match(await orientation(), /柜门朝上/);
         const openingId = reloaded.floors.find(f => f.id === after.activeFloorId).doors[0].id;
         await page.evaluate(async id => {
-          const { entities } = await import('./js/scene.js');
-          (await import('./js/editor.js')).selectEntity(entities.get(id));
+          const { entities } = await import('./js/renderer/scene/scene.js');
+          (await import('./js/editor/editor.js')).selectEntity(entities.get(id));
         }, openingId);
         const originalWidth = await page.locator('#ep-door-w').inputValue();
         await page.locator('#ep-door-w').fill('1.4'); await page.locator('#ep-door-w').press('Tab');
@@ -633,7 +633,7 @@ try {
         await page.locator('#layout-file').setInputFiles({ name: 'ai-roundtrip.json', mimeType: 'application/json', buffer: exported });
         await page.locator('#modal-confirm').click();
         await page.waitForFunction(() => !document.getElementById('btn-layout-import').disabled);
-        const imported = await page.evaluate(async () => (await import('./js/floors.js')).serializeLayout());
+        const imported = await page.evaluate(async () => (await import('./js/features/floors/floors.js')).serializeLayout());
         assert.deepEqual(JSON.parse(JSON.stringify(imported.floors)), data.floors, 'generated layout survives actual JSON download and upload');
         await page.locator('#btn-save').click();
         await page.waitForFunction(() => document.getElementById('autosave-indicator').dataset.saveState === 'server');
@@ -652,7 +652,7 @@ try {
         await page.waitForFunction(() => document.getElementById('ai-status').textContent.includes('已取消'));
         assert.match(await page.locator('#ai-log-lines').textContent(), /取消/);
         releaseProvider?.(); releaseProvider = null; hold = null;
-        assert.equal((await page.evaluate(async () => (await import('./js/floors.js')).serializeLayout())).floors.length, after.floors.length);
+        assert.equal((await page.evaluate(async () => (await import('./js/features/floors/floors.js')).serializeLayout())).floors.length, after.floors.length);
         assert.deepEqual(pageErrors, [], 'cancellation has no browser exceptions');
         areaCase = 'broken';
         await page.locator('#ai-retry').click();
@@ -679,7 +679,7 @@ try {
         await page.locator('#ai-apply').click();
         await page.locator('#ai-modeling-dialog').waitFor({ state: 'hidden' });
         await page.reload({ waitUntil: 'domcontentloaded' }); await page.locator('#boot-loader').waitFor({ state: 'hidden' });
-        const edited = await page.evaluate(async () => (await import('./js/floors.js')).serializeLayout());
+        const edited = await page.evaluate(async () => (await import('./js/features/floors/floors.js')).serializeLayout());
         assert.equal(edited.floors.length, after.floors.length + 1);
         const incomplete = edited.floors.find(f => f.id === edited.activeFloorId);
         assert.equal(incomplete.doors.length, 2);

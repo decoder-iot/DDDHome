@@ -18,16 +18,16 @@ function seed(context) {
 }
 
 const read = page => page.evaluate(async () => {
-  const { state } = await import('/js/state.js');
-  const { captureDeviceOrganization } = await import('/js/device-organization.js');
-  const { historyState } = await import('/js/undo.js');
-  const { deviceLights, orbit } = await import('/js/scene.js');
+  const { state } = await import('/js/core/state/state.js');
+  const { captureDeviceOrganization } = await import('/js/domain/devices/device-organization.js');
+  const { historyState } = await import('/js/core/history/undo.js');
+  const { deviceLights, orbit } = await import('/js/renderer/scene/scene.js');
   return { organization: captureDeviceOrganization(state), devices: state.devices,
     history: historyState(), mode: state.currentMode, orbit: orbit.enabled,
     lights: [...deviceLights].map(([id, light]) => [id, light.position.toArray()]) };
 });
-const undo = page => page.evaluate(async () => (await import('/js/undo.js')).performUndo());
-const redo = page => page.evaluate(async () => (await import('/js/undo.js')).performRedo());
+const undo = page => page.evaluate(async () => (await import('/js/core/history/undo.js')).performUndo());
+const redo = page => page.evaluate(async () => (await import('/js/core/history/undo.js')).performRedo());
 
 export async function organizationHistoryFlow(browser, baseUrl) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
@@ -43,13 +43,13 @@ export async function organizationHistoryFlow(browser, baseUrl) {
     await page.locator('#editor-layer-menu input[data-layer="labels"][data-setting="locked"]').uncheck();
     await page.locator('#editor-layer-menu .canvas-layer-heading button').click();
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       ha.status = 'connected'; ha.ready = true;
       window.organizationWrites = [];
       ha.callService = async (...args) => window.organizationWrites.push(args);
       for (const id of ['light.fixture_a', 'light.existing', 'light.replacement']) ha.states.set(id,
         { entity_id: id, state: id === 'light.fixture_a' ? 'on' : 'off', attributes: { friendly_name: id, brightness: id === 'light.fixture_a' ? 128 : 0, supported_color_modes: ['brightness'] } });
-      (await import('/js/undo.js')).clearUndo();
+      (await import('/js/core/history/undo.js')).clearUndo();
     });
     const start = await read(page);
     const group = page.locator('.device-label[data-id="mixed"]');
@@ -70,7 +70,7 @@ export async function organizationHistoryFlow(browser, baseUrl) {
     assert.equal(await height.getAttribute('aria-invalid'), 'true');
     assert.equal((await read(page)).history.undo, moved.history.undo, 'invalid input does not create history');
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       ha._handleMessage({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: 'light.fixture_a',
         new_state: { entity_id: 'light.fixture_a', state: 'on', attributes: { brightness: 204, supported_color_modes: ['brightness'] } } } } });
     });
@@ -162,7 +162,7 @@ export async function organizationHistoryFlow(browser, baseUrl) {
     assert.equal((await read(page)).devices.find(device => device.id === 'a').layerId, 'devices', 'rebinding never changes layer');
     assert.equal((await read(page)).devices.find(device => device.id === 'a').collectionId, 'mixed', 'rebinding never changes collection');
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       ha._handleMessage({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: 'light.replacement',
         new_state: { entity_id: 'light.replacement', state: 'on', attributes: { brightness: 102, supported_color_modes: ['brightness'] } } } } });
     });
@@ -207,7 +207,7 @@ export async function organizationHistoryFlow(browser, baseUrl) {
     assert.equal((await read(page)).devices.length, 2, 'member deletion removes only the chosen device');
     assert.equal((await read(page)).organization.deviceCollections.length, 1, 'two remaining members keep their collection');
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       ha._handleMessage({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: 'light.existing',
         new_state: { entity_id: 'light.existing', state: 'on', attributes: { brightness: 51, supported_color_modes: ['brightness'] } } } } });
     });
@@ -292,8 +292,8 @@ export async function organizationCancelFlow(browser, baseUrl) {
       await openSensors();
       await page.evaluate(() => document.addEventListener('pointerdown', event => { window.testPointerId = event.pointerId; }, true));
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { home, orbit } = await import('/js/scene.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { home, orbit } = await import('/js/renderer/scene/scene.js');
         window.organizationTestState = state;
         window.isOrganizationFloorSettled = (id, count) => state.activeFloorId === id && state.devices.length === count
           && orbit.enabled && !home.children.some(child => child.userData.isStackedFloor);
@@ -306,7 +306,7 @@ export async function organizationCancelFlow(browser, baseUrl) {
       assert.equal((await read(page)).history.undo, before.history.undo + 1, 'below-threshold click adds exactly once');
       await undo(page);
       assert.deepEqual((await read(page)).organization, before.organization, 'click addition can be undone independently');
-      await page.evaluate(async () => (await import('/js/undo.js')).clearUndo());
+      await page.evaluate(async () => (await import('/js/core/history/undo.js')).clearUndo());
       for (const action of ['escape', 'pointercancel', 'blur', 'panel', 'layer', 'edit', 'floor']) {
         await openSensors();
         before = await read(page);
@@ -324,7 +324,7 @@ export async function organizationCancelFlow(browser, baseUrl) {
           await move({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
         }
         if (action === 'layer') {
-          await page.evaluate(async () => (await import('/js/canvas-layers.js')).setKindFrozen('device', true));
+          await page.evaluate(async () => (await import('/js/editor/canvas-layers.js')).setKindFrozen('device', true));
         }
         if (action === 'edit') {
           await page.locator('#btn-edit-toggle').focus();
@@ -337,7 +337,7 @@ export async function organizationCancelFlow(browser, baseUrl) {
           await page.keyboard.press('Enter');
         }
         if (!(action === 'pointercancel' && touch)) await release();
-        if (action === 'layer') await page.evaluate(async () => (await import('/js/canvas-layers.js')).setKindFrozen('device', false));
+        if (action === 'layer') await page.evaluate(async () => (await import('/js/editor/canvas-layers.js')).setKindFrozen('device', false));
         if (action === 'edit') await page.locator('#btn-edit-toggle').click();
         if (action === 'floor') {
           await page.waitForFunction(() => window.isOrganizationFloorSettled('other', 0));
@@ -353,7 +353,7 @@ export async function organizationCancelFlow(browser, baseUrl) {
       if (touch) assert.ok(handle.width >= 44 && handle.height >= 44, 'touch drag handles have 44px hit areas');
       before = await read(page);
       await page.evaluate(async () => {
-        const { createDeviceFromTemplate } = await import('/js/editor.js');
+        const { createDeviceFromTemplate } = await import('/js/editor/editor.js');
         createDeviceFromTemplate({ type: 'light', name: 'Duplicate', entityId: 'light.fixture_a' }, { x: 0, z: 0 });
       });
       await unchanged(before, 'duplicate appearing during drag');

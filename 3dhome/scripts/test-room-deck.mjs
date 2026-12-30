@@ -118,7 +118,7 @@ async function checkTileActions(page, touch, click, shot) {
 async function checkMotion(page, width) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const { open, closing, opening, reversal } = await page.evaluate(async handle => {
-    const { camera, orbit, renderer } = await import('/js/scene.js');
+    const { camera, orbit, renderer } = await import('/js/renderer/scene/scene.js');
     const deck = document.getElementById('room-deck');
     const read = () => ({
       alpha: deck.hidden ? 0 : Number(getComputedStyle(deck).opacity),
@@ -172,8 +172,8 @@ async function checkMotion(page, width) {
 // Click the projected model itself, not a label or a direct call to openPanel.
 async function checkRenderedModels(page, touch, click) {
   await page.evaluate(async () => {
-    const { applyLayout } = await import('/js/floors.js');
-    const { fitCameraToLayout } = await import('/js/view.js');
+    const { applyLayout } = await import('/js/features/floors/floors.js');
+    const { fitCameraToLayout } = await import('/js/renderer/camera/view.js');
     applyLayout({ version: 5, activeFloorId: 'test', floors: [{
       id: 'test', name: '1F', floorBounds: { minX: -4, maxX: 4, minZ: -3, maxZ: 3 },
       devices: [{ id: 'lamp', type: 'light', modelId: 'ceiling-light', name: '吸顶灯', layerId: 'lighting',
@@ -192,7 +192,7 @@ async function checkRenderedModels(page, touch, click) {
   for (const id of ['lamp', 'fan', 'ac', 'curtain', 'lamp']) {
     const { x, y, hit } = await page.evaluate(async id => {
       const { Box3, Vector3 } = await import('three');
-      const { camera, entities, canvas } = await import('/js/scene.js');
+      const { camera, entities, canvas } = await import('/js/renderer/scene/scene.js');
       const model = entities.get(id);
       // The whole fan's box is centered in empty space in front of its stem.
       const rotor = model.getObjectByName('fanBlades');
@@ -251,7 +251,7 @@ async function exercise(t, browser, width, height, touch) {
     return rect;
   };
   const pose = () => page.evaluate(async () => {
-    const { orbit, camera } = await import('/js/scene.js');
+    const { orbit, camera } = await import('/js/renderer/scene/scene.js');
     // Ignore floating-point roundoff when the camera matrices are recomputed.
     return [orbit.panX, orbit.panY, ...orbit.target.toArray(), ...camera.position.toArray()]
       .map(value => Number(value.toFixed(10)));
@@ -341,7 +341,7 @@ async function exercise(t, browser, width, height, touch) {
       await click('#mode-tabs [data-mode="env"]');
       await click('#labels .device-label[data-id="temp-lr"]');
       await page.locator('#device-card-dialog').waitFor({ state: 'visible' });
-      assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.selectedDeviceId), 'temp-lr');
+      assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.selectedDeviceId), 'temp-lr');
       await click('#panel-close');
       assert.deepEqual(errors, []);
       return;
@@ -379,8 +379,8 @@ async function exercise(t, browser, width, height, touch) {
     await click('#mode-tabs [data-mode="devices"]');
     await page.locator('.room-tile[data-device^="model:"]').first().waitFor();
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { currentDeviceRecords } = await import('/js/device-runtime.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { currentDeviceRecords } = await import('/js/devices/device-runtime.js');
       const { x, z } = currentDeviceRecords().find(d => d.kind === 'furniture' && d.type === 'cover');
       state.zones = [{ id: 'bay', name: '飘窗区', points: [
         { x: x - .2, z: z - .2 }, { x: x + .2, z: z - .2 },
@@ -393,7 +393,7 @@ async function exercise(t, browser, width, height, touch) {
     await click('#furniture-control-close');
     await click('#mode-tabs [data-mode="lighting"]');
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
+      const { state } = await import('/js/core/state/state.js');
       const rooms = ['客厅', '卧室', '厨房', '书房', '门厅', ''];
       state.devices = rooms.map((room, i) => ({
         id: 'light-' + i, type: 'light', layerId: 'lighting', name: room + '灯', room,
@@ -405,14 +405,14 @@ async function exercise(t, browser, width, height, touch) {
           { x: i-3, z: -1 }, { x: i-2, z: -1 }, { x: i-2, z: 1 }, { x: i-3, z: 1 },
         ],
       }));
-      (await import('/js/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
+      (await import('/js/core/state/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
     });
     await page.locator('.room-tile[data-device="light-0"]').waitFor();
     const areas = await page.locator('#room-deck h2 span').allTextContents();
     assert.deepEqual(areas.sort(), ['客厅', '卧室', '厨房', '书房', '门厅', '未分区'].sort());
     assert.equal(await page.locator('#room-deck .room-tile').count(), 6);
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
+      const { state } = await import('/js/core/state/state.js');
       state.devices[5].zoneId = state.zones[2].id;
       state.devices[5].roomAuto = false;
       document.dispatchEvent(new Event('deviceviewschange'));

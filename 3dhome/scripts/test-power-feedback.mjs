@@ -23,10 +23,10 @@ test('只读电源来源：本层选择、撤销重做、重载、亮灭、单�
   page.setDefaultTimeout(15000);
   const ready = () => page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   const select = id => page.evaluate(async id => {
-    const { entities } = await import('/js/scene.js');
-    (await import('/js/editor.js')).selectEntity(entities.get(id));
+    const { entities } = await import('/js/renderer/scene/scene.js');
+    (await import('/js/editor/editor.js')).selectEntity(entities.get(id));
   }, id);
-  const snapshot = () => page.evaluate(async () => (await import('/js/floors.js')).captureCurrentFloorData());
+  const snapshot = () => page.evaluate(async () => (await import('/js/features/floors/floors.js')).captureCurrentFloorData());
   const picker = page.locator('#ep-feedback-device');
   const source = async () => (await snapshot()).furniture.find(item => item.id === 'tv').feedbackDeviceId;
   await page.goto('/');
@@ -54,13 +54,13 @@ test('只读电源来源：本层选择、撤销重做、重载、亮灭、单�
   await ready();
   assert.equal(await source(), 'plug');
   const power = await page.evaluateHandle(async () => {
-    const { home } = await import('/js/scene.js');
+    const { home } = await import('/js/renderer/scene/scene.js');
     return () => home.getObjectByName('appliance-effects')?.children
       .filter(effect => effect.userData.mode === 'power').map(effect => effect.userData.applianceId);
   });
   await page.waitForFunction(read => read()?.includes('tv'), power);
   assert.deepEqual(await page.evaluate(read => read(), power), ['tv'], '未关联或跨层开关不点亮模型');
-  const toggle = () => page.evaluate(async () => (await import('/js/devices-panel.js')).toggleDevicePower('plug'));
+  const toggle = () => page.evaluate(async () => (await import('/js/devices/devices-panel.js')).toggleDevicePower('plug'));
   assert.equal(await toggle(), true);
   await page.waitForFunction(read => read()?.length === 0, power);
   assert.equal(await toggle(), true);
@@ -80,7 +80,7 @@ test('只读电源来源：本层选择、撤销重做、重载、亮灭、单�
   assert.equal(original.furniture.length, 4);
   assert.deepEqual(original.furniture.filter(item => item.feedbackDeviceId === 'plug').map(item => item.id), ['tv']);
   const parse = floor => page.evaluate(async floor => {
-    const { parseLayoutFile } = await import('/js/layout-transfer.js');
+    const { parseLayoutFile } = await import('/js/features/layout/layout-transfer.js');
     return parseLayoutFile(JSON.stringify({ version: 5, floors: [{ ...floor, id: 'ground' }] }));
   }, floor);
   assert.equal((await parse(original)).floors[0].furniture.find(item => item.id === 'tv').feedbackDeviceId, 'plug');

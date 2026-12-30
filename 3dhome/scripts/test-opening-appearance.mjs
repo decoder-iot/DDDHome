@@ -25,7 +25,7 @@ function floor(id, name) {
 // Compare the projected opening to a strip of solid wall nearby. Avoid
 // freezing the exact colour, stroke width or wall material into the test.
 async function planContrast(layout) {
-  const { camera, canvas, orbit, renderFrame } = await import('/js/scene.js');
+  const { camera, canvas, orbit, renderFrame } = await import('/js/renderer/scene/scene.js');
   const copy = document.createElement('canvas');
   copy.width = canvas.width;
   copy.height = canvas.height;
@@ -72,9 +72,9 @@ async function verifyOpenings(t, viewport, hasTouch) {
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
   async function shot(stage, edit, plan, all = false) {
     await page.waitForFunction(async ({ edit, plan, all }) => {
-      const { state } = await import('/js/state.js');
-      const { camera } = await import('/js/scene.js');
-      const { getPreviewFloorStack, isFloorSceneReady } = await import('/js/floors.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { camera } = await import('/js/renderer/scene/scene.js');
+      const { getPreviewFloorStack, isFloorSceneReady } = await import('/js/features/floors/floors.js');
       return state.editMode === edit && !state.viewTweening && !getPreviewFloorStack() &&
         (plan ? camera.isOrthographicCamera : camera.isPerspectiveCamera) &&
         (all ? state.showAllFloors : isFloorSceneReady() && state.activeFloorId === 'main');
@@ -89,14 +89,14 @@ async function verifyOpenings(t, viewport, hasTouch) {
   }
   async function pick(opening) {
     const point = await page.evaluate(async o => {
-      const { camera, canvas, orbit } = await import('/js/scene.js');
+      const { camera, canvas, orbit } = await import('/js/renderer/scene/scene.js');
       const p = orbit.target.clone().set(o.x, (o.sillHeight || 0) + o.height / 2, o.z).project(camera);
       const r = canvas.getBoundingClientRect();
       return [r.left + (1 + p.x) * r.width / 2, r.top + (1 - p.y) * r.height / 2];
     }, opening);
     if (hasTouch) await page.touchscreen.tap(...point);
     else await page.mouse.click(...point);
-    await page.waitForFunction(async id => (await import('/js/state.js')).state.selected?.userData.id === id, opening.id);
+    await page.waitForFunction(async id => (await import('/js/core/state/state.js')).state.selected?.userData.id === id, opening.id);
     await page.keyboard.press('Escape');
   }
   await page.click('#btn-edit-toggle');
@@ -113,7 +113,7 @@ async function verifyOpenings(t, viewport, hasTouch) {
   await page.click('#btn-view-plan');
   await shot('04-preview-plan', false, true);
   const captured = await page.evaluate(async () => {
-    const { doors, windows } = (await import('/js/floors.js')).captureCurrentFloorData();
+    const { doors, windows } = (await import('/js/features/floors/floors.js')).captureCurrentFloorData();
     return [...doors, ...windows];
   });
   for (const opening of [...main.doors, ...main.windows]) {

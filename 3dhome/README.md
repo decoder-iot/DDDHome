@@ -129,8 +129,8 @@ real Supervisor installation still require a Docker/Home Assistant environment.
 | `index.html` | Application shell and import map |
 | `js/` | Three.js scene, editor, views, labels, devices, and storage modules |
 | `css/` | Responsive UI and spatial label styles |
-| `server.mjs` / `server/database.mjs` | Node HTTP server, authentication, and SQLite persistence |
-| `server/ai-service.mjs` / `server/ai-geometry.mjs` | AI gateway, durable jobs, geometry validation, and atomic floor append |
+| `server.mjs` / `server/database/database.mjs` | Node HTTP server, authentication, and SQLite persistence |
+| `server/ai/ai-service.mjs` / `server/ai/ai-geometry.mjs` | AI gateway, durable jobs, geometry validation, and atomic floor append |
 | `scripts/` | Unit, security, browser, and release checks |
 | `docs/` | Architecture, testing, recovery, and release notes |
 

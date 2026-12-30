@@ -28,11 +28,11 @@ test('drawing toolbar switches constrain both previews and committed geometry', 
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     page.setDefaultTimeout(6000);
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const floors = await import('/js/floors.js');
-      const scene = await import('/js/scene.js');
-      const view = await import('/js/view.js');
-      const { hitFloorRaw } = await import('/js/editor.js');
+      const { state } = await import('/js/core/state/state.js');
+      const floors = await import('/js/features/floors/floors.js');
+      const scene = await import('/js/renderer/scene/scene.js');
+      const view = await import('/js/renderer/camera/view.js');
+      const { hitFloorRaw } = await import('/js/editor/editor.js');
       window.draw = { state, floors, scene, view, hitFloorRaw };
     });
     const press = selector => touch ? page.locator(selector).tap() : page.locator(selector).click();

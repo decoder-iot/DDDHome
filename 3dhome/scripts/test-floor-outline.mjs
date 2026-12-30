@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findOuterLoop, pointInPolygon, polygonArea } from '../js/draw-geom.js';
-import { validAreaBoundary } from '../js/areas.js';
-import { floorShapeGeometry } from '../js/floor-geometry.js';
+import { findOuterLoop, pointInPolygon, polygonArea } from '../js/domain/layout/draw-geom.js';
+import { validAreaBoundary } from '../js/domain/areas/areas.js';
+import { floorShapeGeometry } from '../js/renderer/geometry/floor-geometry.js';
 
 function line(...points) {
   return points.slice(1).map(([x2, z2], i) => ({ x1: points[i][0], z1: points[i][1], x2, z2 }));

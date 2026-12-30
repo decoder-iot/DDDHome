@@ -15,11 +15,11 @@ export async function rightDragFlow(browser, baseUrl) {
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     page.setDefaultTimeout(6000);
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const scene = await import('/js/scene.js');
-      const floors = await import('/js/floors.js');
-      const view = await import('/js/view.js');
-      const { historyState } = await import('/js/undo.js');
+      const { state } = await import('/js/core/state/state.js');
+      const scene = await import('/js/renderer/scene/scene.js');
+      const floors = await import('/js/features/floors/floors.js');
+      const view = await import('/js/renderer/camera/view.js');
+      const { historyState } = await import('/js/core/history/undo.js');
       const floor = id => ({ id, name: id, floorBounds: { minX: 4, maxX: 12, minZ: -7, maxZ: -1 },
         walls: [[4,-7,12,-7], [12,-7,12,-1], [12,-1,4,-1], [4,-1,4,-7]]
           .map(([x1,z1,x2,z2], i) => ({ id: id + '-wall-' + i, x1,z1,x2,z2,height:2.4,thickness:.1 })),
@@ -86,8 +86,8 @@ export async function rightDragFlow(browser, baseUrl) {
     assert.ok(zoomed.distance < rotated.distance);
     close(zoomed.axis, moved.axis, 'wheel zoom around translated center');
     await page.evaluate(async () => {
-      const { selectEntity } = await import('/js/editor.js');
-      selectEntity((await import('/js/scene.js')).entities.get('a-sofa'));
+      const { selectEntity } = await import('/js/editor/editor.js');
+      selectEntity((await import('/js/renderer/scene/scene.js')).entities.get('a-sofa'));
     });
     await page.locator('.selection-frame-box').waitFor({ state: 'visible' });
     const box = await page.locator('.selection-frame-box').boundingBox();
@@ -121,7 +121,7 @@ export async function rightDragFlow(browser, baseUrl) {
         // Drawing opens plan by default. Switch after choosing the tool so
         // the 3D assertions exercise the perspective camera, too.
         await page.evaluate(async view => {
-          const { setViewMode, fitCameraToLayout } = await import('/js/view.js');
+          const { setViewMode, fitCameraToLayout } = await import('/js/renderer/camera/view.js');
           setViewMode(view, { instant: true, silent: true });
           fitCameraToLayout();
         }, view);
@@ -161,7 +161,7 @@ export async function rightDragFlow(browser, baseUrl) {
         if (tool === 'wall') assert.equal(ended.wall, null, 'stationary right click still ends wall drawing');
       }
     }
-    await page.evaluate(async () => (await import('/js/editor.js')).setTool('furniture'));
+    await page.evaluate(async () => (await import('/js/editor/editor.js')).setTool('furniture'));
     await page.locator('#edit-toolbar').click({ button: 'right', position: { x: 8, y: 8 } });
     assert.equal((await read()).tool, 'select', 'right-click outside the canvas also cancels the active tool');
     await page.locator('#editor-floor-menu summary').click();
@@ -169,10 +169,10 @@ export async function rightDragFlow(browser, baseUrl) {
     await settle();
     close((await read()).axis, start.axis, 'floor switch clears editor pan');
     const selection = await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { entities } = await import('/js/scene.js');
-      const { selectEntity, setEditMode } = await import('/js/editor.js');
-      const { setCanvasLayer } = await import('/js/canvas-layers.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { entities } = await import('/js/renderer/scene/scene.js');
+      const { selectEntity, setEditMode } = await import('/js/editor/editor.js');
+      const { setCanvasLayer } = await import('/js/editor/canvas-layers.js');
       const wall = [...entities.values()].find(entity => entity.userData.kind === 'wall');
       setCanvasLayer('structure', { locked: true });
       selectEntity(wall);

@@ -1,11 +1,11 @@
 /** Offline tests for the custom sensor icon field and glyph mapping. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { glyphs, SENSOR_ICON_CATALOG, SENSOR_ICON_KEYS } from '../js/glyph-paths.js';
-import { defaultSensorIconKey, deviceGlyph, suggestSensorIcon } from '../js/device-glyphs.js';
-import { validateDevicePresentation } from '../js/device-presentation.js';
-import { captureDeviceOrganization, restoreDeviceOrganization } from '../js/device-organization.js';
-import { cloneFloorSnapshot } from '../js/floor-data.js';
+import { glyphs, SENSOR_ICON_CATALOG, SENSOR_ICON_KEYS } from '../js/core/glyph-paths.js';
+import { defaultSensorIconKey, deviceGlyph, suggestSensorIcon } from '../js/ui/controls/device-glyphs.js';
+import { validateDevicePresentation } from '../js/domain/devices/device-presentation.js';
+import { captureDeviceOrganization, restoreDeviceOrganization } from '../js/domain/devices/device-organization.js';
+import { cloneFloorSnapshot } from '../js/domain/layout/floor-data.js';
 
 test('every catalog icon resolves to a real glyph path', () => {
   for (const section of SENSOR_ICON_CATALOG) {

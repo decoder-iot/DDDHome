@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Raycaster, Vector3 } from 'three';
-import { createFloorHeating } from '../js/floor-heating.js';
-import { zoneHeatingState } from '../js/zone-heating.js';
-import { floorShapeGeometry } from '../js/floor-geometry.js';
-import { state } from '../js/state.js';
+import { createFloorHeating } from '../js/renderer/effects/floor-heating.js';
+import { zoneHeatingState } from '../js/domain/areas/zone-heating.js';
+import { floorShapeGeometry } from '../js/renderer/geometry/floor-geometry.js';
+import { state } from '../js/core/state/state.js';
 
 function fixture(t, devices, zones = []) {
   const previous = { devices: state.devices, zones: state.zones, currentMode: state.currentMode, floorBounds: state.floorBounds };

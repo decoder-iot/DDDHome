@@ -32,11 +32,11 @@ async function measure(browser, output, divided) {
     await page.locator('#boot-loader').waitFor({ state: 'hidden' });
     await page.locator('#scene-tags-toggle').click();
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const scene = await import('/js/scene.js');
+      const { state } = await import('/js/core/state/state.js');
+      const scene = await import('/js/renderer/scene/scene.js');
       const { Vector3 } = await import('three');
-      (await import('/js/view.js')).setViewMode('plan', { silent: true });
-      (await import('/js/daylight.js')).applyDaylight(22);
+      (await import('/js/renderer/camera/view.js')).setViewMode('plan', { silent: true });
+      (await import('/js/renderer/lighting/daylight.js')).applyDaylight(22);
       window.ready = ({ on, plan }) => {
         const lamp = scene.deviceLights.get('lamp');
         return !state.viewTweening && scene.camera === (plan ? scene.orthoCamera : scene.perspCamera) && lamp?.visible === on &&
@@ -69,24 +69,24 @@ async function measure(browser, output, divided) {
     };
     const off = await capture(false);
     await page.evaluate(async () => {
-      (await import('/js/device-state.js')).updateDevice('lamp', { on: true, brightness: 100 }, { save: false });
+      (await import('/js/core/state/device-state.js')).updateDevice('lamp', { on: true, brightness: 100 }, { save: false });
     });
     const on = await capture(true);
-    await page.evaluate(async () => (await import('/js/view.js')).setViewMode('3d', { silent: true }));
+    await page.evaluate(async () => (await import('/js/renderer/camera/view.js')).setViewMode('3d', { silent: true }));
     await page.waitForFunction(() => window.ready({ on: true, plan: false }));
     await page.locator('.stage.without-markers #labels').waitFor({ state: 'attached' });
     await page.screenshot({ path: join(output, divided ? 'wall-3d.png' : 'open-3d.png') });
     if (divided) {
-      await page.evaluate(async () => (await import('/js/view.js')).setViewMode('plan', { silent: true }));
+      await page.evaluate(async () => (await import('/js/renderer/camera/view.js')).setViewMode('plan', { silent: true }));
       const move = x => page.evaluate(async x => {
-        (await import('/js/device-state.js')).updateDevice('lamp', { x }, { save: false });
+        (await import('/js/core/state/device-state.js')).updateDevice('lamp', { x }, { save: false });
       }, x);
       await move(.65);
       const moved = await capture(true, 'moved');
       assert.ok(moved.right - off.right > 10 && moved.left - off.left < 2, 'moving the lamp reverses the shadow');
       await move(-.65);
       await page.evaluate(async () => {
-        const { createDoor, rebuildOpeningsFor } = await import('/js/entities.js');
+        const { createDoor, rebuildOpeningsFor } = await import('/js/renderer/scene/entities.js');
         rebuildOpeningsFor(createDoor(0, 0, -Math.PI / 2, { wallId: 'wall-4', width: 1, height: 2 }));
       });
       const doorway = await capture(true, 'doorway');

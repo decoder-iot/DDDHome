@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { assignLabelTargets, createLabelGlide, stepLabelMotion } from "../js/label-motion.js";
+import { assignLabelTargets, createLabelGlide, stepLabelMotion } from "../js/ui/labels/label-motion.js";
 
 const slots = [{ x: 60, y: 74 }, { x: 60, y: 124 }, { x: 182, y: 74 }];
 const previous = new Map(slots.map((slot, i) => [String(i), stepLabelMotion(null, slot, 0)]));

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { hidePanel, openExclusivePanel, showPanel } from "../js/utils.js";
+import { hidePanel, openExclusivePanel, showPanel } from "../js/ui/utils.js";
 
 const panelIds = ["control-panel", "edit-panel", "zone-panel", "catalog-panel", "device-catalog-panel", "settings-panel", "new-floor-panel", "shortcuts-panel"];
 const panels = new Map(panelIds.map((id) => {

@@ -7,8 +7,8 @@ export async function furniturePlacementFlow(browser, baseUrl) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const info = () => page.evaluate(async () => {
-    const { scene, entities, camera, canvas } = await import('/js/scene.js');
-    const { state } = await import('/js/state.js');
+    const { scene, entities, camera, canvas } = await import('/js/renderer/scene/scene.js');
+    const { state } = await import('/js/core/state/state.js');
     const ghost = scene.getObjectByName('furniture-placement-preview');
     const point = state.selected?.position.clone().project(camera);
     const rect = canvas.getBoundingClientRect();
@@ -20,12 +20,12 @@ export async function furniturePlacementFlow(browser, baseUrl) {
   try {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden' });
-    await page.evaluate(async () => { window.placementScene = await import('/js/scene.js'); });
+    await page.evaluate(async () => { window.placementScene = await import('/js/renderer/scene/scene.js'); });
     await page.locator('#btn-edit-toggle').click();
     for (const mode of ['plan', '3d']) {
       await page.evaluate(async mode => {
-        (await import('/js/editor.js')).setTool('furniture');
-        (await import('/js/view.js')).setViewMode(mode, { instant: true, fit: true, silent: true });
+        (await import('/js/editor/editor.js')).setTool('furniture');
+        (await import('/js/renderer/camera/view.js')).setViewMode(mode, { instant: true, fit: true, silent: true });
       }, mode);
       const before = await info();
       await page.locator('.catalog-item').filter({ hasText: /^餐边柜$/ }).click();
@@ -44,11 +44,11 @@ export async function furniturePlacementFlow(browser, baseUrl) {
       await mkdir('tmp/furniture-placement', { recursive: true });
       await page.screenshot({ path: `tmp/furniture-placement/${mode}.png` });
 
-      await page.evaluate(async () => (await import('/js/editor.js')).setTool('furniture'));
+      await page.evaluate(async () => (await import('/js/editor/editor.js')).setTool('furniture'));
       const item = page.locator('.catalog-item').filter({ hasText: /^餐边柜$/ });
       const box = await item.boundingBox();
       const drop = { x: 540, y: 550 };
-      const target = await page.evaluate(async p => (await import('/js/placement-space.js')).pointPlacement(p.x, p.y, { height: 0 }), drop);
+      const target = await page.evaluate(async p => (await import('/js/editor/placement/placement-space.js')).pointPlacement(p.x, p.y, { height: 0 }), drop);
       assert.ok(target);
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();

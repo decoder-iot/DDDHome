@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { testApplication } from './server-test-helpers.mjs';
-import { areaAt, areaCenter, areaFillOverrides, areaNameBox, assignDeviceArea, containsPoint, validAreaBoundary } from '../js/areas.js';
-import { layoutContentCount } from '../js/storage.js';
+import { areaAt, areaCenter, areaFillOverrides, areaNameBox, assignDeviceArea, containsPoint, validAreaBoundary } from '../js/domain/areas/areas.js';
+import { layoutContentCount } from '../js/integrations/storage/storage.js';
 
 const rect = (x1, z1, x2, z2) => [{x:x1,z:z1},{x:x2,z:z1},{x:x2,z:z2},{x:x1,z:z2}];
 
@@ -23,7 +23,7 @@ test('area fill accepts hex and whole transparency percentages; defaults stay im
 
 async function fills(page, floor = 'studio') {
   return page.evaluate(async floor => {
-    const { zonesGroup } = await import('/js/scene.js');
+    const { zonesGroup } = await import('/js/renderer/scene/scene.js');
     return zonesGroup.children.filter(item => item.userData.kind === 'zone' && item.userData.floorId === floor).map(item => [
       item.material.color.getHexString(), item.material.opacity,
     ]);
@@ -48,7 +48,7 @@ async function areaHighlights(page) {
 
 async function alarm(page, state) {
   await page.evaluate(async state => {
-    const { ha } = await import('/js/devices-panel.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     ha.ready = true;
     ha.status = 'connected';
     const entity_id = 'binary_sensor.mock_door';
@@ -191,7 +191,7 @@ test('floor lettering, custom fills, security, cross-area moves, history and SQL
     await page.goto(app.base);
     await waitReady();
     await page.evaluate(async () => {
-      window.areasTest = {state:(await import('/js/state.js')).state,scene:await import('/js/scene.js'),view:await import('/js/view.js')};
+      window.areasTest = {state:(await import('/js/core/state/state.js')).state,scene:await import('/js/renderer/scene/scene.js'),view:await import('/js/renderer/camera/view.js')};
     });
     await click('#btn-edit-toggle');
     await click('#btn-view-plan');
@@ -339,14 +339,14 @@ test('floor lettering, custom fills, security, cross-area moves, history and SQL
     await click('#btn-edit-toggle');
     // A second floor can have the same area ID without inheriting its style or its alarm.
     await page.evaluate(async () => {
-      const floors = await import('/js/floors.js');
+      const floors = await import('/js/features/floors/floors.js');
       const layout = floors.serializeLayout();
       layout.floors = layout.floors.slice(0, 1);
       layout.activeFloorId = layout.floors[0].id;
       const { floorBounds, zones } = layout.floors[0];
       layout.floors.push({id:'upstairs', name:'2F', floorBounds, zones:[{id:'living',name:'楼上',points:zones[0].points}]});
       floors.applyLayout(layout);
-      window.areasTest = {state:(await import('/js/state.js')).state, scene:await import('/js/scene.js')};
+      window.areasTest = {state:(await import('/js/core/state/state.js')).state, scene:await import('/js/renderer/scene/scene.js')};
     });
     await click('[data-mode=security]');
     await click('#floor-switcher .all-btn');

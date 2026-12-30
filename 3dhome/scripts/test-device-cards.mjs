@@ -39,8 +39,8 @@ const models = [
 
 async function seed(page) {
   await page.evaluate(async ({ devices, models }) => {
-    const { ha } = await import('/js/devices-panel.js');
-    const { applyLayout } = await import('/js/floors.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
+    const { applyLayout } = await import('/js/features/floors/floors.js');
     window.cardCalls = [];
     ha.callService = async (domain, service, data, target) => {
       window.cardCalls.push({ service: domain + '.' + service, entity: target.entity_id, data });
@@ -92,7 +92,7 @@ async function exercise(t, browser, width, height, touch) {
   const click = selector => touch ? page.locator(selector).tap() : page.locator(selector).click();
   const calls = () => page.evaluate(() => window.cardCalls);
   const publishEntity = (id, state, attributes) => page.evaluate(async ([id, state, attributes]) => {
-    const { ha } = await import('/js/devices-panel.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     const event = { entity_id: id, state, attributes };
     ha.states.set(id, event);
     for (const listener of ha.listeners) listener(id, event);
@@ -109,8 +109,8 @@ async function exercise(t, browser, width, height, touch) {
     if (width >= 1024) {
       const id = (furniture ? 'model:m' : 'd') + index;
       const layer = await page.evaluate(async id => {
-        const { currentDeviceRecords } = await import('/js/device-runtime.js');
-        const { devicePreviewLayer } = await import('/js/device-organization.js');
+        const { currentDeviceRecords } = await import('/js/devices/device-runtime.js');
+        const { devicePreviewLayer } = await import('/js/domain/devices/device-organization.js');
         return devicePreviewLayer(currentDeviceRecords().find(d => d.id === id));
       }, id);
       if (type === 'climate' || type === 'wallAc') assert.equal(layer, 'env');
@@ -124,9 +124,9 @@ async function exercise(t, browser, width, height, touch) {
       // on narrow screens without a list or relying on label hit order.
       await page.evaluate(async ({ index, furniture }) => {
         if (furniture) {
-          const { entities } = await import('/js/scene.js');
-          (await import('/js/furniture-controls.js')).openFurnitureControls(entities.get('m' + index));
-        } else (await import('/js/devices-panel.js')).openPanel('d' + index);
+          const { entities } = await import('/js/renderer/scene/scene.js');
+          (await import('/js/furniture/furniture-controls.js')).openFurnitureControls(entities.get('m' + index));
+        } else (await import('/js/devices/devices-panel.js')).openPanel('d' + index);
       }, { index, furniture });
     }
     await page.locator('#panel-dock.device-card-open').waitFor({ state: 'visible' });
@@ -169,7 +169,7 @@ async function exercise(t, browser, width, height, touch) {
   await capture('lit');
   assert.equal(await page.innerText('#brightness-val'), '50%');
   assert.deepEqual(await page.evaluate(async () => {
-    const { on, brightness, kelvin } = (await import('/js/state.js')).state.devices[0];
+    const { on, brightness, kelvin } = (await import('/js/core/state/state.js')).state.devices[0];
     return { on, brightness, kelvin };
   }), { on: true, brightness: 50, kelvin: 2700 });
   assert.deepEqual(await calls(), []);
@@ -206,7 +206,7 @@ async function exercise(t, browser, width, height, touch) {
     if (i === 5) {
       assert.match(await page.innerText('#sensor-value'), /23\.5/);
       await page.evaluate(async id => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         const event = { ...ha.getState(id), state: '24.2' };
         ha.states.set(id, event);
         for (const listener of ha.listeners) listener(id, event);
@@ -239,7 +239,7 @@ async function exercise(t, browser, width, height, touch) {
   await open(1, true);
   const beforeFan = await calls();
   await click('#furniture-fan-power');
-  assert.equal(await page.evaluate(async () => (await import('/js/scene.js')).entities.get('m1').userData.running), true);
+  assert.equal(await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.get('m1').userData.running), true);
   assert.deepEqual(await calls(), beforeFan);
   await close('#furniture-control-close');
   await open(2, true);
@@ -370,9 +370,9 @@ async function exercise(t, browser, width, height, touch) {
     await click('#btn-edit-toggle');
     await page.waitForFunction(() => document.body.classList.contains('edit-mode'));
     const blocked = await page.evaluate(async () => {
-      const devices = await import('/js/devices-panel.js');
-      const furniture = await import('/js/furniture-controls.js');
-      const { entities } = await import('/js/scene.js');
+      const devices = await import('/js/devices/devices-panel.js');
+      const furniture = await import('/js/furniture/furniture-controls.js');
+      const { entities } = await import('/js/renderer/scene/scene.js');
       devices.openPanel('d0');
       return [devices.toggleDevicePower('d1'), await devices.activateDeviceScene('d7'), furniture.openFurnitureControls(entities.get('m0'))];
     });

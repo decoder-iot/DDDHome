@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { floorPlanPdf } from './ai-fixtures.mjs';
-import { imagePayload, loadFloorPlanFile } from '../js/ai-image.js';
+import { imagePayload, loadFloorPlanFile } from '../js/features/ai-modeling/ai-image.js';
 
 // No large pixel buffers: model a compressed image over the gateway limit.
 const bigPreview = { width: 2400, height: 2000, toDataURL: () => 'data:image/png;base64,' + 'a'.repeat(12 * 1024 * 1024) };
@@ -23,7 +23,7 @@ try {
     const { origin: host, pathname } = new URL(route.request().url());
     if (host !== origin) return route.abort();
     if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<input type="file">' });
-    if (!/^\/(js\/ai-[\w-]+\.js|node_modules\/pdfjs-dist\/[\w./-]+)$/.test(pathname)) return route.abort();
+    if (!/^\/(js\/features\/ai-modeling\/ai-[\w-]+\.js|node_modules\/pdfjs-dist\/[\w./-]+)$/.test(pathname)) return route.abort();
     return route.fulfill({ path: fileURLToPath(new URL('..' + pathname, import.meta.url)) });
   });
   await page.goto(origin);
@@ -32,7 +32,7 @@ try {
     // Local measurements only. Do not upload the file, create screenshots or persist its bytes.
     await page.locator('input').setInputFiles(sample.slice('--local-image='.length));
     console.log(await page.evaluate(async () => {
-      const { loadFloorPlanFile, imagePayload } = await import('./js/ai-image.js');
+      const { loadFloorPlanFile, imagePayload } = await import('./js/features/ai-modeling/ai-image.js');
       const documentFile = await loadFloorPlanFile(document.querySelector('input').files[0]);
       try {
         const canvas = await documentFile.page(1), full = await documentFile.page(1, { autoCrop: false });
@@ -42,7 +42,7 @@ try {
     }));
   }
   const result = await page.evaluate(async pdfBase64 => {
-    const { loadFloorPlanFile, cropFloorPlan, rotateFloorPlan, imagePayload, canvasFromImage } = await import('./js/ai-image.js');
+    const { loadFloorPlanFile, cropFloorPlan, rotateFloorPlan, imagePayload, canvasFromImage } = await import('./js/features/ai-modeling/ai-image.js');
     const size = canvas => [canvas.width, canvas.height];
     const canvas = document.createElement('canvas'); canvas.width = 4800; canvas.height = 3200;
     const c = canvas.getContext('2d');

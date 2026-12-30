@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { deviceCapabilities, canControlDevice, extraService, isDeviceBindingCompatible } from '../js/device-capabilities.js';
-import { applyHaStateToDevice, applyHaEventToDevices } from '../js/ha-client.js';
-import { parseFiniteInput, createEntityTransaction } from '../js/edit-history.js';
+import { deviceCapabilities, canControlDevice, extraService, isDeviceBindingCompatible } from '../js/domain/devices/device-capabilities.js';
+import { applyHaStateToDevice, applyHaEventToDevices } from '../js/integrations/home-assistant/ha-client.js';
+import { parseFiniteInput, createEntityTransaction } from '../js/core/history/edit-history.js';
 
 const dev = { id: 'light', entityId: 'light.demo', type: 'light', on: true, brightness: 70 };
 assert.equal(deviceCapabilities(dev, { attributes: { supported_color_modes: ['onoff'] } }).brightness, false);

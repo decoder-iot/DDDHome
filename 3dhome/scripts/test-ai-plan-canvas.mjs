@@ -1,8 +1,8 @@
 /** Pure SVG/CTM interaction tests. No browser, application scene, user files or HA. */
 import assert from 'node:assert/strict';
-import { createPlanCanvas } from '../js/ai-plan-canvas.js';
-import { renderAiInspector } from '../js/ai-inspector.js';
-import { frontAngle, frontOffset, widthAlongZ } from '../js/furniture-facing.js';
+import { createPlanCanvas } from '../js/features/ai-modeling/ai-plan-canvas.js';
+import { renderAiInspector } from '../js/features/ai-modeling/ai-inspector.js';
+import { frontAngle, frontOffset, widthAlongZ } from '../js/domain/furniture/furniture-facing.js';
 
 class Element {
   constructor(tag) { this.tagName = tag; this.attributes = {}; this.dataset = {}; this.children = []; this.style = {}; }

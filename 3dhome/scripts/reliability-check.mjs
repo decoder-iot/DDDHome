@@ -34,7 +34,7 @@ export async function reliabilityFlow(browser, baseUrl) {
     await page.locator('#boot-retry').click();
     await ready();
     assert.equal(writes, 0, 'reading the empty database does not save the demo scene');
-    const save = () => page.evaluate(async () => (await import('/js/floors.js')).saveLayout());
+    const save = () => page.evaluate(async () => (await import('/js/features/floors/floors.js')).saveLayout());
     const saveState = () => page.locator('#autosave-indicator').getAttribute('data-save-state');
     await save();
     assert.equal(await saveState(), 'error');
@@ -49,11 +49,11 @@ export async function reliabilityFlow(browser, baseUrl) {
 
     failWrite = true;
     const passiveWrites = writes;
-    await page.evaluate(async () => (await import('/js/floors.js')).silentSave());
+    await page.evaluate(async () => (await import('/js/features/floors/floors.js')).silentSave());
     assert.equal(writes, passiveWrites, 'preview without edits skips writes even when the server is down');
     await page.locator('#btn-edit-toggle').tap();
     await page.evaluate(async () => {
-      const floors = await import('/js/floors.js');
+      const floors = await import('/js/features/floors/floors.js');
       floors.renameCurrentFloor('待重试修改');
       await floors.silentSave({ onlyChanges: true });
     });
@@ -74,7 +74,7 @@ export async function reliabilityFlow(browser, baseUrl) {
     await noStorage();
     await page.reload();
     await ready();
-    assert.equal(await page.evaluate(async () => (await import('/js/floors.js')).serializeLayout().floors[0].name), '另一页更新');
+    assert.equal(await page.evaluate(async () => (await import('/js/features/floors/floors.js')).serializeLayout().floors[0].name), '另一页更新');
     await save();
     assert.equal(await saveState(), 'server', 'reloading acknowledges the current revision');
     await noStorage();
@@ -98,7 +98,7 @@ export async function reliabilityFlow(browser, baseUrl) {
     await noStorage();
     failWrite = true;
     await page.locator('#btn-edit-toggle').tap();
-    await page.evaluate(async () => (await import('/js/floors.js')).renameCurrentFloor('退出时保存'));
+    await page.evaluate(async () => (await import('/js/features/floors/floors.js')).renameCurrentFloor('退出时保存'));
     await page.locator('#btn-edit-toggle').tap();
     await page.locator('#toast-container .toast-msg').filter({ hasText: '未确认写入 SQLite' }).waitFor({ state: 'visible' });
     failWrite = false;
@@ -109,14 +109,14 @@ export async function reliabilityFlow(browser, baseUrl) {
     await page.locator('#device-catalog-list [data-device-type=light][data-model-id=none] .device-keyboard-place:visible').tap();
     await page.locator('#control-panel').waitFor({ state: 'visible' });
     const originalName = await page.locator('#device-name').inputValue();
-    const deviceId = await page.evaluate(async () => (await import('/js/state.js')).state.selectedDeviceId);
+    const deviceId = await page.evaluate(async () => (await import('/js/core/state/state.js')).state.selectedDeviceId);
     await page.locator('#device-name').fill('已提交的设备名称');
     await page.locator('#device-name').press('Tab');
     await page.locator('#device-name').fill('');
     await page.locator('#device-name').press('Tab');
     assert.equal(await page.locator('#device-name-error').count(), 1);
     await page.locator('#btn-undo').tap();
-    assert.equal(await page.evaluate(async id => (await import('/js/state.js')).state.devices.find(dev => dev.id === id).name, deviceId), originalName);
+    assert.equal(await page.evaluate(async id => (await import('/js/core/state/state.js')).state.devices.find(dev => dev.id === id).name, deviceId), originalName);
     assert.equal(await page.locator('#device-name').inputValue(), originalName, 'history replay resets invalid device drafts to the restored model');
     assert.equal(await page.locator('#device-name-error').count(), 0);
     assert.equal(await page.locator('#device-name').getAttribute('aria-invalid'), 'false');
@@ -126,8 +126,8 @@ export async function reliabilityFlow(browser, baseUrl) {
     await page.locator('#device-name').fill('HA 更新期间的草稿');
     const beforeCaret = await page.locator('#device-name').evaluate(input => input.selectionStart);
     await page.evaluate(async id => {
-      const { ha } = await import('/js/devices-panel.js');
-      const { state } = await import('/js/state.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
+      const { state } = await import('/js/core/state/state.js');
       const device = state.devices.find(dev => dev.id === id);
       device.entityId = 'light.reliability_fixture';
       ha.ready = true;
@@ -147,18 +147,18 @@ export async function reliabilityFlow(browser, baseUrl) {
       el.dispatchEvent(new Event('change', { bubbles: true }));
     });
     assert.deepEqual(await page.evaluate(async id => {
-      const device = (await import('/js/state.js')).state.devices.find(dev => dev.id === id);
+      const device = (await import('/js/core/state/state.js')).state.devices.find(dev => dev.id === id);
       return { type: device.type, binding: device.entityId };
     }, deviceId), { type: 'fan', binding: null }, 'incompatible type changes unbind in the same edit transaction');
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       const remote = { entity_id: 'light.reliability_fixture', state: 'on', attributes: { brightness: 204 } };
       ha.states.set(remote.entity_id, remote);
       for (const listener of ha.listeners) listener(remote.entity_id, remote);
     });
     await page.locator('#btn-undo').tap();
     assert.deepEqual(await page.evaluate(async id => {
-      const device = (await import('/js/state.js')).state.devices.find(dev => dev.id === id);
+      const device = (await import('/js/core/state/state.js')).state.devices.find(dev => dev.id === id);
       return { type: device.type, binding: device.entityId, brightness: device.brightness };
     }, deviceId), { type: 'light', binding: 'light.reliability_fixture', brightness: 80 }, 'undo restores type/binding and reads the latest HA state');
     assert.equal(await page.locator('#device-type').inputValue(), 'light');
@@ -166,9 +166,9 @@ export async function reliabilityFlow(browser, baseUrl) {
     assert.equal(await page.locator('#entity-select').inputValue(), '');
 
     const controls = await page.evaluate(async id => {
-      const { ha, controlDevice } = await import('/js/devices-panel.js');
-      const { state } = await import('/js/state.js');
-      const { setEditMode } = await import('/js/editor.js');
+      const { ha, controlDevice } = await import('/js/devices/devices-panel.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { setEditMode } = await import('/js/editor/editor.js');
       const device = state.devices.find(dev => dev.id === id);
       device.entityId = 'light.reliability_fixture'; // Simulate a legacy incompatible binding.
       const originalSend = ha.send;

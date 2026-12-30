@@ -14,14 +14,14 @@ export async function referenceVisualFlow(browser, baseUrl) {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     const lightId = await page.evaluate(async () => {
-      const { loadDefaultLayout } = await import('/js/floors.js');
-      const { state } = await import('/js/state.js');
-      const { refreshDeviceViews } = await import('/js/device-state.js');
+      const { loadDefaultLayout } = await import('/js/features/floors/floors.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
       loadDefaultLayout(true);
       for (const device of state.devices) { device.entityId = null; if (device.type === 'light') { device.on = false; device.brightness = 0; device.kelvin = 2700; } }
-      (await import('/js/workspace-ui.js')).syncWorkspaceLayout();
-      (await import('/js/view.js')).fitCameraToLayout();
-      (await import('/js/daylight.js')).applyDaylight(14);
+      (await import('/js/ui/workspace-ui.js')).syncWorkspaceLayout();
+      (await import('/js/renderer/camera/view.js')).fitCameraToLayout();
+      (await import('/js/renderer/lighting/daylight.js')).applyDaylight(14);
       refreshDeviceViews({ rebuildLabels: true });
       return state.devices.find(device => device.type === 'light' && device.room === '客厅').id;
     });
@@ -32,13 +32,13 @@ export async function referenceVisualFlow(browser, baseUrl) {
     await page.waitForTimeout(500);
     assert.equal(await page.locator('#home-panel-group').isVisible(), false, 'model is the default operation surface');
     await shot('day');
-    await page.evaluate(async () => (await import('/js/daylight.js')).applyDaylight(22));
-    const collectionId = await page.evaluate(async id => (await import('/js/state.js')).state.devices.find(device => device.id === id).collectionId, lightId);
+    await page.evaluate(async () => (await import('/js/renderer/lighting/daylight.js')).applyDaylight(22));
+    const collectionId = await page.evaluate(async id => (await import('/js/core/state/state.js')).state.devices.find(device => device.id === id).collectionId, lightId);
     assert.ok(collectionId, 'demo living-room lights belong to an explicit collection');
     await page.locator(`.device-label[data-id="${collectionId}"]`).click();
     await page.waitForTimeout(600);
     await page.evaluate(async () => {
-      const { renderer, renderFrame } = await import('/js/scene.js');
+      const { renderer, renderFrame } = await import('/js/renderer/scene/scene.js');
       renderFrame(true);
       const gl = renderer.getContext();
       const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
@@ -48,14 +48,14 @@ export async function referenceVisualFlow(browser, baseUrl) {
     await shot('lights-off');
     await page.locator(`.device-label.expanded-light[data-id="${lightId}"]`).click();
     const intensities = await page.evaluate(async id => {
-      const { deviceLights } = await import('/js/scene.js');
+      const { deviceLights } = await import('/js/renderer/scene/scene.js');
       const out = [];
       for (let i = 0; i < 30; i++) { await new Promise(requestAnimationFrame); out.push(deviceLights.get(id)?.intensity || 0); }
       return out;
     }, lightId);
     assert.ok(intensities.some(value => value > 0 && value < 12), 'lamp intensity must transition through intermediate values');
     const measurement = await page.evaluate(async () => {
-      const { renderer, renderFrame, entities, deviceLights } = await import('/js/scene.js');
+      const { renderer, renderFrame, entities, deviceLights } = await import('/js/renderer/scene/scene.js');
       renderFrame(true);
       const gl = renderer.getContext();
       const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
@@ -81,20 +81,20 @@ export async function referenceVisualFlow(browser, baseUrl) {
     assert.equal(measurement.activeLights, 1, 'the single enabled lamp has an active light');
     await shot('lights-on');
     await page.evaluate(async id => {
-      const { deviceLights } = await import('/js/scene.js');
-      const { state } = await import('/js/state.js');
+      const { deviceLights } = await import('/js/renderer/scene/scene.js');
+      const { state } = await import('/js/core/state/state.js');
       window.referenceLightIsOff = () => !state.devices.find(device => device.id === id)?.on
         && deviceLights.get(id)?.intensity === 0;
     }, lightId);
     await page.locator(`.device-label.expanded-light[data-id="${lightId}"]`).click();
     await page.waitForFunction(() => window.referenceLightIsOff(), null, { timeout: 5000 });
-    assert.equal(await page.evaluate(async id => (await import('/js/scene.js')).deviceLights.get(id).intensity, lightId), 0);
+    assert.equal(await page.evaluate(async id => (await import('/js/renderer/scene/scene.js')).deviceLights.get(id).intensity, lightId), 0);
     measurement.viewports = [];
     for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(viewport);
       await page.evaluate(async () => {
         const wrap = document.getElementById('canvas-wrap');
-        const { perspCamera } = await import('/js/scene.js');
+        const { perspCamera } = await import('/js/renderer/scene/scene.js');
         let previous = '', stableFrames = 0;
         for (let frame = 0; frame < 120; frame++) {
           await new Promise(requestAnimationFrame);
@@ -107,13 +107,13 @@ export async function referenceVisualFlow(browser, baseUrl) {
         throw new Error('viewport layout and camera projection did not settle');
       });
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js'); state.expandedCollectionId = null;
-        (await import('/js/overlays.js')).rebuildDeviceLabels();
-        (await import('/js/view.js')).fitCameraToLayout();
+        const { state } = await import('/js/core/state/state.js'); state.expandedCollectionId = null;
+        (await import('/js/ui/labels/overlays.js')).rebuildDeviceLabels();
+        (await import('/js/renderer/camera/view.js')).fitCameraToLayout();
       });
       await page.waitForTimeout(600);
       measurement.viewports.push(await page.evaluate(async () => {
-        const { wrap, camera, orbit } = await import('/js/scene.js');
+        const { wrap, camera, orbit } = await import('/js/renderer/scene/scene.js');
         return { width: innerWidth, height: innerHeight, canvasWidth: wrap.clientWidth, canvasHeight: wrap.clientHeight,
           aspect: camera.aspect, radius: camera.position.distanceTo(orbit.target) };
       }));

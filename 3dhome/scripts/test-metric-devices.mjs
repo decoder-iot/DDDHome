@@ -5,9 +5,9 @@ import {
   METRIC_DEVICE_SPECS, airQualityGrade, computeMetricView, currentMonthKey, formatMetricNumber,
   gasSafetyGrade, metricBindingsOf, metricLabelValue, metricSpecFor, monthKeyOf, parseGasEntity,
   primaryEntityId, refreshMetricDevice,
-} from '../js/metric-device.js';
-import { validateDevicePresentation } from '../js/device-presentation.js';
-import { applyHaEventToDevices, getHaDeviceStateVersion } from '../js/ha-client.js';
+} from '../js/domain/devices/metric-device.js';
+import { validateDevicePresentation } from '../js/domain/devices/device-presentation.js';
+import { applyHaEventToDevices, getHaDeviceStateVersion } from '../js/integrations/home-assistant/ha-client.js';
 
 // Example fixtures only — real bindings are chosen per installation.
 const gridEntities = {

@@ -103,8 +103,8 @@ npm run test:ai:e2e
 | `index.html` | 应用入口和 import map |
 | `js/` | Three.js 场景、编辑器、视图、标签、设备和存储模块 |
 | `css/` | 响应式界面和空间标签样式 |
-| `server.mjs` / `server/database.mjs` | Node HTTP、认证、SQLite 保存与恢复 |
-| `server/ai-service.mjs` / `server/ai-geometry.mjs` | AI 网关、任务、几何校验和原子新增楼层 |
+| `server.mjs` / `server/database/database.mjs` | Node HTTP、认证、SQLite 保存与恢复 |
+| `server/ai/ai-service.mjs` / `server/ai/ai-geometry.mjs` | AI 网关、任务、几何校验和原子新增楼层 |
 | `scripts/` | 单元、安全、浏览器和发布检查 |
 | `docs/` | 架构、测试、恢复和发布说明 |
 

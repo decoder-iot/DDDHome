@@ -3,9 +3,9 @@ import { strict as check } from 'node:assert';
 import {
   layoutContentCount, loadLayoutFromSqlite, persistLayout, resolveSavedLayout,
   loadPreferences, savePreference, loadSettingsFromSqlite, saveSettingsToSqlite,
-} from "../js/storage.js";
-import { normalizeModelPalette } from "../js/model-palette.js";
-import { LAYOUT_FORMAT_MESSAGE } from '../js/layout-schema.js';
+} from "../js/integrations/storage/storage.js";
+import { normalizeModelPalette } from "../js/domain/layout/model-palette.js";
+import { LAYOUT_FORMAT_MESSAGE } from '../js/domain/layout/layout-schema.js';
 
 let passed = 0;
 let failed = 0;

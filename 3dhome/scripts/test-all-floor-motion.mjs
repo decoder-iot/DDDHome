@@ -18,10 +18,10 @@ test('All and single floors share one continuous camera, deck and model transiti
     await page.goto(base);
     await page.locator('#boot-loader').waitFor({ state: 'hidden' });
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { fitCameraToLayout } = await import('/js/view.js');
-      const { camera, orbit, home, floorsGroup, requestRender, deviceLights } = await import('/js/scene.js');
-      const { applyLayout, getPreviewFloorStack, isFloorSceneReady } = await import('/js/floors.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { fitCameraToLayout } = await import('/js/renderer/camera/view.js');
+      const { camera, orbit, home, floorsGroup, requestRender, deviceLights } = await import('/js/renderer/scene/scene.js');
+      const { applyLayout, getPreviewFloorStack, isFloorSceneReady } = await import('/js/features/floors/floors.js');
       const floor = (id, x, z) => ({ id, name: id, floorHeight: 3.2,
         floorBounds: { minX: x - 4, maxX: x + 4, minZ: z - 3, maxZ: z + 3 },
         devices: [{ id: 'lamp', name: id + ' lamp', layerId: 'lighting', type: 'light',
@@ -133,9 +133,9 @@ test('All and single floors share one continuous camera, deck and model transiti
     // Ask for plan before the selected floor has taken over the camera.
     // Only the settled pose may be saved as the floor's return view.
     const handoff = await page.evaluate(async () => {
-      const scene = await import('/js/scene.js');
-      const { state } = await import('/js/state.js');
-      const { getPreviewFloorStack, isFloorSceneReady } = await import('/js/floors.js');
+      const scene = await import('/js/renderer/scene/scene.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { getPreviewFloorStack, isFloorSceneReady } = await import('/js/features/floors/floors.js');
       const frame = () => new Promise(requestAnimationFrame);
       document.querySelector('#floor-switcher [data-floor-id="middle"]').click();
       let captured = null;

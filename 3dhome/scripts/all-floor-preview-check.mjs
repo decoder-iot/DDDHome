@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-import { buildAllFloorDevices } from '../js/all-floor-devices.js';
+import { buildAllFloorDevices } from '../js/features/floors/all-floor-devices.js';
 
 export async function allFloorPreviewFlow(browser, baseUrl) {
   const source = [{ id: 'f:1', devices: [{ id: 'same', y: 0, collectionId: 'group' }], deviceCollections: [{ id: 'group', y: 0 }] },
@@ -48,9 +48,9 @@ export async function allFloorPreviewFlow(browser, baseUrl) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const floors = await import('/js/floors.js');
-        const scene = await import('/js/scene.js');
+        const { state } = await import('/js/core/state/state.js');
+        const floors = await import('/js/features/floors/floors.js');
+        const scene = await import('/js/renderer/scene/scene.js');
         window.allPreviewTest = { state, floors, scene };
         const devices = ['lighting', 'curtains', 'security', 'env', 'devices'].map((layerId, i) => ({
           id: 'shared-' + i, layerId, type: ['light', 'cover', 'binary_sensor', 'sensor', 'switch'][i],
@@ -149,7 +149,7 @@ export async function allFloorPreviewFlow(browser, baseUrl) {
       assert.equal(display.stored, display.before, 'All display and gestures do not alter floor snapshots');
       assert.equal(new Set(display.lightHeights).size, 2, 'lights illuminate both elevations');
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         const { state } = window.allPreviewTest;
         state.floorsStore[0].devices[0].entityId = 'light.mock_all';
         ha.states.set('light.mock_all', { entity_id: 'light.mock_all', state: 'off', attributes: { brightness: 0 } });
@@ -162,7 +162,7 @@ export async function allFloorPreviewFlow(browser, baseUrl) {
       await page.evaluate(async () => {
         const { state } = window.allPreviewTest;
         state.floorsStore[0].devices[0].entityId = null;
-        (await import('/js/overlays.js')).rebuildDeviceLabels();
+        (await import('/js/ui/labels/overlays.js')).rebuildDeviceLabels();
       });
       await page.screenshot({ path: path.join(screenshots, `all-${viewport.width}x${viewport.height}.png`) });
       await clickEditor(page, '#mode-tabs [data-mode="devices"]');

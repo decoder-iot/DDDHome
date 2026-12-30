@@ -31,11 +31,11 @@ test('wall frame, T junction, furniture drag, snap switches and toolbar duplicat
     await click('#btn-edit-toggle');
     await click('#btn-view-plan');
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { entities, camera, canvas } = await import('/js/scene.js');
-      const { selectEntity, deselect } = await import('/js/editor.js');
-      const { captureCurrentFloorData, isFloorSceneReady } = await import('/js/floors.js');
-      const { localModelBounds } = await import('/js/anchored-transform.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { entities, camera, canvas } = await import('/js/renderer/scene/scene.js');
+      const { selectEntity, deselect } = await import('/js/editor/editor.js');
+      const { captureCurrentFloorData, isFloorSceneReady } = await import('/js/features/floors/floors.js');
+      const { localModelBounds } = await import('/js/editor/transform/anchored-transform.js');
       window.magnets = { state, entities, camera, canvas, selectEntity, deselect, captureCurrentFloorData, isFloorSceneReady, localModelBounds };
     });
     await page.waitForFunction(() => !magnets.state.viewTweening && magnets.isFloorSceneReady() && magnets.camera.isOrthographicCamera);

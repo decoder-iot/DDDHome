@@ -1,7 +1,7 @@
-import { createFloorTransaction, swapFloorTransaction } from "../js/edit-history.js";
+import { createFloorTransaction, swapFloorTransaction } from "../js/core/history/edit-history.js";
 import assert from 'node:assert/strict';
-import { findClosedLoops } from "../js/draw-geom.js";
-import { clearUndo, historyState, performRedo, performUndo, pushUndo, setUndoApplier } from "../js/undo.js";
+import { findClosedLoops } from "../js/domain/layout/draw-geom.js";
+import { clearUndo, historyState, performRedo, performUndo, pushUndo, setUndoApplier } from "../js/core/history/undo.js";
 
 const before = {
   walls: [{ id: "existing", x1: 0, z1: -2, x2: 0, z2: 2 }],

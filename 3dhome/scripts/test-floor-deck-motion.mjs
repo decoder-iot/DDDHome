@@ -17,10 +17,10 @@ test('floor slides stay on the right while the room deck fades between floors', 
   await page.goto(base);
   await page.locator('#boot-loader').waitFor({ state: 'hidden' });
   await page.evaluate(async () => {
-    const { applyLayout, isFloorSceneReady } = await import('/js/floors.js');
-    const { fitCameraToLayout } = await import('/js/view.js');
-    const { state } = await import('/js/state.js');
-    const { camera, orbit, home, floorsGroup, deviceLights } = await import('/js/scene.js');
+    const { applyLayout, isFloorSceneReady } = await import('/js/features/floors/floors.js');
+    const { fitCameraToLayout } = await import('/js/renderer/camera/view.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { camera, orbit, home, floorsGroup, deviceLights } = await import('/js/renderer/scene/scene.js');
     const floor = (id, name, x, z) => ({ id, name, floorBounds: { minX: x - 4, maxX: x + 4, minZ: z - 3, maxZ: z + 3 },
       furniture: id === 'empty' ? [] : [{ id: 'curtain', name: name + '窗帘', type: 'curtain', x, z, openness: .5 }],
       devices: id === 'empty' ? [] : [{ id: id + '-lamp', name: name + '灯', type: 'light', layerId: 'lighting',

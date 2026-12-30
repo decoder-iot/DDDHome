@@ -14,9 +14,9 @@ async function boot(page) {
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   await page.evaluate(async bindings => {
-    const { state } = await import('/js/state.js');
-    const { ha, openPanel, devicePowerTask } = await import('/js/devices-panel.js');
-    const floors = await import('/js/floors.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { ha, openPanel, devicePowerTask } = await import('/js/devices/devices-panel.js');
+    const floors = await import('/js/features/floors/floors.js');
     const calls = [];
     window.qa = { state, openPanel, devicePowerTask, floors, calls };
     ha.callService = async (domain, service, _data, target) => {

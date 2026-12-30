@@ -10,14 +10,14 @@ async function checkPosition(page, id, expectedHeight) {
   await button.waitFor();
   const delta = await button.evaluate(async (el, expectedHeight) => {
     const THREE = await import('three');
-    const { camera, wrap } = await import('/js/scene.js');
-    const { state } = await import('/js/state.js');
-    const { getDeviceModel } = await import('/js/device-models.js');
+    const { camera, wrap } = await import('/js/renderer/scene/scene.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { getDeviceModel } = await import('/js/devices/device-models.js');
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const group = el.dataset.kind === 'collection';
     const item = (group ? state.deviceCollections : state.devices).find(d => d.id === el.dataset.id);
     const manual = expectedHeight === 'manual';
-    const preview = (await import('/js/device-drag.js')).getDeviceDragPreview({ kind: el.dataset.kind, id: item.id });
+    const preview = (await import('/js/editor/transform/device-drag.js')).getDeviceDragPreview({ kind: el.dataset.kind, id: item.id });
     const pin = new THREE.Vector3(preview?.x ?? item.x, item.y, preview?.z ?? item.z);
     if (!group && item.modelId) {
       const box = new THREE.Box3().setFromObject(getDeviceModel(item.id));
@@ -59,7 +59,7 @@ async function checkPosition(page, id, expectedHeight) {
       }
       // The physical pin no longer identifies the caption plane. Check the
       // uncluttered world anchor when the caption itself has to move.
-      const { currentLabelItems } = await import('/js/overlays.js');
+      const { currentLabelItems } = await import('/js/ui/labels/overlays.js');
       const source = currentLabelItems().find(d => d.id === item.id);
       const p = new THREE.Vector3(source.x, source.y, source.z).project(camera);
       return { edit: state.editMode, dx: (p.x - anchor.x) * rect.width / 2, dy: (p.y - anchor.y) * rect.height / 2 };
@@ -164,7 +164,7 @@ test('device and collection labels follow floor height in edit and preview; manu
   assert.equal(await height.inputValue(), '1.9');
   await checkPosition(page, 'pair', floorHeight);
   await page.click('#labels .cluster.expanded');
-  assert.deepEqual(await page.evaluate(async () => (await import('/js/floor-height-ui.js')).applyCurrentFloorHeight(3.2)), { changed: true });
+  assert.deepEqual(await page.evaluate(async () => (await import('/js/editor/inspector/floor-height-ui.js')).applyCurrentFloorHeight(3.2)), { changed: true });
   for (const edit of [true, false]) {
     if (!edit) await page.click('#btn-edit-toggle');
     assert.equal(await page.locator('body.edit-mode').count(), Number(edit));

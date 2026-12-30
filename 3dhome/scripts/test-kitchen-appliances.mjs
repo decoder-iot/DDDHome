@@ -3,11 +3,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { Box3, Group, Raycaster, Vector3 } from 'three';
-import { FURNITURE_DEVICE_DOMAINS, furnitureModel, supportsPowerFeedback } from '../js/defaults.js';
-import { modelWorkspace } from '../js/editor-categories.js';
-import { frontOffset } from '../js/furniture-facing.js';
-import { buildFurnitureParts } from '../js/furniture-geometry.js';
-import { createPowerIndicator } from '../js/power-feedback.js';
+import { FURNITURE_DEVICE_DOMAINS, furnitureModel, supportsPowerFeedback } from '../js/domain/furniture/defaults.js';
+import { modelWorkspace } from '../js/editor/editor-categories.js';
+import { frontOffset } from '../js/domain/furniture/furniture-facing.js';
+import { buildFurnitureParts } from '../js/furniture/furniture-geometry.js';
+import { createPowerIndicator } from '../js/renderer/effects/power-feedback.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 const models = [
@@ -25,8 +25,8 @@ async function savePng(name, data) {
 async function closeup(page) {
   const image = await page.evaluate(async () => {
     const { PerspectiveCamera } = await import('three');
-    const { applyLayout } = await import('/js/floors.js');
-    const { scene, renderer, canvas } = await import('/js/scene.js');
+    const { applyLayout } = await import('/js/features/floors/floors.js');
+    const { scene, renderer, canvas } = await import('/js/renderer/scene/scene.js');
     applyLayout({ version: 5, activeFloorId: 'detail', floors: [{
       id: 'detail', name: '厨电', floorBounds: { minX: -4, maxX: 4, minZ: -3, maxZ: 3 },
       furniture: [
@@ -34,7 +34,7 @@ async function closeup(page) {
         { id: 'wash', type: 'dishwasherWhite', x: .39, y: 0, z: 0 },
       ],
     }] });
-    (await import('/js/daylight.js')).applyDaylight(13);
+    (await import('/js/renderer/lighting/daylight.js')).applyDaylight(13);
     const camera = new PerspectiveCamera(27, canvas.width / canvas.height, .01, 100);
     camera.position.set(.74, 1.02, 2.54);
     camera.lookAt(0, .39, 0);
@@ -82,12 +82,12 @@ test('厨电目录搜索、拖放、调整、SQLite 重载与 HA 只读电源反
       page.on('pageerror', e => errors.push(e.message));
       await page.exposeFunction('recordWrite', () => writes.push('HA'));
       const press = selector => hasTouch ? page.tap(selector) : page.click(selector);
-      const snapshot = () => page.evaluate(async () => (await import('/js/floors.js')).captureCurrentFloorData().furniture);
+      const snapshot = () => page.evaluate(async () => (await import('/js/features/floors/floors.js')).captureCurrentFloorData().furniture);
       const ready = async () => {
         await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
         await page.evaluate(async () => {
-          const { ha } = await import('/js/devices-panel.js');
-          const { home } = await import('/js/scene.js');
+          const { ha } = await import('/js/devices/devices-panel.js');
+          const { home } = await import('/js/renderer/scene/scene.js');
           ha.send = ha.callService = () => window.recordWrite();
           ha.ready = true;
           ha._setStatus('connected');
@@ -106,7 +106,7 @@ test('厨电目录搜索、拖放、调整、SQLite 重载与 HA 只读电源反
       await ready();
       await press('#btn-edit-toggle');
       await press('#btn-view-plan');
-      await page.waitForFunction(async () => !(await import('/js/view.js')).isViewTweening());
+      await page.waitForFunction(async () => !(await import('/js/renderer/camera/view.js')).isViewTweening());
       const thumbs = new Set();
       for (const { key, queries, height, mount } of models) {
         await press('#editor-workspaces [data-workspace=appliances]');

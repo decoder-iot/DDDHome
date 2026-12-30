@@ -31,13 +31,13 @@ test('dragging unselected canvas models and markers navigates; tap then drag edi
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.click('#btn-edit-toggle');
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { historyState } = await import('/js/undo.js');
-        const { applyLayout } = await import('/js/floors.js');
-        const { setViewMode } = await import('/js/view.js');
-        const { deselect } = await import('/js/editor.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { historyState } = await import('/js/core/history/undo.js');
+        const { applyLayout } = await import('/js/features/floors/floors.js');
+        const { setViewMode } = await import('/js/renderer/camera/view.js');
+        const { deselect } = await import('/js/editor/editor.js');
         const { Box3, Vector3 } = await import('three');
-        const scene = await import('/js/scene.js');
+        const scene = await import('/js/renderer/scene/scene.js');
         window.prepare = ({ layout, view }) => {
           deselect();
           applyLayout({ version: 5, activeFloorId: layout.id, floors: [layout] });

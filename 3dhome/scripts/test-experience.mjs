@@ -12,11 +12,11 @@ export async function runExperienceChecks(browser, baseUrl, stage = 1) {
     await page.goto(baseUrl, { waitUntil: "networkidle" });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     await page.evaluate(async () => {
-      const { loadDefaultLayout } = await import("/js/floors.js");
-      const { fitCameraToLayout } = await import("/js/view.js");
+      const { loadDefaultLayout } = await import("/js/features/floors/floors.js");
+      const { fitCameraToLayout } = await import("/js/renderer/camera/view.js");
       loadDefaultLayout(true);
       fitCameraToLayout();
-      const { perspCamera, wrap, renderer } = await import('/js/scene.js');
+      const { perspCamera, wrap, renderer } = await import('/js/renderer/scene/scene.js');
       window.isExperienceProjectionReady = () => wrap.clientHeight > 0
         && Math.abs(perspCamera.aspect - wrap.clientWidth / wrap.clientHeight) < 0.001
         && Math.abs(renderer.domElement.width / renderer.domElement.height - perspCamera.aspect) < 0.01;
@@ -26,12 +26,12 @@ export async function runExperienceChecks(browser, baseUrl, stage = 1) {
       await page.waitForFunction(() => window.isExperienceProjectionReady());
     }
     const readPose = () => page.evaluate(async () => {
-      const { perspCamera, orbit } = await import("/js/scene.js");
+      const { perspCamera, orbit } = await import("/js/renderer/scene/scene.js");
       return { position: perspCamera.position.toArray(), target: orbit.target.toArray() };
     });
     await page.waitForTimeout(800);
     await page.evaluate(async () => {
-      const { perspCamera, orbit } = await import("/js/scene.js");
+      const { perspCamera, orbit } = await import("/js/renderer/scene/scene.js");
       orbit.target.set(1, 0.3, -1);
       perspCamera.position.set(-8, 12, 10);
       orbit.update();
@@ -46,7 +46,7 @@ export async function runExperienceChecks(browser, baseUrl, stage = 1) {
       assert.ok(after[key].every((value, i) => Math.abs(value - before[key][i]) < 0.01), `view round-trip preserves ${key}`);
     }
     const navigation = await page.evaluate(async () => {
-      const { orbit } = await import("/js/scene.js");
+      const { orbit } = await import("/js/renderer/scene/scene.js");
       return { min: orbit.minPolarAngle, max: orbit.maxPolarAngle, pan: orbit.enablePan };
     });
     assert.ok(navigation.pan);
@@ -80,8 +80,8 @@ export async function runExperienceChecks(browser, baseUrl, stage = 1) {
       await page.locator('#btn-edit-toggle').click();
       for (const count of [1, 12, 30, 60]) {
         await page.evaluate(async (count) => {
-          const { state } = await import('/js/state.js');
-          const { rebuildDeviceLabels } = await import('/js/overlays.js');
+          const { state } = await import('/js/core/state/state.js');
+          const { rebuildDeviceLabels } = await import('/js/ui/labels/overlays.js');
           state.devices = Array.from({ length: count }, (_, i) => ({ id: `dense-${i}`, name: `测试灯 ${String(i).padStart(2, '0')}`, room: '测试房间', type: 'light', layerId: 'lighting', collectionId: null, x: (i % 6) * 0.18, z: Math.floor(i / 6) * 0.18, y: 1.2, on: true, brightness: 60 }));
           state.deviceCollections = [];
           state.expandedCollectionId = null;

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
-import { matchesZoneEntity, zoneBindingText } from '../js/zone-environment.js';
+import { matchesZoneEntity, zoneBindingText } from '../js/domain/areas/zone-environment.js';
 
 test('环境指标不误用电池电量，区分异常浓度与有效零值', () => {
   const battery = { entity_id: 'sensor.humidity_sensor_battery', state: '79', attributes: { unit_of_measurement: '%' } };
@@ -33,7 +33,7 @@ test('区域环境与地暖：筛选、绑定、撤销、保存和离线解绑�
   const open = async online => {
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     await page.evaluate(async online => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       ha.send = ha.callService = () => window.recordCommand();
       if (!online) return;
       const add = (entity_id, state, attributes = {}) => ha.states.set(entity_id, { entity_id, state, attributes });
@@ -62,7 +62,7 @@ test('区域环境与地暖：筛选、绑定、撤销、保存和离线解绑�
   const sensors = { temperature: 'sensor.room', humidity: 'sensor.humidity', pm25: 'sensor.pm25', co2: 'sensor.co2' };
   const bindings = { ...sensors, floorHeating: 'climate.floor' };
   const readings = { temperature: '24.5℃', humidity: '43%', pm25: '12µg/m³', co2: '620ppm', floorHeating: '供暖中' };
-  const environment = () => page.evaluate(async () => (await import('/js/state.js')).state.zones[0].environment);
+  const environment = () => page.evaluate(async () => (await import('/js/core/state/state.js')).state.zones[0].environment);
   const dialog = page.locator('.entity-picker-dialog[open]');
   const options = () => dialog.locator('.entity-picker-option').evaluateAll(rows => rows.map(row => row.dataset.entityId).sort());
   await page.goto('/');
@@ -159,8 +159,8 @@ test('区域读数实时更新但不着色，不影响地暖与安防报警', as
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
   await page.evaluate(async () => {
-    const { ha } = await import('/js/devices-panel.js');
-    const { home, zonesGroup } = await import('/js/scene.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
+    const { home, zonesGroup } = await import('/js/renderer/scene/scene.js');
     window.updateZoneState = (entity_id, state, attributes = {}) => {
       const previous = ha.states.get(entity_id);
       const next = { entity_id, state, attributes: { ...previous?.attributes, ...attributes } };

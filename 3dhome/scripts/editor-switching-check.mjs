@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { createPlan4F } from '../js/plan-4f.js';
+import { createPlan4F } from '../js/features/floors/plan-4f.js';
 
 function fixture() {
   const floor = { ...createPlan4F('study'), name: '4F' };
@@ -74,11 +74,11 @@ export async function editorSwitchingFlow(browser, baseUrl) {
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await click('#btn-edit-toggle');
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { historyState } = await import('/js/undo.js');
-        const { ha } = await import('/js/devices-panel.js');
-        const { isViewTweening } = await import('/js/view.js');
-        const { isFloorSceneReady } = await import('/js/floors.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { historyState } = await import('/js/core/history/undo.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
+        const { isViewTweening } = await import('/js/renderer/camera/view.js');
+        const { isFloorSceneReady } = await import('/js/features/floors/floors.js');
         const calls = [];
         ha.callService = async (...args) => calls.push(args);
         window.switchingReady = () => !isViewTweening() && isFloorSceneReady();

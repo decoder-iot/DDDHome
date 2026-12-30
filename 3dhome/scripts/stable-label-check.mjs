@@ -28,10 +28,10 @@ export async function stableLabelFlow(browser, baseUrl) {
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
         const THREE = await import('three');
-        const { state } = await import('/js/state.js');
-        const { camera } = await import('/js/scene.js');
-        const { defaultWallHeight } = await import('/js/floor-height.js');
-        const { refreshDeviceViews } = await import('/js/device-state.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { camera } = await import('/js/renderer/scene/scene.js');
+        const { defaultWallHeight } = await import('/js/domain/layout/floor-height.js');
+        const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
         const ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2(0, 0.1), camera);
         const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -defaultWallHeight(state)), new THREE.Vector3());
@@ -56,11 +56,11 @@ export async function stableLabelFlow(browser, baseUrl) {
       // must remain fixed even when the entire member cloud shifts at an edge.
       const result = await page.evaluate(async () => {
         const THREE = await import('three');
-        const { state } = await import('/js/state.js');
-        const { camera, orbit, wrap, requestRender } = await import('/js/scene.js');
-        const { defaultWallHeight } = await import('/js/floor-height.js');
-        const { projectLabels } = await import('/js/overlays.js');
-        const { refreshDeviceViews } = await import('/js/device-state.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { camera, orbit, wrap, requestRender } = await import('/js/renderer/scene/scene.js');
+        const { defaultWallHeight } = await import('/js/domain/layout/floor-height.js');
+        const { projectLabels } = await import('/js/ui/labels/overlays.js');
+        const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
         const originalTarget = orbit.target.clone();
         const originalOffset = camera.position.clone().sub(originalTarget);
         const nodes = new Map([...document.querySelectorAll('.expanded-light')].map(el => [el.dataset.id, el]));

@@ -40,9 +40,9 @@ test('preview keeps the translated vertical axis fixed through rotation and zoom
     await page.locator('#boot-loader').waitFor({ state: 'hidden' });
     await page.evaluate(async () => {
       const THREE = await import('three');
-      const scene = await import('/js/scene.js');
-      const view = await import('/js/view.js');
-      const floors = await import('/js/floors.js');
+      const scene = await import('/js/renderer/scene/scene.js');
+      const view = await import('/js/renderer/camera/view.js');
+      const floors = await import('/js/features/floors/floors.js');
       const floor = (id, x, z) => ({ id, name: id,
         floorBounds: { minX: x - 4, maxX: x + 4, minZ: z - 3, maxZ: z + 3 },
         furniture: [{ id: id + '-fan', type: 'fan', x: x + 2, z, entityId: 'fan.synthetic' }],
@@ -107,7 +107,7 @@ test('preview keeps the translated vertical axis fixed through rotation and zoom
     close(zoomed, moved, 'zoom locks to translated center');
     await drag(false);
     close(await read(page), moved, 'yaw after zoom');
-    await page.evaluate(async () => (await import('/js/devices-panel.js')).openPanel('A-lamp'));
+    await page.evaluate(async () => (await import('/js/devices/devices-panel.js')).openPanel('A-lamp'));
     await page.locator('#device-card-dialog').waitFor({ state: 'visible' });
     await settle(page);
     close(await read(page), moved, 'opening a control card preserves the composition');
@@ -146,8 +146,8 @@ test('preview keeps the translated vertical axis fixed through rotation and zoom
       close(await read(page), moved, 'closing the overlay preserves the composition');
     }
     await page.evaluate(async () => {
-      const { entities } = await import('/js/scene.js');
-      (await import('/js/model-focus.js')).selectPreviewModel(entities.get('A-fan'), { focusCamera: true });
+      const { entities } = await import('/js/renderer/scene/scene.js');
+      (await import('/js/editor/selection/model-focus.js')).selectPreviewModel(entities.get('A-fan'), { focusCamera: true });
     });
     await settle(page);
     await page.locator('#model-focus-return').click();

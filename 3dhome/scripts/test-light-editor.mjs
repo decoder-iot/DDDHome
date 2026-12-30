@@ -23,10 +23,10 @@ async function checkLine(line, vertical) {
   await line.waitFor();
   const result = await line.evaluate(async (el, vertical) => {
     const { Vector3 } = await import('three');
-    const { camera, wrap } = await import('/js/scene.js');
-    const { state } = await import('/js/state.js');
-    const { LABEL_GROUND } = await import('/js/label-placement.js');
-    const { getDeviceDragPreview } = await import('/js/device-drag.js');
+    const { camera, wrap } = await import('/js/renderer/scene/scene.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { LABEL_GROUND } = await import('/js/ui/labels/label-placement.js');
+    const { getDeviceDragPreview } = await import('/js/editor/transform/device-drag.js');
     // Selecting a member may recreate guides while the modules load.
     if (!el.isConnected) {
       const target = el.id === 'light-drop-guide' ? '#light-drop-guide' : el.dataset.labelId ? '.label-guide' : '.device-label-leader';
@@ -104,12 +104,12 @@ test('3D 灯具：点选灯泡后拖动、按需落点与合集灯位引线', as
         await page.mouse.down();
         await page.mouse.move(end.x, end.y, { steps: 5 });
       }
-      await page.waitForFunction(async () => !!(await import('/js/device-drag.js')).getDeviceDragPreview({ kind: 'device', id: 'desk' }));
+      await page.waitForFunction(async () => !!(await import('/js/editor/transform/device-drag.js')).getDeviceDragPreview({ kind: 'device', id: 'desk' }));
       await checkLine(guide, true);
       await checkLine(stem, false);
       if (touch) await finger('touchEnd');
       else await page.mouse.up();
-      const moved = await page.evaluate(async () => (await import('/js/state.js')).state.devices.find(d => d.id === 'desk'));
+      const moved = await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices.find(d => d.id === 'desk'));
       assert.ok(Math.hypot(moved.x - floor.devices[0].x, moved.z - floor.devices[0].z) > .1);
       assert.equal(moved.y, light.y, 'moving the upper handle preserves installation height');
 
@@ -124,7 +124,7 @@ test('3D 灯具：点选灯泡后拖动、按需落点与合集灯位引线', as
       await press('#labels .cluster[data-id=pair]');
       await press('#btn-view-plan');
       await page.waitForFunction(async () => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         return state.viewMode === 'plan' && !state.viewTweening;
       });
       assert.deepEqual(await visibleMarkers(), ['desk', 'left', 'right', 'strip']);

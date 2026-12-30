@@ -33,9 +33,9 @@ test('scene deck shares camera motion, isolates per-floor actions and preserves 
   await page.locator('#boot-loader').waitFor({ state: 'hidden' });
   await page.locator('#room-deck').waitFor();
   await page.evaluate(async () => {
-    const { ha } = await import('/js/devices-panel.js');
-    window.appState = (await import('/js/state.js')).state;
-    window.floors = await import('/js/floors.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
+    window.appState = (await import('/js/core/state/state.js')).state;
+    window.floors = await import('/js/features/floors/floors.js');
     window.calls = [];
     ha.ready = true;
     ha._setStatus('connected');
@@ -50,7 +50,7 @@ test('scene deck shares camera motion, isolates per-floor actions and preserves 
 
   const openAndTrack = async selector => {
     const frames = await page.evaluate(async selector => {
-      const { orbit, camera } = await import('/js/scene.js');
+      const { orbit, camera } = await import('/js/renderer/scene/scene.js');
       const drawer = document.getElementById('scene-deck');
       const read = () => ({
         x: (orbit.target.clone().project(camera).x + 1) * innerWidth / 2,
@@ -113,7 +113,7 @@ test('scene deck shares camera motion, isolates per-floor actions and preserves 
   await page.waitForFunction(allReady);
   // Simulate a same-ID legacy tag only in the transient All preview.
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     state.floorsStore.find(f => f.id === 'b').sceneTags[0].id = 'night-a';
   });
   const callout = id => '.floor-callout[data-floor-id="' + id + '"]';
@@ -135,7 +135,7 @@ test('scene deck shares camera motion, isolates per-floor actions and preserves 
   ]);
   assert.ok(await page.evaluate(allReady));
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     state.floorsStore.find(f => f.id === 'b').sceneTags[0].id = 'night-b';
   });
   await page.locator('#floor-switcher [data-floor-id="a"]').click();
@@ -155,8 +155,8 @@ test('two-column scene controls fit the demo in 3D, plan and All', async t => {
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden' });
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
-    const { ha } = await import('/js/devices-panel.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     ha.ready = true;
     ha._setStatus('connected');
     state.sceneTags = ['清晨唤醒', '温馨回家', '客厅观影', '阅读时光', '晚安', '全屋离家'].map((name, i) => {
@@ -166,7 +166,7 @@ test('two-column scene controls fit the demo in 3D, plan and All', async t => {
     });
     window.startFloor = state.activeFloorId;
     window.cameraX = async () => {
-      const { camera, orbit } = await import('/js/scene.js');
+      const { camera, orbit } = await import('/js/renderer/scene/scene.js');
       return orbit.target.clone().project(camera).x;
     };
   });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createSceneTagRunner, reorderSceneTags, reorderSceneGroup, sceneAreaGroups, sceneTagUnavailable, sceneTagName } from '../js/floor-scene-logic.js';
+import { createSceneTagRunner, reorderSceneTags, reorderSceneGroup, sceneAreaGroups, sceneTagUnavailable, sceneTagName } from '../js/features/scenes/floor-scene-logic.js';
 
 const states = new Map([
   ['scene.evening', { state: 'unknown' }], ['script.sleep', { state: 'off' }],

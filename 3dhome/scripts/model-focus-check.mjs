@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 async function checkSelection(page, mode, id, close) {
   const { x, y, before } = await page.evaluate(async id => {
     const THREE = await import('three');
-    const { camera, canvas, entities } = await import('/js/scene.js');
+    const { camera, canvas, entities } = await import('/js/renderer/scene/scene.js');
     const root = entities.get(id);
     // Aim at the fabric rather than the gap between the two curtain panels.
     const box = new THREE.Box3().setFromObject(root.getObjectByName('curtainLeft') || root);
@@ -36,14 +36,14 @@ async function checkSelection(page, mode, id, close) {
   await dialog.locator(close).waitFor({ state: 'visible', timeout: 5000 });
   await unchanged();
   const scan = await page.evaluate(async () => {
-    const { getSelectionScanState, tickSelectionScan } = await import('/js/selection-scan.js');
+    const { getSelectionScanState, tickSelectionScan } = await import('/js/editor/selection/selection-scan.js');
     return { id: getSelectionScanState().id, moving: tickSelectionScan() };
   });
   assert.deepEqual(scan, { id, moving: false }, 'bound model has a static highlight');
   await dialog.locator(close).click();
   await dialog.waitFor({ state: 'hidden' });
   await unchanged();
-  assert.equal(await page.evaluate(async () => (await import('/js/selection-scan.js')).getSelectionScanState().active),
+  assert.equal(await page.evaluate(async () => (await import('/js/editor/selection/selection-scan.js')).getSelectionScanState().active),
     false, 'closing the card clears the highlight');
 }
 
@@ -57,10 +57,10 @@ export async function modelFocusFlow(browser, baseUrl) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden' });
       await page.evaluate(async () => {
-        const { applyLayout } = await import('/js/floors.js');
-        const { state } = await import('/js/state.js');
-        const scene = await import('/js/scene.js');
-        const { ha } = await import('/js/devices-panel.js');
+        const { applyLayout } = await import('/js/features/floors/floors.js');
+        const { state } = await import('/js/core/state/state.js');
+        const scene = await import('/js/renderer/scene/scene.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         ha.status = 'connected'; ha.ready = true;
         ha.states.set('cover.focus', { entity_id: 'cover.focus', state: 'closed', attributes: { supported_features: 15, current_position: 0 } });
         ha.states.set('light.focus', { entity_id: 'light.focus', state: 'off', attributes: { supported_color_modes: ['onoff'] } });
@@ -79,8 +79,8 @@ export async function modelFocusFlow(browser, baseUrl) {
       });
       for (const mode of ['plan', '3d']) {
         await page.evaluate(async mode => {
-          (await import('/js/view.js')).setViewMode(mode, { instant: true, fit: true, forceFit: true, silent: true });
-          const { camera, orbit, requestRender } = await import('/js/scene.js');
+          (await import('/js/renderer/camera/view.js')).setViewMode(mode, { instant: true, fit: true, forceFit: true, silent: true });
+          const { camera, orbit, requestRender } = await import('/js/renderer/scene/scene.js');
           // Deliberately use a non-default pose so a silent reset also fails.
           if (mode === 'plan') camera.up.set(.3, 0, -1).normalize();
           else orbit._pan(16, 8);
@@ -95,7 +95,7 @@ export async function modelFocusFlow(browser, baseUrl) {
         await checkSelection(page, mode, 'lamp', '#panel-close');
       }
       const curtains=await page.evaluate(async()=>{
-        const f=await import('/js/furniture.js');const {scene}=await import('/js/scene.js');
+        const f=await import('/js/furniture/furniture.js');const {scene}=await import('/js/renderer/scene/scene.js');
         const model=f.buildFurnitureParts('curtain');scene.add(model);
         f.setCurtainOpenness(model,0);f.animateCurtainOpenness(model,1);
         f.tickFurnitureAnimations(0.65); const early=-model.getObjectByName('curtainLeft').position.z/0.702;

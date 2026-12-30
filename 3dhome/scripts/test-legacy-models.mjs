@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
-import { buildFurnitureParts } from '../js/furniture-geometry.js';
-import { FURNITURE_CATALOG, furnitureBaseType } from '../js/defaults.js';
-import { deviceModel, deviceInstallationRange, validateDevicePresentation } from '../js/device-presentation.js';
+import { buildFurnitureParts } from '../js/furniture/furniture-geometry.js';
+import { FURNITURE_CATALOG, furnitureBaseType } from '../js/domain/furniture/defaults.js';
+import { deviceModel, deviceInstallationRange, validateDevicePresentation } from '../js/domain/devices/device-presentation.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 test('retired models use the corresponding white geometry and installation bounds', () => {
@@ -59,8 +59,8 @@ test('legacy layout: white inspector and scene, unchanged saved IDs, transforms 
   const ready = () => page.locator('#boot-loader').waitFor({ state: 'hidden' });
   const check = async () => {
     const snapshot = await page.evaluate(async () => {
-      const { captureCurrentFloorData } = await import('/js/floors.js');
-      const { getDeviceModel } = await import('/js/device-models.js');
+      const { captureCurrentFloorData } = await import('/js/features/floors/floors.js');
+      const { getDeviceModel } = await import('/js/devices/device-models.js');
       const { furniture, devices } = captureCurrentFloorData();
       return { furniture, devices, mounted: devices.map(d => getDeviceModel(d.id)?.userData.modelId ?? null) };
     });
@@ -73,11 +73,11 @@ test('legacy layout: white inspector and scene, unchanged saved IDs, transforms 
   await check();
   await page.click('#btn-edit-toggle');
   await page.evaluate(async () => {
-    const { entities } = await import('/js/scene.js');
-    (await import('/js/editor.js')).selectEntity(entities.get('ac'));
+    const { entities } = await import('/js/renderer/scene/scene.js');
+    (await import('/js/editor/editor.js')).selectEntity(entities.get('ac'));
   });
   assert.deepEqual(await page.locator('#ep-model-display option').allTextContents(), ['基础白模壁挂空调', '无模型']);
-  await page.evaluate(async () => (await import('/js/devices-panel.js')).openPanel('lamp'));
+  await page.evaluate(async () => (await import('/js/devices/devices-panel.js')).openPanel('lamp'));
   assert.equal(await page.inputValue('#device-model'), 'pendant-light-white');
   await Promise.all([
     page.waitForResponse(r => r.url().endsWith('/api/layout') && r.request().method() === 'PUT' && r.ok()),

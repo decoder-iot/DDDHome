@@ -20,7 +20,7 @@ export async function zoneSelectionFlow(browser, baseUrl) {
   page.on('pageerror', error => errors.push(error.message));
   const point = coords => page.evaluate(async ({ x, y = 0, z }) => {
     const THREE = await import('three');
-    const { camera, canvas } = await import('/js/scene.js');
+    const { camera, canvas } = await import('/js/renderer/scene/scene.js');
     const v = new THREE.Vector3(x, y, z).project(camera);
     const rect = canvas.getBoundingClientRect();
     return { x: rect.x + (v.x + 1) * rect.width / 2, y: rect.y + (1 - v.y) * rect.height / 2 };
@@ -32,39 +32,39 @@ export async function zoneSelectionFlow(browser, baseUrl) {
     else await page.mouse.click(p.x, p.y);
   };
   const selection = () => page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     return { id: state.selected?.userData.id, zone: state.selectedZoneId };
   });
   const layer = value => page.evaluate(async value => {
-    const editor = await import('/js/editor.js');
+    const editor = await import('/js/editor/editor.js');
     editor.setEditorLayer(value); editor.setTool('select'); editor.deselect();
     // Opening properties may pan an occluded selection. Frame the fixture again
     // before testing the next object's independent picking priority.
-    (await import('/js/view.js')).fitCameraToLayout();
+    (await import('/js/renderer/camera/view.js')).fitCameraToLayout();
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }, value);
   const emitSwitch = state => page.evaluate(async state => {
-    const { ha } = await import('/js/devices-panel.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     const previous = ha.states.get('switch.security_fixture');
     const next = { ...previous, state };
     ha.states.set(next.entity_id, next);
     for (const fn of ha.listeners) fn(next.entity_id, next, previous);
   }, state);
   const hot = () => page.evaluate(async () => {
-    const { zonesGroup } = await import('/js/scene.js');
+    const { zonesGroup } = await import('/js/renderer/scene/scene.js');
     return zonesGroup.children.find(child => child.userData.kind === 'zone-edge' && child.userData.zoneId === 'zone-area')?.userData.occupied;
   });
   try {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       ha.status = 'connected'; ha.ready = true;
       ha.states.set('switch.security_fixture', { entity_id: 'switch.security_fixture', state: 'off', attributes: { friendly_name: 'Security switch' } });
       for (const fn of ha.listeners) fn(null, null, null, { full: true });
     });
     await page.locator('#btn-edit-toggle').click();
-    await page.evaluate(async () => (await import('/js/view.js')).setViewMode('plan', { instant: true, silent: true }));
+    await page.evaluate(async () => (await import('/js/renderer/camera/view.js')).setViewMode('plan', { instant: true, silent: true }));
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     for (const mode of ['layout', 'security']) {
       await layer(mode);
@@ -82,7 +82,7 @@ export async function zoneSelectionFlow(browser, baseUrl) {
       assert.equal((await selection()).zone, 'zone-area', `double-click in the polygon opens zone properties in ${mode}`);
       await page.locator('#zone-panel-close').click();
     }
-    await page.evaluate(async () => (await import('/js/view.js')).setViewMode('3d', { instant: true, silent: true }));
+    await page.evaluate(async () => (await import('/js/renderer/camera/view.js')).setViewMode('3d', { instant: true, silent: true }));
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await click({ x: 0.5, z: 0.6 }, true);
     await page.locator('#zone-panel').waitFor({ state: 'visible' });
@@ -97,17 +97,17 @@ export async function zoneSelectionFlow(browser, baseUrl) {
     assert.equal(await hot(), true, 'a switch HA event activates the area without a separately placed device');
     await emitSwitch('off');
     assert.equal(await hot(), false, 'a switch HA event clears the area');
-    assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.devices.length), 0, 'zone binding never creates a device');
+    assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices.length), 0, 'zone binding never creates a device');
     await page.screenshot({ path: join(output, 'zone-switch-binding.png') });
     await page.locator('#zone-panel-close').click();
     await page.locator('#btn-undo').click();
-    assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.zones[0].entityId || ''), '');
+    assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.zones[0].entityId || ''), '');
     await page.locator('#btn-redo').click();
-    assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.zones[0].entityId), 'switch.security_fixture');
+    assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.zones[0].entityId), 'switch.security_fixture');
     await page.locator('#btn-save').click();
     await page.reload({ waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
-    assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.zones[0].entityId), 'switch.security_fixture', 'switch binding survives reload');
+    assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.zones[0].entityId), 'switch.security_fixture', 'switch binding survives reload');
     assert.deepEqual(errors, []);
     console.log(`Zone selection ${viewport.width}x${viewport.height}: plan/3D polygon double-click, furniture/wall priority, switch state without devices, history/reload passed; screenshots: ${output}`);
   } finally { await context.close(); }

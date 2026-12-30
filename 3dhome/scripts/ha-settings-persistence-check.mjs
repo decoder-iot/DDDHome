@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { LayoutStore } from '../server/database.mjs';
+import { LayoutStore } from '../server/database/database.mjs';
 
 export async function haSettingsPersistenceFlow(browser, baseUrl) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -37,7 +37,7 @@ export async function haSettingsPersistenceFlow(browser, baseUrl) {
     await page.locator('#mode-tabs #btn-edit-toggle').click();
     await page.locator('#editor-bottom-actions #btn-settings').waitFor({ state: 'visible' });
     // Catalog callers can still open the settings dialog directly in the editor.
-    await page.evaluate(async () => (await import('/js/utils.js')).openExclusivePanel('settings-panel'));
+    await page.evaluate(async () => (await import('/js/ui/utils.js')).openExclusivePanel('settings-panel'));
     await page.locator('#editor-settings-dialog').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#ha-url').inputValue(), fixture.haUrl);
     assert.equal(await page.locator('#ha-token').evaluate((input, expected) => input.value === expected, fixture.token), true,
@@ -79,7 +79,7 @@ export async function haSettingsPersistenceFlow(browser, baseUrl) {
     assert.equal(store.loadSettings().autoConnect, false);
     store.saveSettings({ ...fixture, autoConnect: true });
     const draft = await page.evaluate(async () => {
-      const panel = await import('/js/devices-panel.js');
+      const panel = await import('/js/devices/devices-panel.js');
       const loading = panel.hydrateSettingsFromSqlite();
       const input = document.getElementById('ha-url');
       input.value = 'http://draft.example.invalid';

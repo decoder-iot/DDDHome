@@ -9,8 +9,8 @@ import { newSQLiteContext } from './sqlite-browser-fixture.mjs';
 // Leave one lamp away from the coincident anchors. These are unrelated devices,
 // not a saved collection, and none has a Home Assistant binding.
 async function installLights() {
-  const { applyLayout } = await import('/js/floors.js');
-  const { setViewMode } = await import('/js/view.js');
+  const { applyLayout } = await import('/js/features/floors/floors.js');
+  const { setViewMode } = await import('/js/renderer/camera/view.js');
   const devices = Array.from({ length: 9 }, (_, i) => ({
     id: i ? 'dense-' + i : 'separate', type: 'light', layerId: 'lighting',
     name: i ? '过道吸顶灯 ' + i : '客厅吸顶灯', x: i ? 0 : -2.4, y: 1.2, z: i ? 0 : 1.6,
@@ -26,7 +26,7 @@ async function installLights() {
 
 async function powers(page) {
   return page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     return Object.fromEntries(state.devices.map(d => [d.id, !!d.on]));
   });
 }
@@ -87,9 +87,9 @@ test('iPad Air: dense smart labels separate touch targets without switching devi
       await pile.waitFor({ state: 'visible' });
       for (const [factor, mode] of [[.75, 'icon'], [1.35, 'full'], [1, 'short']]) {
         await page.evaluate(async factor => {
-          const { camera, orbit, requestRender } = await import('/js/scene.js');
-          const { state } = await import('/js/state.js');
-          const { framingDistanceForBounds } = await import('/js/view.js');
+          const { camera, orbit, requestRender } = await import('/js/renderer/scene/scene.js');
+          const { state } = await import('/js/core/state/state.js');
+          const { framingDistanceForBounds } = await import('/js/renderer/camera/view.js');
           const fit = framingDistanceForBounds(state.floorBounds).sph.radius;
           camera.position.sub(orbit.target).setLength(fit / factor).add(orbit.target);
           orbit.update();

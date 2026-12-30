@@ -2,7 +2,7 @@
  * Multi-floor store: committing one floor must not wipe another.
  * Run: node scripts/test-floor-store.mjs
  */
-import { cloneFloorSnapshot, commitFloorIntoStore, shouldCommitSnapshot, snapshotHasContent } from "../js/floor-data.js";
+import { cloneFloorSnapshot, commitFloorIntoStore, shouldCommitSnapshot, snapshotHasContent } from "../js/domain/layout/floor-data.js";
 
 let passed = 0;
 let failed = 0;

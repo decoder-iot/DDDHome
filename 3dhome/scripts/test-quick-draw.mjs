@@ -18,11 +18,11 @@ test('quick draw: drag, chain, cancel, tap and undo on an empty floor', async t 
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     page.setDefaultTimeout(6000);
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const floors = await import('/js/floors.js');
-      const scene = await import('/js/scene.js');
-      const view = await import('/js/view.js');
-      const { historyState } = await import('/js/undo.js');
+      const { state } = await import('/js/core/state/state.js');
+      const floors = await import('/js/features/floors/floors.js');
+      const scene = await import('/js/renderer/scene/scene.js');
+      const view = await import('/js/renderer/camera/view.js');
+      const { historyState } = await import('/js/core/history/undo.js');
       floors.applyLayout({ version: 5, activeFloorId: 'draw', floors: [{
         id: 'draw', name: '空白层', walls: [], floorBounds: { minX: -5, maxX: 5, minZ: -4, maxZ: 4 },
       }] });

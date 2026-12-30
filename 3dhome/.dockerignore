@@ -7,14 +7,14 @@
 !server.mjs
 !server/
 server/**
-!server/*.mjs
+!server/**/*.mjs
 !index.html
 !css/
 css/**
-!css/*.css
+!css/**/*.css
 !js/
 js/**
-!js/*.js
+!js/**/*.js
 **/.env*
 **/*.log*
 **/*.local.*

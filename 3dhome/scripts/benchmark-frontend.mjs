@@ -49,8 +49,8 @@ async function run(browser, index) {
     await page.locator('#room-deck:not([inert])').waitFor();
     assert.match(await page.innerText('#ui-device-count'), /46/);
     await page.evaluate(async () => {
-      window.viewer = await import('/js/scene.js');
-      window.app = (await import('/js/state.js')).state;
+      window.viewer = await import('/js/renderer/scene/scene.js');
+      window.app = (await import('/js/core/state/state.js')).state;
       const { shadow } = viewer.key;
       const update = shadow.updateMatrices.bind(shadow);
       window.shadowPasses = 0;

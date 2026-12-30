@@ -20,8 +20,8 @@ async function boot(page) {
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   await page.evaluate(async relay => {
-    const { state } = await import('/js/state.js');
-    const panel = await import('/js/devices-panel.js');
+    const { state } = await import('/js/core/state/state.js');
+    const panel = await import('/js/devices/devices-panel.js');
     const { ha } = panel;
     const calls = [];
     const dev = id => state.devices.find(d => d.id === id);
@@ -32,8 +32,8 @@ async function boot(page) {
       ha.states.set(id, item);
       for (const listener of ha.listeners) listener(id, item);
     };
-    window.qa = { dev, state, panel, calls, emit, relay, scene: await import('/js/scene.js'),
-      floors: await import('/js/floors.js'), scenes: await import('/js/scenes.js') };
+    window.qa = { dev, state, panel, calls, emit, relay, scene: await import('/js/renderer/scene/scene.js'),
+      floors: await import('/js/features/floors/floors.js'), scenes: await import('/js/features/scenes/scenes.js') };
     ha.send = async msg => {
       if (msg.type !== 'call_service') return [];
       calls.push([msg.domain, msg.service, msg.target.entity_id, msg.service_data]);

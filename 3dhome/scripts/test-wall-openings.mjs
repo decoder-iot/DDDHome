@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
-import { centeredWallOpening } from '../js/wall-openings.js';
+import { centeredWallOpening } from '../js/editor/drawing/wall-openings.js';
 import { testApplication } from './server-test-helpers.mjs';
 
 test('geometry: nearest free opening on the chosen wall, with end clearance', () => {
@@ -113,7 +113,7 @@ async function checkWindowDrag(page, touch, screenshot) {
   await page.evaluate(() => window.fixture.floors.saveLayout());
   await page.reload();
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
-  const saved = await page.evaluate(async () => (await import('/js/floors.js')).captureCurrentFloorData().windows[0]);
+  const saved = await page.evaluate(async () => (await import('/js/features/floors/floors.js')).captureCurrentFloorData().windows[0]);
   assert.equal(saved.sillHeight, 0);
   assert.ok(Math.abs(saved.x - .45) < .03);
 }
@@ -135,13 +135,13 @@ test('wall selection shortcuts and 3D window movement on desktop and tablet', as
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     page.setDefaultTimeout(6000);
     await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const floors = await import('/js/floors.js');
-      const view = await import('/js/view.js');
-      const scene = await import('/js/scene.js');
-      const editor = await import('/js/editor.js');
-      const layers = await import('/js/canvas-layers.js');
-      const undo = await import('/js/undo.js');
+      const { state } = await import('/js/core/state/state.js');
+      const floors = await import('/js/features/floors/floors.js');
+      const view = await import('/js/renderer/camera/view.js');
+      const scene = await import('/js/renderer/scene/scene.js');
+      const editor = await import('/js/editor/editor.js');
+      const layers = await import('/js/editor/canvas-layers.js');
+      const undo = await import('/js/core/history/undo.js');
       floors.applyLayout({ version: 5, activeFloorId: 'test', floors: [{
         id: 'test', name: '演示层', floorBounds: { minX: -4, maxX: 4, minZ: -3, maxZ: 3 },
         walls: [{ id: 'main', x1: -3, z1: 0, x2: 3, z2: 0, height: 2.4, thickness: .1 },

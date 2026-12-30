@@ -18,13 +18,13 @@ export async function deviceDragFlow(browser, baseUrl) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const read = () => page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
-    return { devices: state.devices, groups: state.deviceCollections, history: (await import('/js/undo.js')).historyState() };
+    const { state } = await import('/js/core/state/state.js');
+    return { devices: state.devices, groups: state.deviceCollections, history: (await import('/js/core/history/undo.js')).historyState() };
   });
   // Retain coverage of the optional keyboard placement engine; the catalog's
   // primary Add button now commits immediately and is covered by touch flow.
   const keyboardPlacement = () => page.evaluate(async () => {
-    (await import('/js/device-drag.js')).beginKeyboardPlacement({ source: 'local', type: 'fan', name: '风扇' });
+    (await import('/js/editor/transform/device-drag.js')).beginKeyboardPlacement({ source: 'local', type: 'fan', name: '风扇' });
   });
   const blank = (awayFrom = null) => page.evaluate(awayFrom => {
     const canvas = document.getElementById('scene'), rect = canvas.getBoundingClientRect();
@@ -61,8 +61,8 @@ export async function deviceDragFlow(browser, baseUrl) {
     assert.deepEqual(await read(), before, 'live preview does not mutate saved coordinates or history');
     const check = await page.evaluate(async ({ ref, destination, grab }) => {
       const THREE = await import('three');
-      const { state } = await import('/js/state.js');
-      const { camera, canvas } = await import('/js/scene.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { camera, canvas } = await import('/js/renderer/scene/scene.js');
       const item = (ref.kind === 'collection' ? state.deviceCollections : state.devices).find(item => item.id === ref.id);
       const rect = canvas.getBoundingClientRect();
       const ray = new THREE.Raycaster();
@@ -106,15 +106,15 @@ export async function deviceDragFlow(browser, baseUrl) {
     await page.locator('#device-catalog-filter').selectOption('all');
     await page.evaluate(async point => {
       const THREE = await import('three');
-      const { state } = await import('/js/state.js');
-      const { camera, wrap } = await import('/js/scene.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { camera, wrap } = await import('/js/renderer/scene/scene.js');
       const rect = wrap.getBoundingClientRect();
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2((point.x - rect.x) / rect.width * 2 - 1, 1 - (point.y - rect.y) / rect.height * 2), camera);
       const anchor = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.35), new THREE.Vector3());
       state.devices[0].x = anchor.x;
       state.devices[0].z = anchor.z;
-      (await import('/js/overlays.js')).rebuildDeviceLabels();
+      (await import('/js/ui/labels/overlays.js')).rebuildDeviceLabels();
     }, await blank());
     const start = await read();
     const target = await page.locator('.device-label[data-id="target"]').boundingBox();
@@ -127,10 +127,10 @@ export async function deviceDragFlow(browser, baseUrl) {
     assert.equal(merged.history.undo, start.history.undo + 1, 'add and merge create one history action');
     assert.ok(merged.devices.every(device => device.layerId === 'lighting'), 'catalogue type does not determine layer');
     assert.deepEqual([merged.devices[0].x, merged.devices[0].y, merged.devices[0].z], [start.devices[0].x, 1.2, start.devices[0].z]);
-    await page.evaluate(async () => (await import('/js/undo.js')).performUndo());
+    await page.evaluate(async () => (await import('/js/core/history/undo.js')).performUndo());
     assert.equal((await read()).devices.length, 1);
     assert.equal((await read()).groups.length, 0);
-    await page.evaluate(async () => (await import('/js/undo.js')).performRedo());
+    await page.evaluate(async () => (await import('/js/core/history/undo.js')).performRedo());
     if (await page.locator('#panel-close').isVisible()) await page.locator('#panel-close').click();
     const groupId = merged.groups[0].id;
     await page.locator(`.device-label[data-id="${groupId}"]`).click();
@@ -219,9 +219,9 @@ export async function deviceDragFlow(browser, baseUrl) {
     await clickEditor(page, '[data-tool="select"]');
     await page.evaluate(async () => {
       const THREE = await import('three');
-      const { camera, wrap } = await import('/js/scene.js');
-      const { state } = await import('/js/state.js');
-      const space = (await import('/js/placement-space.js')).visibleEditingRect();
+      const { camera, wrap } = await import('/js/renderer/scene/scene.js');
+      const { state } = await import('/js/core/state/state.js');
+      const space = (await import('/js/editor/placement/placement-space.js')).visibleEditingRect();
       state.selectedDeviceId = null;
       state.selectedCollectionId = null;
       state.expandedCollectionId = null;
@@ -241,8 +241,8 @@ export async function deviceDragFlow(browser, baseUrl) {
         item.x = point.x;
         item.z = point.z;
       }
-      (await import('/js/device-state.js')).refreshDeviceViews({ rebuildLabels: true, save: false });
-      (await import('/js/undo.js')).clearUndo();
+      (await import('/js/core/state/device-state.js')).refreshDeviceViews({ rebuildLabels: true, save: false });
+      (await import('/js/core/history/undo.js')).clearUndo();
     });
     const center = async id => {
       const box = await page.locator(`.device-label[data-id="${id}"]`).boundingBox();
@@ -257,18 +257,18 @@ export async function deviceDragFlow(browser, baseUrl) {
     assert.equal(flatMerged.devices.filter(device => device.collectionId === 'flat-b').length, 4);
     assert.equal(flatMerged.history.undo, 1);
     assert.deepEqual(flatMerged.devices.map(({ x, y, z }) => [x, y, z]), flatStart.devices.map(({ x, y, z }) => [x, y, z]));
-    await page.evaluate(async () => (await import('/js/undo.js')).performUndo());
+    await page.evaluate(async () => (await import('/js/core/history/undo.js')).performUndo());
     assert.deepEqual((await read()).groups, flatStart.groups);
-    await page.evaluate(async () => (await import('/js/undo.js')).performRedo());
+    await page.evaluate(async () => (await import('/js/core/history/undo.js')).performRedo());
     assert.deepEqual((await read()).groups, flatMerged.groups);
-    await page.evaluate(async () => (await import('/js/undo.js')).performUndo());
+    await page.evaluate(async () => (await import('/js/core/history/undo.js')).performUndo());
     await dragTo(page.locator('.device-label[data-id="flat-a"]'), await center('flat-4'));
     const groupToSingle = await read();
     const received = groupToSingle.groups.find(group => group.id !== 'flat-b');
     assert.equal(received.name, 'Flat 4');
     assert.deepEqual([received.x, received.y, received.z], [flatStart.devices[4].x, 1.2, flatStart.devices[4].z]);
     assert.equal(groupToSingle.devices.filter(device => device.collectionId === received.id).length, 3);
-    await page.evaluate(async () => (await import('/js/undo.js')).performUndo());
+    await page.evaluate(async () => (await import('/js/core/history/undo.js')).performUndo());
     await dragTo(page.locator('.device-label[data-id="flat-4"]'), await center('flat-b'));
     assert.equal((await read()).devices.find(device => device.id === 'flat-4').collectionId, 'flat-b', 'independent labels join collapsed collections before focus hides them');
     await page.locator('.device-label[data-id="flat-b"]').click();
@@ -291,8 +291,8 @@ export async function deviceDragFlow(browser, baseUrl) {
     assert.deepEqual(await read(), beforeSameCollectionDrop, 'dropping a member on its own expanded collection is a no-op');
     await page.locator('#btn-edit-toggle').click();
     const saved = await page.evaluate(async () => {
-      const { serializeLayout } = await import('/js/floors.js');
-      const { persistLayout } = await import('/js/storage.js');
+      const { serializeLayout } = await import('/js/features/floors/floors.js');
+      const { persistLayout } = await import('/js/integrations/storage/storage.js');
       const layout = serializeLayout();
       await persistLayout(layout);
       return layout;
@@ -310,15 +310,15 @@ export async function deviceDragFlow(browser, baseUrl) {
     assert.ok(handleId, 'persisted fixture retains a member for endpoint editing');
     await clickEditor(page, '[data-mode="lighting"]');
     await page.evaluate(async id => {
-      const { state } = await import('/js/state.js');
+      const { state } = await import('/js/core/state/state.js');
       state.expandedCollectionId = state.devices.find(device => device.id === id).collectionId;
-      (await import('/js/overlays.js')).rebuildDeviceLabels();
+      (await import('/js/ui/labels/overlays.js')).rebuildDeviceLabels();
     }, handleId);
     const handleStart = await blank();
     await page.evaluate(async ({ id, point }) => {
       const THREE = await import('three');
-      const { camera, canvas } = await import('/js/scene.js');
-      const { state } = await import('/js/state.js');
+      const { camera, canvas } = await import('/js/renderer/scene/scene.js');
+      const { state } = await import('/js/core/state/state.js');
       const device = state.devices.find(device => device.id === id);
       const rect = canvas.getBoundingClientRect();
       const ray = new THREE.Raycaster();
@@ -326,7 +326,7 @@ export async function deviceDragFlow(browser, baseUrl) {
       const world = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(device.y + .15)), new THREE.Vector3());
       device.x = world.x;
       device.z = world.z;
-      (await import('/js/overlays.js')).rebuildDeviceLabels();
+      (await import('/js/ui/labels/overlays.js')).rebuildDeviceLabels();
     }, { id: handleId, point: handleStart });
     const handle = page.locator(`.device-anchor-handle[data-id="${handleId}"]`);
     assert.equal(await page.evaluate(point => document.elementFromPoint(point.x, point.y)?.dataset.id, handleStart), handleId,
@@ -354,21 +354,21 @@ export async function deviceDragFlow(browser, baseUrl) {
       assert.ok(Math.hypot(restoredHandle.x - handleBeforeCancel.x, restoredHandle.y - handleBeforeCancel.y) < 1, 'cancellation restores the original endpoint');
     });
     await page.locator('#btn-view-plan').click();
-    await page.evaluate(async () => { window.dragTestScene = await import('/js/scene.js'); });
+    await page.evaluate(async () => { window.dragTestScene = await import('/js/renderer/scene/scene.js'); });
     await page.waitForFunction(() => window.dragTestScene.camera.isOrthographicCamera === true);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await page.evaluate(async id => {
-      const { state } = await import('/js/state.js');
+      const { state } = await import('/js/core/state/state.js');
       state.devices = [{ ...state.devices.find(device => device.id === id), collectionId: null }];
       state.deviceCollections = [];
       state.expandedCollectionId = null;
-      (await import('/js/overlays.js')).rebuildDeviceLabels();
+      (await import('/js/ui/labels/overlays.js')).rebuildDeviceLabels();
     }, handleId);
     const planStart = await blank();
     await page.evaluate(async ({ id, point }) => {
       const THREE = await import('three');
-      const { camera, canvas } = await import('/js/scene.js');
-      const { state } = await import('/js/state.js');
+      const { camera, canvas } = await import('/js/renderer/scene/scene.js');
+      const { state } = await import('/js/core/state/state.js');
       const device = state.devices.find(device => device.id === id);
       const rect = canvas.getBoundingClientRect();
       const ray = new THREE.Raycaster();
@@ -376,7 +376,7 @@ export async function deviceDragFlow(browser, baseUrl) {
       const world = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(device.y + .15)), new THREE.Vector3());
       device.x = world.x;
       device.z = world.z;
-      (await import('/js/overlays.js')).rebuildDeviceLabels();
+      (await import('/js/ui/labels/overlays.js')).rebuildDeviceLabels();
     }, { id: handleId, point: planStart });
     const beforePlanMove = await read();
     const planDestination = await blank(planStart);

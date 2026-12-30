@@ -36,7 +36,7 @@ test('compact editor captions and group controls stay distinct from preview and 
       const inspector = page.locator('#editor-inspector-toggle');
       const initialInspector = await inspector.getAttribute('aria-expanded');
       const markers = page.locator('.device-placeholder:visible');
-      const lampIds = await page.evaluate(async () => (await import('/js/state.js')).state.devices
+      const lampIds = await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices
         .filter(d => d.type === 'light' && !d.modelId).map(d => d.id));
       assert.ok(lampIds.length > 0);
       const markerIds = () => markers.evaluateAll(nodes => nodes.map(el => el.dataset.id).sort());
@@ -98,7 +98,7 @@ test('compact editor captions and group controls stay distinct from preview and 
 
       await page.click('#btn-view-3d');
       await page.waitForFunction(async () => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         return state.viewMode === '3d' && !state.viewTweening;
       });
       await settle();

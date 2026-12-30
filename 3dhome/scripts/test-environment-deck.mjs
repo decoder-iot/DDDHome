@@ -145,7 +145,7 @@ test('净水器与新风/净化旧模型在环境预览出现，保留合集、�
 
     // Inject mock HA states without firing the connected toast that can cover tabs.
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       window.envCalls = [];
       ha.callService = async (domain, service, data, target) => {
         window.envCalls.push({ service: domain + '.' + service, entity: target.entity_id, data });
@@ -183,7 +183,7 @@ test('净水器与新风/净化旧模型在环境预览出现，保留合集、�
     const visibleTileIds = () => page.locator('#room-deck .room-tile').evaluateAll(nodes =>
       nodes.filter(n => n.getBoundingClientRect().width > 0).map(n => n.dataset.device).sort());
     const labelSummary = () => page.evaluate(async () => {
-      const { currentLabelItems } = await import('/js/overlays.js');
+      const { currentLabelItems } = await import('/js/ui/labels/overlays.js');
       return currentLabelItems().map(item => ({ id: item.deviceId || item.id, kind: item.kind, count: item.count }));
     });
 
@@ -210,7 +210,7 @@ test('净水器与新风/净化旧模型在环境预览出现，保留合集、�
 
     // Stored v5 layerId is untouched by runtime preview mapping.
     const storedLayers = await page.evaluate(async () => {
-      const { captureCurrentFloorData } = await import('/js/floors.js');
+      const { captureCurrentFloorData } = await import('/js/features/floors/floors.js');
       return captureCurrentFloorData().devices.map(d => [d.id, d.layerId]);
     });
     assert.deepEqual(Object.fromEntries(storedLayers), Object.fromEntries(legacyDevices.map(d => [d.id, d.layerId])));
@@ -276,19 +276,19 @@ test('净水器与新风/净化旧模型在环境预览出现，保留合集、�
     await page.locator('#btn-edit-toggle').click();
     await page.waitForFunction(() => document.body.classList.contains('edit-mode'));
     for (const [id, layer] of [['ap', 'security'], ['wp', 'lighting']]) {
-      await page.evaluate(async id => { (await import('/js/devices-panel.js')).openPanel(id); }, id);
+      await page.evaluate(async id => { (await import('/js/devices/devices-panel.js')).openPanel(id); }, id);
       await page.evaluate(() => { document.querySelector('#control-panel details.property-advanced').open = true; });
       await page.locator('#device-layer').waitFor({ state: 'visible' });
       await page.selectOption('#device-layer', layer);
       await page.evaluate(async ([id, layer]) => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         window.__editedLayersOk = window.__editedLayersOk || new Set();
         if (state.devices.find(d => d.id === id)?.layerId === layer) window.__editedLayersOk.add(id);
       }, [id, layer]);
     }
     await page.waitForFunction(() => window.__editedLayersOk?.size === 2);
     const editedLayers = await page.evaluate(async () => {
-      const { captureCurrentFloorData } = await import('/js/floors.js');
+      const { captureCurrentFloorData } = await import('/js/features/floors/floors.js');
       return Object.fromEntries(captureCurrentFloorData().devices.map(d => [d.id, d.layerId]));
     });
     assert.equal(editedLayers.ap, 'security');
@@ -321,7 +321,7 @@ test('净水器与新风/净化旧模型在环境预览出现，保留合集、�
     assert.deepEqual(await visibleTileIds(), ['ac', 'ef']);
     assert.equal(await count('env'), '2');
     const persisted = await page.evaluate(async () => {
-      const { captureCurrentFloorData } = await import('/js/floors.js');
+      const { captureCurrentFloorData } = await import('/js/features/floors/floors.js');
       return Object.fromEntries(captureCurrentFloorData().devices.map(d => [d.id, d.layerId]));
     });
     assert.equal(persisted.ap, 'security');
@@ -347,7 +347,7 @@ test('电器目录新放置净水器/空气净化器/换气扇默认归入环境
     await page.click('#btn-edit-toggle');
     await page.waitForFunction(() => document.body.classList.contains('edit-mode'));
 
-    await page.evaluate(async () => { window.__stateRef = (await import('/js/state.js')).state; });
+    await page.evaluate(async () => { window.__stateRef = (await import('/js/core/state/state.js')).state; });
     const specs = [
       { query: '净水器', modelId: 'water-purifier-white' },
       { query: '空气净化器', modelId: 'air-purifier-white' },
@@ -369,14 +369,14 @@ test('电器目录新放置净水器/空气净化器/换气扇默认归入环境
       assert.equal(placed.length, 1, modelId + ' was placed once');
       assert.equal(placed[0].layerId, 'env', modelId + ' saves explicit env layerId on new placement');
       if (modelId === 'water-purifier-white') {
-        await page.evaluate(async id => { (await import('/js/devices-panel.js')).openPanel(id); }, placed[0].id);
+        await page.evaluate(async id => { (await import('/js/devices/devices-panel.js')).openPanel(id); }, placed[0].id);
         assert.equal(await page.inputValue('#device-layer'), 'env', 'editor preview category shows 环境');
       }
     }
 
     // New placements have explicit env layerId, so they group into env collections cleanly.
     const collectionCheck = await page.evaluate(async () => {
-      const { normalizeDeviceOrganization } = await import('/js/device-organization.js');
+      const { normalizeDeviceOrganization } = await import('/js/domain/devices/device-organization.js');
       const draft = {
         devices: window.__stateRef.devices.map(d => ({ ...d })),
         deviceCollections: [{ id: 'c1', name: '空气水环境', layerId: 'env', x: 0, y: 1, z: 0 }],
@@ -395,8 +395,8 @@ test('电器目录新放置净水器/空气净化器/换气扇默认归入环境
     await page.waitForFunction(() => document.querySelectorAll('#room-deck .room-tile').length === 3);
     assert.equal(await page.locator('#mode-tabs [data-mode="env"] .ui-mode-count').innerText(), '3');
     const envCheck = await page.evaluate(async () => {
-      const { currentDeviceRecords } = await import('/js/device-runtime.js');
-      const { matchesDevicePreviewLayer } = await import('/js/device-organization.js');
+      const { currentDeviceRecords } = await import('/js/devices/device-runtime.js');
+      const { matchesDevicePreviewLayer } = await import('/js/domain/devices/device-organization.js');
       return currentDeviceRecords().filter(d => matchesDevicePreviewLayer(d, 'env')).map(d => d.modelId).sort();
     });
     assert.deepEqual(envCheck, specs.map(s => s.modelId).sort());
@@ -406,7 +406,7 @@ test('电器目录新放置净水器/空气净化器/换气扇默认归入环境
     await page.waitForFunction(() => document.body.classList.contains('edit-mode'));
     const exhaustId = await page.evaluate(async () => {
       const dev = window.__stateRef.devices.find(d => d.modelId === 'exhaust-fan-white');
-      const { openPanel } = await import('/js/devices-panel.js');
+      const { openPanel } = await import('/js/devices/devices-panel.js');
       openPanel(dev.id);
       return dev.id;
     });
@@ -459,7 +459,7 @@ test('环境分类真实点击覆盖桌面和手机，空气质量风扇动画�
       await page.goto('/');
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         window.envClickCalls = [];
         ha.callService = async (domain, service, data, target) => {
           window.envClickCalls.push({ service: domain + '.' + service, entity: target.entity_id, data });

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { HomeAssistantClient, applyHaEventToDevices, syncDevicesFromHa } from '../js/ha-client.js';
-import { deviceBindingDomains } from '../js/device-presentation.js';
-import { canControlDevice, deviceCapabilities } from '../js/device-capabilities.js';
-import { collectionFields } from '../js/collection-controls.js';
-import { applySceneToDevices, buildLightingLabelItems, computeQuickStats, executeSceneWrites } from '../js/home-logic.js';
+import { HomeAssistantClient, applyHaEventToDevices, syncDevicesFromHa } from '../js/integrations/home-assistant/ha-client.js';
+import { deviceBindingDomains } from '../js/domain/devices/device-presentation.js';
+import { canControlDevice, deviceCapabilities } from '../js/domain/devices/device-capabilities.js';
+import { collectionFields } from '../js/domain/collections/collection-controls.js';
+import { applySceneToDevices, buildLightingLabelItems, computeQuickStats, executeSceneWrites } from '../js/domain/devices/home-logic.js';
 
 const id = 'switch.study';
 const relay = { entity_id: id, state: 'on', attributes: {

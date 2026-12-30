@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { kitchenBindingsOf, kitchenPowerId, kitchenView } from '../js/kitchen-bindings.js';
-import { cloneFloorSnapshot, furnitureBindingFields } from '../js/floor-data.js';
-import { validateLayout } from '../js/layout-schema.js';
+import { kitchenBindingsOf, kitchenPowerId, kitchenView } from '../js/domain/bindings/kitchen-bindings.js';
+import { cloneFloorSnapshot, furnitureBindingFields } from '../js/domain/layout/floor-data.js';
+import { validateLayout } from '../js/domain/layout/layout-schema.js';
 
 const oven = { id: 'oven', type: 'steamOvenWhite', x: 0, z: 0, metricBindings: {
   status: 'sensor.mode', remainingTime: 'sensor.remaining', door: 'binary_sensor.door', waterShortage: 'sensor.lack',

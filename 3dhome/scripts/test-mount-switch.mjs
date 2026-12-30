@@ -36,9 +36,9 @@ test('灯具与热水器换型：默认安装面、自定义高度、精确边�
       const edit = async () => {
         await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
         await page.evaluate(async () => {
-          const { state } = await import('/js/state.js');
-          const { getDeviceModel } = await import('/js/device-models.js');
-          const { openPanel, ha } = await import('/js/devices-panel.js');
+          const { state } = await import('/js/core/state/state.js');
+          const { getDeviceModel } = await import('/js/devices/device-models.js');
+          const { openPanel, ha } = await import('/js/devices/devices-panel.js');
           window.qa = { state, getDeviceModel, openPanel };
           ha.ready = true; ha.status = 'connected'; ha.callService = window.mockService;
           for (const { entityId } of state.devices) if (entityId) {

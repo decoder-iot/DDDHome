@@ -11,6 +11,8 @@ for (const entry of readdirSync(root, { recursive: true }).sort()) {
   const source = readFileSync(new URL(file, root), 'utf8');
   const mod = new SourceTextModule(source, { identifier: file });
   const deps = mod.moduleRequests?.map(r => r.specifier) ?? mod.dependencySpecifiers;
+  if (file.startsWith('domain/') && deps.some(spec => !spec.startsWith('.')))
+    throw Error('Domain code must work without browser libraries: ' + file);
   graph.set(file, deps.filter(d => d.startsWith('.')).map(d => posix.join(posix.dirname(file), d)));
 }
 const done = new Set(), stack = [];
@@ -19,6 +21,12 @@ function visit(file) {
   if (!graph.has(file)) throw Error('Missing module: ' + [...stack, file].join(' -> '));
   const i = stack.indexOf(file);
   if (i >= 0) throw Error('Circular import: ' + [...stack.slice(i), file].join(' -> '));
+  if (file.startsWith('domain/')) {
+    for (const dep of graph.get(file)) {
+      if (!dep.startsWith('domain/') && !['core/constants.js', 'core/glyph-paths.js'].includes(dep))
+        throw Error('Domain code may not import application code: ' + file + ' -> ' + dep);
+    }
+  }
   stack.push(file);
   for (const dep of graph.get(file)) visit(dep);
   stack.pop();

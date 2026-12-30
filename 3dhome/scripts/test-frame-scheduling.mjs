@@ -19,7 +19,7 @@ test('active effects, shadow reuse, sleeping HUD and wake-up share the same scen
   await page.locator('#boot-loader').waitFor({ state: 'hidden' });
   assert.match(await page.innerText('#ui-device-count'), /46/);
   await page.evaluate(async () => {
-    window.scene = await import('/js/scene.js');
+    window.scene = await import('/js/renderer/scene/scene.js');
     const shadow = scene.key.shadow;
     const update = shadow.updateMatrices.bind(shadow);
     window.passes = 0;
@@ -44,7 +44,7 @@ test('active effects, shadow reuse, sleeping HUD and wake-up share the same scen
   assert.deepEqual(await page.evaluate(() => sample()), idle);
   const checks = await page.evaluate(async () => {
     const { renderer, camera, orbit, requestRender, renderFrame, drawScene } = scene;
-    const { applyDaylight } = await import('/js/daylight.js');
+    const { applyDaylight } = await import('/js/renderer/lighting/daylight.js');
     const gl = renderer.getContext();
     const read = () => {
       const { drawingBufferWidth: w, drawingBufferHeight: h } = gl;
@@ -91,7 +91,7 @@ test('active effects, shadow reuse, sleeping HUD and wake-up share the same scen
   assert.deepEqual(await page.evaluate(() => sample()), idle);
   await page.click('#btn-view-plan');
   await page.waitForFunction(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     return state.viewMode === 'plan' && !state.viewTweening;
   });
   await page.click('#editor-workspaces [data-workspace=furnish]');

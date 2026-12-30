@@ -9,11 +9,11 @@ export async function openingDimensionsFlow(browser, baseUrl) {
       await page.goto(baseUrl,{waitUntil:'networkidle'});
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async()=>{
-        (await import('/js/floors.js')).applyLayout({version:5,activeFloorId:'openings',floors:[{id:'openings',name:'门窗测试',
+        (await import('/js/features/floors/floors.js')).applyLayout({version:5,activeFloorId:'openings',floors:[{id:'openings',name:'门窗测试',
           walls:[{id:'dw',x1:-3,z1:-2,x2:3,z2:-2,height:3.2},{id:'ww',x1:-3,z1:2,x2:3,z2:2,height:3.2}],
           doors:[{id:'door',x:0,z:-2,width:.85,height:2.4,wallId:'dw'}],
           windows:[{id:'window',x:0,z:2,width:1.2,height:1,sillHeight:.9,wallId:'ww'}]}]});
-        (await import('/js/editor.js')).setEditMode(true);
+        (await import('/js/editor/editor.js')).setEditMode(true);
       });
       await page.locator('[data-workspace="layout"]').click();
       await page.locator('#editor-layout-tools [data-tool="wall"]').waitFor({ state: 'visible' });
@@ -28,14 +28,14 @@ export async function openingDimensionsFlow(browser, baseUrl) {
       await page.locator('[data-workspace="layout"]').click();
       await page.locator('#editor-library').waitFor({ state: 'hidden' });
       const select=id=>page.evaluate(async id=>{
-        const {entities}=await import('/js/scene.js'); const editor=await import('/js/editor.js');
+        const {entities}=await import('/js/renderer/scene/scene.js'); const editor=await import('/js/editor/editor.js');
         editor.setEditorLayer('layout'); editor.selectEntity(entities.get(id));
         // Let the workbench replace the previous inspector before filling an input.
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       },id);
       const input=async(id,value)=>{await page.locator('#'+id).fill(String(value));await page.locator('#'+id).press('Tab');};
       const read=id=>page.evaluate(async id=>{
-        const { entities, matOpeningFrame } = await import('/js/scene.js');
+        const { entities, matOpeningFrame } = await import('/js/renderer/scene/scene.js');
         const root = entities.get(id);
         // Each test wall hosts one opening. Check the actual 3D lining, not
         // only the editor's pick box, after resizing and rebuilding the wall.
@@ -55,9 +55,9 @@ export async function openingDimensionsFlow(browser, baseUrl) {
         assert.equal(await page.locator('#edit-panel :is(#ep-x, #ep-z, .property-advanced)').count(),0,'opening properties omit precise coordinates');
         const changed=await read(id);assert.equal(changed.width,w);assert.equal(changed.height,h);
         assert.equal(changed.meshWidth,w);assert.equal(changed.meshHeight,h);
-        await page.evaluate(async()=> (await import('/js/undo.js')).performUndo());
+        await page.evaluate(async()=> (await import('/js/core/history/undo.js')).performUndo());
         assert.notEqual((await read(id)).height,h);
-        await page.evaluate(async()=> (await import('/js/undo.js')).performRedo());
+        await page.evaluate(async()=> (await import('/js/core/history/undo.js')).performRedo());
         assert.deepEqual(await read(id),changed);
         await select(id);await input(prefix+'-h',4);
         assert.equal(await page.locator('#'+prefix+'-h').getAttribute('aria-invalid'),'true');
@@ -69,10 +69,10 @@ export async function openingDimensionsFlow(browser, baseUrl) {
       }
       await input('ep-win-sill',0);assert.equal((await read('window')).sill,0);
       const wallState=()=>page.evaluate(async()=>{
-        const wall=(await import('/js/scene.js')).entities.get('dw');
+        const wall=(await import('/js/renderer/scene/scene.js')).entities.get('dw');
         const THREE=await import('three');
         return {height:wall.userData.height,top:new THREE.Box3().setFromObject(wall).max.y,
-          history:(await import('/js/undo.js')).historyState().undo};
+          history:(await import('/js/core/history/undo.js')).historyState().undo};
       });
       await select('dw');const wallBefore=await wallState();
       await input('ep-height',1);
@@ -81,18 +81,18 @@ export async function openingDimensionsFlow(browser, baseUrl) {
       await input('ep-height',2.7);const wallChanged=await wallState();
       assert.equal(wallChanged.height,2.7);assert.equal(wallChanged.history,wallBefore.history+1);
       assert.equal(await page.locator('#ep-height').getAttribute('aria-invalid'),'false');
-      await page.evaluate(async()=> (await import('/js/undo.js')).performUndo());
+      await page.evaluate(async()=> (await import('/js/core/history/undo.js')).performUndo());
       assert.deepEqual(await wallState(),wallBefore,'valid wall height undo restores geometry');
-      await page.evaluate(async()=> (await import('/js/undo.js')).performRedo());
+      await page.evaluate(async()=> (await import('/js/core/history/undo.js')).performRedo());
       assert.deepEqual(await wallState(),wallChanged,'valid wall height redo restores geometry');
-      await page.evaluate(async()=> (await import('/js/floors.js')).saveLayout());
+      await page.evaluate(async()=> (await import('/js/features/floors/floors.js')).saveLayout());
       await page.reload({waitUntil:'networkidle'});
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       assert.equal((await read('door')).height,2.6);assert.equal((await read('window')).height,1.6);
       assert.equal((await read('window')).sill,0);assert.deepEqual(errors,[]);
       assert.equal((await wallState()).height,2.7);
       const split=await page.evaluate(async()=>{
-        const model=await import('/js/entities.js'), {entities}=await import('/js/scene.js');
+        const model=await import('/js/renderer/scene/entities.js'), {entities}=await import('/js/renderer/scene/scene.js');
         const original=entities.get('dw');
         const refused=model.splitWallAtPoint(original,0,-2);
         const halves=model.splitWallAtPoint(original,2,-2);

@@ -35,8 +35,8 @@ export async function floorSceneTagsFlow(browser, baseUrl) {
   };
   const switchFloor = async id => {
     await page.evaluate(async id => {
-      const { switchToFloor, isFloorSceneReady } = await import('/js/floors.js');
-      const { state } = await import('/js/state.js');
+      const { switchToFloor, isFloorSceneReady } = await import('/js/features/floors/floors.js');
+      const { state } = await import('/js/core/state/state.js');
       window.sceneFloorReady = () => state.activeFloorId === id && isFloorSceneReady();
       switchToFloor(id);
     }, id);
@@ -50,7 +50,7 @@ export async function floorSceneTagsFlow(browser, baseUrl) {
     await dialog.locator('[data-action="confirm"]').click();
   };
   const installMock = () => page.evaluate(async () => {
-    const { ha } = await import('/js/devices-panel.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     window.sceneCalls = [];
     ha.status = 'connected'; ha.ready = true;
     ha.states.set('scene.evening', { entity_id: 'scene.evening', state: 'unknown', attributes: { friendly_name: '晚上' } });
@@ -91,7 +91,7 @@ export async function floorSceneTagsFlow(browser, baseUrl) {
     await bindScene(fields, 'script.sleep');
     assert.equal(await input.inputValue(), '睡眠', 'binding defaults to HA friendly name');
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       const entity = ha.states.get('script.sleep'); entity.attributes.friendly_name = '睡前准备';
       for (const fn of ha.listeners) fn('script.sleep', entity, null);
     });
@@ -139,13 +139,13 @@ export async function floorSceneTagsFlow(browser, baseUrl) {
     await page.locator('#editor-properties-toggle').click();
     await page.locator('#btn-edit-toggle').click();
     await assertPreviewClosed();
-    await page.evaluate(async () => (await import('/js/device-list.js')).openDeviceList());
+    await page.evaluate(async () => (await import('/js/editor/inspector/device-list.js')).openDeviceList());
     await assertPreviewClosed();
     await switchFloor('scene-b');
-    assert.deepEqual(await page.evaluate(async () => (await import('/js/state.js')).state.sceneTags), [], 'other floor has independent scene data');
+    assert.deepEqual(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.sceneTags), [], 'other floor has independent scene data');
     await checkPreviewScenes('scene-b', []);
     await switchFloor('scene-a');
-    assert.deepEqual(await page.evaluate(async () => (await import('/js/state.js')).state.sceneTags.map(tag => tag.entityId)),
+    assert.deepEqual(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.sceneTags.map(tag => tag.entityId)),
       ['script.sleep', 'scene.evening'], 'scene bindings retain their order across floor changes');
     await checkPreviewScenes('scene-a', ['睡前准备', '晚间模式']);
     for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
@@ -154,10 +154,10 @@ export async function floorSceneTagsFlow(browser, baseUrl) {
       await page.screenshot({ path: `${output}/scenes-${viewport.width}.png` });
     }
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.evaluate(async () => (await import('/js/floors.js')).showAllFloorsView());
+    await page.evaluate(async () => (await import('/js/features/floors/floors.js')).showAllFloorsView());
     await assertPreviewClosed();
     await switchFloor('scene-a');
-    await page.evaluate(async () => (await import('/js/floors.js')).saveLayout());
+    await page.evaluate(async () => (await import('/js/features/floors/floors.js')).saveLayout());
     await page.reload({ waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     await installMock();
@@ -175,7 +175,7 @@ export async function floorSceneTagsFlow(browser, baseUrl) {
     await bindScene(fields, 'script.sleep');
     assert.equal(await binding.inputValue(), 'script.sleep', 'the editor can still rebind a scene');
     assert.equal(await area.inputValue(), 'scene-a-room');
-    await page.evaluate(async () => (await import('/js/overlays.js')).openZonePanel('scene-a-room'));
+    await page.evaluate(async () => (await import('/js/ui/labels/overlays.js')).openZonePanel('scene-a-room'));
     await page.locator('#zone-name').fill('会客厅');
     await page.locator('#zone-name').press('Tab');
     await clickEditor(page, '#btn-floor-scenes');

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import { buildDeviceLabelItems, isDeviceVisibleForMode } from '../js/home-logic.js';
-import { labelSettings, validateDevicePresentation } from '../js/device-presentation.js';
-import { resolveSavedLayout } from '../js/storage.js';
+import { buildDeviceLabelItems, isDeviceVisibleForMode } from '../js/domain/devices/home-logic.js';
+import { labelSettings, validateDevicePresentation } from '../js/domain/devices/device-presentation.js';
+import { resolveSavedLayout } from '../js/integrations/storage/storage.js';
 import {
   DEVICE_LAYERS, defaultDeviceLayer, normalizeDeviceOrganization,
   captureDeviceOrganization, restoreDeviceOrganization, mergeDeviceOrganization,
   moveDeviceOrganization, changeDeviceOrganizationLayer, disbandDeviceCollection,
   removeDeviceOrganization, ENV_APPLIANCE_MODEL_GROUPS, isEnvApplianceModel, defaultDeviceLayerFor,
   devicePreviewLayer, matchesDevicePreviewLayer,
-} from '../js/device-organization.js';
+} from '../js/domain/devices/device-organization.js';
 
 const device = (id, type = 'light', extra = {}) => ({ id, type, name: id, room: 'Living', x: 0, y: 1, z: 0, on: false, ...extra });
 const ref = (id, kind = 'device') => ({ id, kind });
@@ -63,7 +63,7 @@ assert.deepEqual(normalizeDeviceOrganization({ devices: {}, deviceCollections: '
 const original = { id: 'floor-a', devices: [device('a'), device('b', 'light', { x: 4 }), device('c', 'cover')] };
 const before = JSON.stringify(original);
 assert.equal(normalizeDeviceOrganization(original).deviceCollections.length, 0);
-const { demoDeviceOrganization } = await import('../js/device-organization.js');
+const { demoDeviceOrganization } = await import('../js/domain/devices/device-organization.js');
 const demo = demoDeviceOrganization(structuredClone(original.devices));
 assert.equal(JSON.stringify(original), before, 'normalization is immutable');
 assert.equal(demo.deviceCollections.length, 1);

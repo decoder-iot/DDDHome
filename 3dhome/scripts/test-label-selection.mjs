@@ -39,7 +39,7 @@ test('编辑标签：整张标签优先于墙、设备和选中框，平面名�
         if (touch) await page.touchscreen.tap(x, y);
         else await page.mouse.click(x, y);
         await settle();
-        return page.evaluate(async () => (await import('/js/state.js')).state.selectedDeviceId || null);
+        return page.evaluate(async () => (await import('/js/core/state/state.js')).state.selectedDeviceId || null);
       };
       const sensor = '#labels .device-label[data-id=sensor]';
       // The two lights deliberately share one plan footprint. Check the
@@ -51,8 +51,8 @@ test('编辑标签：整张标签优先于墙、设备和选中框，平面名�
       await page.locator(sensor).waitFor();
       assert.ok(await page.isChecked('#editor-layer-menu [data-layer=labels][data-setting=locked]'));
       await page.evaluate(async () => {
-        const { selectEntity } = await import('/js/editor.js');
-        const { entities } = await import('/js/scene.js');
+        const { selectEntity } = await import('/js/editor/editor.js');
+        const { entities } = await import('/js/renderer/scene/scene.js');
         selectEntity(entities.get('partition'), { properties: false });
       });
       await page.locator('#selection-frame[data-entity-id=partition] .selection-frame-box').waitFor();
@@ -60,7 +60,7 @@ test('编辑标签：整张标签优先于墙、设备和选中框，平面名�
       const name = await point(sensor + ' .name');
       const overlapAt = (position, id) => page.evaluate(async ({ x, y, id }) => {
         const { Raycaster } = await import('three');
-        const { camera, canvas, entities } = await import('/js/scene.js');
+        const { camera, canvas, entities } = await import('/js/renderer/scene/scene.js');
         const rect = canvas.getBoundingClientRect(), ray = new Raycaster();
         ray.setFromCamera({ x: (x - rect.left) / rect.width * 2 - 1, y: 1 - (y - rect.top) / rect.height * 2 }, camera);
         const frame = document.querySelector('.selection-frame-box').getBoundingClientRect();
@@ -85,25 +85,25 @@ test('编辑标签：整张标签优先于墙、设备和选中框，平面名�
       assert.ok(overlap.hit && overlap.top === 'lamp', 'another physical device is directly under the label');
       assert.equal(await tap(lamp), 'lamp', 'a tap selects the labeled lamp, not the ceiling light beneath it');
 
-      await page.evaluate(async () => (await import('/js/canvas-layers.js')).setKindFrozen('device', true));
+      await page.evaluate(async () => (await import('/js/editor/canvas-layers.js')).setKindFrozen('device', true));
       await settle();
       assert.equal(await tap(await point(sensor + ' .name')), null, 'frozen device cannot be selected');
       await page.evaluate(async () => {
-        (await import('/js/editor.js')).deselect();
-        (await import('/js/canvas-layers.js')).setKindFrozen('device', false);
+        (await import('/js/editor/editor.js')).deselect();
+        (await import('/js/editor/canvas-layers.js')).setKindFrozen('device', false);
       });
       await press('#btn-view-plan');
       await page.waitForFunction(async () => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         return state.viewMode === 'plan' && !state.viewTweening;
       });
       const planPoint = await point(plan);
       assert.equal(await tap(planPoint), 'sensor', 'plan name');
-      await page.evaluate(async () => (await import('/js/editor.js')).setTool('wall'));
+      await page.evaluate(async () => (await import('/js/editor/editor.js')).setTool('wall'));
       await settle();
       assert.ok(await page.locator(plan).isHidden(), 'drawing hides the caption and its hit area');
       assert.equal(await tap(planPoint), null, 'a plan name must not select while drawing');
-      assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.currentTool), 'wall');
+      assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.currentTool), 'wall');
       assert.deepEqual(errors, []);
     });
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { qualityFixtures, scoreRecognition, meetsQualityTargets } from './ai-quality-fixtures.mjs';
-import { compileFloorDraft, calibrationScale } from '../js/ai-floor-plan.js';
-import { furnitureMetrics } from '../js/ai-preview.js';
+import { compileFloorDraft, calibrationScale } from '../js/features/ai-modeling/ai-floor-plan.js';
+import { furnitureMetrics } from '../js/features/ai-modeling/ai-preview.js';
 
 for (const fixture of qualityFixtures()) {
   const result = compileFloorDraft(fixture.recognition, { calibration: fixture.calibration, furnitureMetrics });

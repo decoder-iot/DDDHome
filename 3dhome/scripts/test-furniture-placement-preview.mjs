@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createFurniturePlacementPreview } from '../js/furniture-placement-preview.js';
+import { createFurniturePlacementPreview } from '../js/editor/placement/furniture-placement-preview.js';
 
 const geometry = new THREE.BoxGeometry(1, 2, 0.3);
 const source = new THREE.MeshStandardMaterial({ color: 0xaaaaaa });

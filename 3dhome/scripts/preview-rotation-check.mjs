@@ -4,7 +4,7 @@ const near = (a, b, tolerance = 1e-4) => Math.abs(a - b) < tolerance;
 const sameVector = (a, b) => a.every((value, index) => near(value, b[index]));
 async function settle(page) {
   await page.evaluate(async () => {
-    const { camera, orbit } = await import('/js/scene.js');
+    const { camera, orbit } = await import('/js/renderer/scene/scene.js');
     let previous = camera.position.clone(), target = orbit.target.clone(), stable = 0;
     for (let i = 0; i < 300 && stable < 4; i++) {
       await new Promise(requestAnimationFrame);
@@ -17,7 +17,7 @@ async function settle(page) {
 async function pose(page) {
   return page.evaluate(async () => {
     const THREE = await import('three');
-    const { camera, orbit, canvas } = await import('/js/scene.js');
+    const { camera, orbit, canvas } = await import('/js/renderer/scene/scene.js');
     const offset = camera.position.clone().sub(orbit.target);
     camera.updateMatrixWorld();
     const pivot = orbit.target.clone().project(camera);
@@ -47,11 +47,11 @@ export async function previewRotationFlow(browser, baseUrl) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
-        (await import('/js/floors.js')).applyLayout({ version: 5, activeFloorId: 'rotation', floors: [{
+        (await import('/js/features/floors/floors.js')).applyLayout({ version: 5, activeFloorId: 'rotation', floors: [{
           id: 'rotation', name: 'Rotation', floorBounds: { minX: -4, maxX: 4, minZ: -4, maxZ: 4 },
           walls: [{ id: 'rotation-wall', x1: -4, z1: -4, x2: 4, z2: -4, height: 2.7 }], furniture: [], devices: [],
         }] });
-        (await import('/js/editor.js')).setEditMode(false);
+        (await import('/js/editor/editor.js')).setEditMode(false);
       });
       const x = Math.round(viewport.width * .55), y = Math.round(viewport.height * .5);
       const dx = Math.min(70, viewport.width * .14), dy = Math.min(65, viewport.height * .12);
@@ -64,7 +64,7 @@ export async function previewRotationFlow(browser, baseUrl) {
         await settle(page);
       };
       for (const mode of ['3d', 'plan']) {
-        await page.evaluate(async mode => (await import('/js/view.js')).setViewMode(mode, { instant: true, fit: true, silent: true }), mode);
+        await page.evaluate(async mode => (await import('/js/renderer/camera/view.js')).setViewMode(mode, { instant: true, fit: true, silent: true }), mode);
         await page.waitForTimeout(200);
         const before = await pose(page);
         await drag(dx, dy);
@@ -112,7 +112,7 @@ export async function previewRotationFlow(browser, baseUrl) {
         assert.ok(sameVector(zoomed.direction, panned.direction), `${mode}: panning does not tilt the camera`);
         if (mode === 'plan') {
           await page.evaluate(async () => {
-            const { setViewMode } = await import('/js/view.js');
+            const { setViewMode } = await import('/js/renderer/camera/view.js');
             setViewMode('3d', {instant:true,silent:true});
             setViewMode('plan', {instant:true,silent:true});
           });
@@ -126,9 +126,9 @@ export async function previewRotationFlow(browser, baseUrl) {
         continue;
       }
       await page.evaluate(async () => {
-        (await import('/js/editor.js')).setEditMode(true);
-        (await import('/js/editor.js')).setTool('select');
-        (await import('/js/view.js')).setViewMode('3d', { instant: true, fit: true, silent: true });
+        (await import('/js/editor/editor.js')).setEditMode(true);
+        (await import('/js/editor/editor.js')).setTool('select');
+        (await import('/js/renderer/camera/view.js')).setViewMode('3d', { instant: true, fit: true, silent: true });
       });
       await page.waitForTimeout(250);
       const editBefore = await pose(page);

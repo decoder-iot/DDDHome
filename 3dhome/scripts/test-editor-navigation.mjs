@@ -4,7 +4,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { createPlan4F } from '../js/plan-4f.js';
+import { createPlan4F } from '../js/features/floors/plan-4f.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 test('editor navigation, object shortcuts and persistent floor rename', async t => {
@@ -221,9 +221,9 @@ test('floor list deletion protects frozen and last floors, preserves the active 
     const remove = id => '#floor-switcher .floor-delete[data-delete-floor-id=' + id + ']';
     const ready = () => page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     const snapshot = () => page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { orbit } = await import('/js/scene.js');
-      const { historyState } = await import('/js/undo.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { orbit } = await import('/js/renderer/scene/scene.js');
+      const { historyState } = await import('/js/core/history/undo.js');
       return { active: state.activeFloorId, floors: state.floorsStore.map(f => f.id),
         devices: state.devices.map(d => d.id), pan: [orbit.panX, orbit.panY], history: historyState() };
     });
@@ -236,13 +236,13 @@ test('floor list deletion protects frozen and last floors, preserves the active 
     await ready();
     assert.equal(await page.locator('#floor-switcher .floor-delete:visible').count(), 0, 'preview has no delete buttons');
     await press('#btn-edit-toggle');
-    await page.evaluate(async () => (await import('/js/canvas-layers.js')).setKindFrozen('wall', true));
+    await page.evaluate(async () => (await import('/js/editor/canvas-layers.js')).setKindFrozen('wall', true));
     await press(menu);
     await press('#floor-switcher [data-floor-id=a]');
     await page.locator('#btn-rename-floor:enabled').waitFor({ state: 'attached' });
     assert.equal(await page.evaluate(async () => {
-      (await import('/js/scene.js')).orbit.shiftProjection(70, 40);
-      return (await import('/js/floors.js')).renameCurrentFloor('新一层');
+      (await import('/js/renderer/scene/scene.js')).orbit.shiftProjection(70, 40);
+      return (await import('/js/features/floors/floors.js')).renameCurrentFloor('新一层');
     }), '');
     const before = await snapshot();
     assert.equal(before.active, 'a');
@@ -265,7 +265,7 @@ test('floor list deletion protects frozen and last floors, preserves the active 
     assert.match(await page.innerText('#modal-message'), /「新一层」/);
     await confirm();
     assert.deepEqual((await snapshot()).devices, ['light-c'], 'deleting the active floor loads the neighbor');
-    await page.evaluate(async () => (await import('/js/canvas-layers.js')).setKindFrozen('wall', false));
+    await page.evaluate(async () => (await import('/js/editor/canvas-layers.js')).setKindFrozen('wall', false));
     await press(menu);
     assert.ok(await page.isDisabled(remove('c')), 'the last floor cannot be removed');
     assert.ok(await page.isDisabled('#btn-delete-floor'));

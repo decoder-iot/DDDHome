@@ -15,10 +15,10 @@ export async function allSecurityFlow(browser, baseUrl) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const floors = await import('/js/floors.js');
-        const scene = await import('/js/scene.js');
-        const { ha } = await import('/js/devices-panel.js');
+        const { state } = await import('/js/core/state/state.js');
+        const floors = await import('/js/features/floors/floors.js');
+        const scene = await import('/js/renderer/scene/scene.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         const points = [{ x: -2, z: -2 }, { x: 2, z: -2 }, { x: 2, z: 2 }, { x: -2, z: 2 }];
         const fixture = (id, height) => ({ id, name: id.toUpperCase(), floorHeight: height,
           walls: [{ id: `${id}-wall`, x1: -3, z1: -3, x2: 8, z2: -3, height },

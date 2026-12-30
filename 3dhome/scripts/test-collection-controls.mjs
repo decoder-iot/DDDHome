@@ -23,9 +23,9 @@ try {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { ha } = await import('/js/devices-panel.js');
-        const { applyLayout, interruptFloorTransition } = await import('/js/floors.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
+        const { applyLayout, interruptFloorTransition } = await import('/js/features/floors/floors.js');
         const devices = [
           { id: 'light-a', type: 'light', name: '阅读灯', entityId: 'light.fixture_a' },
           { id: 'light-b', type: 'light', name: '壁灯', entityId: 'light.fixture_b' },
@@ -54,8 +54,8 @@ try {
             if (target.entity_id === 'light.fixture_b') throw new Error('模拟部分失败');
           }
         };
-        (await import('/js/view.js')).setViewMode('3d', { instant: true, forceFit: true, silent: true });
-        (await import('/js/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
+        (await import('/js/renderer/camera/view.js')).setViewMode('3d', { instant: true, forceFit: true, silent: true });
+        (await import('/js/core/state/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
       });
       const card = page.locator('.device-label[data-id="controls"]');
       const toggle = card;
@@ -139,7 +139,7 @@ try {
       assert.ok(await controls.locator('.collection-label-status').evaluate(el => el.scrollWidth <= el.clientWidth &&
         el.scrollHeight <= el.clientHeight), 'partial failure and skipped counts remain readable');
       await page.screenshot({ path: path.join(output, `feedback-${viewport.width}.png`) });
-      const states = await page.evaluate(async () => Object.fromEntries((await import('/js/state.js')).state.devices.map(dev => [dev.id, dev.on])));
+      const states = await page.evaluate(async () => Object.fromEntries((await import('/js/core/state/state.js')).state.devices.map(dev => [dev.id, dev.on])));
       assert.equal(states['light-a'], true); assert.equal(states['light-b'], false, 'failed member rolls back');
       assert.equal(states.cover, true); assert.equal(states['local-fan'], true);
       await off.focus(); await page.keyboard.press('Enter');
@@ -156,14 +156,14 @@ try {
         await page.locator('#btn-edit-toggle').click();
         assert.equal(await on.isVisible(), false, 'power controls are absent from editing');
         const callCount = await page.evaluate(() => window.collectionCalls.length);
-        assert.equal(await page.evaluate(async () => (await import('/js/devices-panel.js')).controlCollectionPower('controls', true)), false);
+        assert.equal(await page.evaluate(async () => (await import('/js/devices/devices-panel.js')).controlCollectionPower('controls', true)), false);
         assert.equal(await page.evaluate(() => window.collectionCalls.length), callCount, 'edit mode never issues HA commands');
         await page.locator('#btn-edit-toggle').click();
       }
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         state.devices = state.devices.filter(dev => ['sensor', 'offline'].includes(dev.id));
-        (await import('/js/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
+        (await import('/js/core/state/device-state.js')).refreshDeviceViews({ rebuildLabels: true });
       });
       assert.equal(await on.isDisabled(), true); assert.equal(await off.isDisabled(), true);
       assert.match(await controls.locator('.collection-label-status').textContent(), /暂无可控制/);

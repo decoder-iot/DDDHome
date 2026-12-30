@@ -10,7 +10,7 @@ for (const name of ['localStorage', 'sessionStorage']) {
   } });
 }
 const { appendAiFloor, hasPendingAiAppend, loadLayoutFromSqlite, persistLayout,
-  hasUnresolvedLayoutConflict } = await import('../js/storage.js');
+  hasUnresolvedLayoutConflict } = await import('../js/integrations/storage/storage.js');
 
 // Match floors.serializeLayout(): edit snapshots deliberately have no revision
 // or updatedAt. These values belong to persistence, not the live scene.
@@ -130,7 +130,7 @@ assert.equal(hasPendingAiAppend(), true);
 const uncertainPuts = puts.length, committedAppends = appends.length;
 assert.equal((await persistLayout(current)).pendingAi, true, 'autosave pauses while commit status is uncertain');
 assert.equal(puts.length, uncertainPuts, 'an old scene cannot erase the committed floor');
-const freshPage = await import('../js/storage.js?after-lost-reply');
+const freshPage = await import('../js/integrations/storage/storage.js?after-lost-reply');
 assert.equal(freshPage.hasPendingAiAppend(), false, 'a pending task ID belongs only to the page that submitted it');
 assert.deepEqual(await freshPage.loadLayoutFromSqlite(), receipt.layout, 'a new page reads the committed floor directly from SQLite');
 assert.equal(hasPendingAiAppend(), true, 'the original page still needs its own receipt');

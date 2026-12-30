@@ -37,8 +37,8 @@ export async function previewUiFlow(browser, baseUrl, screenshotDirectory) {
       await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { entities, renderer } = await import('/js/scene.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { entities, renderer } = await import('/js/renderer/scene/scene.js');
         window.previewUiState = state;
         window.previewUiRenderer = renderer;
         window.previewUiGeometry = () => JSON.stringify([...entities.values()].map(object => ({
@@ -91,7 +91,7 @@ export async function previewUiFlow(browser, baseUrl, screenshotDirectory) {
         const grid = await page.locator('#canvas-wrap').evaluate(async wrap => {
           const style = getComputedStyle(wrap, '::before');
           // Verify the WebGL surface actually lets the background show through.
-          const { renderer, renderFrame } = await import('/js/scene.js');
+          const { renderer, renderFrame } = await import('/js/renderer/scene/scene.js');
           renderFrame(true);
           const gl = renderer.getContext(), pixel = new Uint8Array(4);
           gl.readPixels(1, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
@@ -263,7 +263,7 @@ export async function previewUiFlow(browser, baseUrl, screenshotDirectory) {
         await click(tile);
         await testPower(false);
         const projection = () => page.evaluate(async () => {
-          const { perspCamera, orbit } = await import('/js/scene.js');
+          const { perspCamera, orbit } = await import('/js/renderer/scene/scene.js');
           // OrbitControls normalizes and rescales the target during update().
           const coordinates = vector => vector.toArray().map(value => Number(value.toFixed(10)));
           return { offset: !!perspCamera.view?.enabled, target: coordinates(orbit.target), position: coordinates(perspCamera.position) };
@@ -365,7 +365,7 @@ export async function previewUiFlow(browser, baseUrl, screenshotDirectory) {
       await screenshot('bare-labels');
 
       await page.evaluate(async () => {
-        const { openDeviceList } = await import('/js/device-list.js');
+        const { openDeviceList } = await import('/js/editor/inspector/device-list.js');
         openDeviceList();
         openDeviceList({ scope: 'scenes' });
         await new Promise(requestAnimationFrame);

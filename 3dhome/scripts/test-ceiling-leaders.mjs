@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
-import { createPlan4F } from '../js/plan-4f.js';
+import { createPlan4F } from '../js/features/floors/plan-4f.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 function apartment(floorHeight) {
@@ -29,8 +29,8 @@ function apartment(floorHeight) {
 async function checkLabels(page, style) {
   const measurements = await page.evaluate(async style => {
     const { Box3, Vector3 } = await import('three');
-    const { camera, entities, wrap } = await import('/js/scene.js');
-    const { state } = await import('/js/state.js');
+    const { camera, entities, wrap } = await import('/js/renderer/scene/scene.js');
+    const { state } = await import('/js/core/state/state.js');
     const rect = wrap.getBoundingClientRect();
     const project = point => {
       point.project(camera);
@@ -100,7 +100,7 @@ for (const height of [3.1, 2.4]) test('壁挂空调、温度传感器、恒温�
   assert.ok(await page.isChecked('#editor-layer-menu [data-layer=labels][data-setting=locked]'));
   const name = await page.locator('#labels [data-id="model:ac"] .editor-label-face .name').boundingBox();
   await page.mouse.click(name.x + name.width / 2, name.y + name.height / 2);
-  assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.selected?.userData.id), 'ac');
+  assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.selected?.userData.id), 'ac');
   await page.click('#btn-view-plan');
   await page.locator('#plan-device-names .plan-device-name:visible').first().waitFor();
   assert.equal(await page.locator('#labels .label-guide, #labels .smart-label-leader').count(), 0);

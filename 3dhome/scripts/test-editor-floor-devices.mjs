@@ -104,12 +104,12 @@ test('本层设备：编辑侧栏、筛选、画布定位及楼层隔离', async
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       assert.equal(await page.isVisible(toggle), false);
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { historyState } = await import('/js/undo.js');
-        const { captureCurrentFloorData, isFloorSceneReady } = await import('/js/floors.js');
-        const { currentDeviceRecords } = await import('/js/device-runtime.js');
-        const { deviceOverlayGeometry } = await import('/js/plan-device-layout.js');
-        const scene = await import('/js/scene.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { historyState } = await import('/js/core/history/undo.js');
+        const { captureCurrentFloorData, isFloorSceneReady } = await import('/js/features/floors/floors.js');
+        const { currentDeviceRecords } = await import('/js/devices/device-runtime.js');
+        const { deviceOverlayGeometry } = await import('/js/ui/labels/plan-device-layout.js');
+        const scene = await import('/js/renderer/scene/scene.js');
         window.ready = (id, mode) => state.activeFloorId === id && isFloorSceneReady() && !state.viewTweening && (!mode || state.viewMode === mode);
         window.snapshot = () => {
           const { camera, orbit } = scene;

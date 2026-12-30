@@ -5,11 +5,11 @@ import { createServer } from 'node:http';
 import { inflateSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { testApplication } from './server-test-helpers.mjs';
-import { AIService, MAX_JOB_LOGS, visionProbe } from '../server/ai-service.mjs';
-import { validateRecognition, validateFloor } from '../server/ai-geometry.mjs';
+import { AIService, MAX_JOB_LOGS, visionProbe } from '../server/ai/ai-service.mjs';
+import { validateRecognition, validateFloor } from '../server/ai/ai-geometry.mjs';
 import { qualityFixtures } from './ai-quality-fixtures.mjs';
-import { compileFloorDraft } from '../js/ai-floor-plan.js';
-import { furnitureMetrics } from '../js/ai-preview.js';
+import { compileFloorDraft } from '../js/features/ai-modeling/ai-floor-plan.js';
+import { furnitureMetrics } from '../js/features/ai-modeling/ai-preview.js';
 
 function recognition() {
   return { version: 1, walls: [['a', 5, 5, 59, 5], ['b', 59, 5, 59, 27], ['c', 59, 27, 5, 27], ['d', 5, 27, 5, 5]]

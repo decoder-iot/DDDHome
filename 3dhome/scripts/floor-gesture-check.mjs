@@ -10,9 +10,9 @@ export async function floorGestureFlow(browser, baseUrl) {
     if (request.method() === 'PUT' && new URL(request.url()).pathname === '/api/layout') writes++;
   });
   const reset = () => page.evaluate(async () => {
-    const floors = await import('/js/floors.js');
-    const editor = await import('/js/editor.js');
-    const { state } = await import('/js/state.js');
+    const floors = await import('/js/features/floors/floors.js');
+    const editor = await import('/js/editor/editor.js');
+    const { state } = await import('/js/core/state/state.js');
     floors.applyLayout({ version: 5, activeFloorId: 'a', floors: ['a', 'b'].map(id => ({
       id, name: id, walls: [], doors: [], windows: [], devices: [], zones: [],
       furniture: id === 'a' ? [{ id: 'drag-box', type: 'box', x: 0, z: 0, rotY: 0 }] : [],
@@ -20,17 +20,17 @@ export async function floorGestureFlow(browser, baseUrl) {
     })) });
     editor.setEditMode(true); editor.setEditorLayer('layout'); editor.setTool('select');
     editor.deselect(); state.snapEnabled = false; state.wallOrtho = false;
-    (await import('/js/view.js')).setViewMode('plan', { instant: true, forceFit: true, silent: true });
+    (await import('/js/renderer/camera/view.js')).setViewMode('plan', { instant: true, forceFit: true, silent: true });
   });
   const project = (x, z, y = 0) => page.evaluate(async point => {
     const THREE = await import('three');
-    const { camera, canvas } = await import('/js/scene.js');
+    const { camera, canvas } = await import('/js/renderer/scene/scene.js');
     const p = new THREE.Vector3(point.x, point.y, point.z).project(camera);
     const r = canvas.getBoundingClientRect();
     return { x: r.x + (p.x + 1) * r.width / 2, y: r.y + (1 - p.y) * r.height / 2 };
   }, { x, y, z });
   const clickWorld = async (x, z) => { const p = await project(x, z); await page.mouse.click(p.x, p.y); };
-  const settle = () => page.evaluate(async () => (await import('/js/floors.js')).interruptFloorTransition());
+  const settle = () => page.evaluate(async () => (await import('/js/features/floors/floors.js')).interruptFloorTransition());
   try {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
@@ -47,28 +47,28 @@ export async function floorGestureFlow(browser, baseUrl) {
       const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
       await page.mouse.move(x, y); await page.mouse.down();
       await page.mouse.move(x + 75, y + 30, { steps: 10 });
-      const preview = await page.evaluate(async () => (await import('/js/scene.js')).entities.get('drag-box').position.toArray());
+      const preview = await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).entities.get('drag-box').position.toArray());
       assert.ok(Math.hypot(preview[0], preview[2]) > .1, 'fixture starts a real uncommitted pointer movement');
       const before = writes;
       const skippedAutosave = await page.evaluate(async () => {
-        (await import('/js/floors.js')).silentSave();
-        const { state } = await import('/js/state.js');
+        (await import('/js/features/floors/floors.js')).silentSave();
+        const { state } = await import('/js/core/state/state.js');
         const stored = state.floorsStore.find(f => f.id === 'a').furniture.find(f => f.id === 'drag-box');
         return { x: stored.x, z: stored.z };
       });
       assert.deepEqual(skippedAutosave, { x: 0, z: 0 }, 'autosave skips a still-held gesture without serializing the preview');
       assert.equal(writes, before, 'autosave skips SQLite writes during a held gesture');
       await page.evaluate(async operation => {
-        const floors = await import('/js/floors.js');
+        const floors = await import('/js/features/floors/floors.js');
         if (operation === 'switch') floors.switchToFloor('b');
         if (operation === 'all') floors.showAllFloorsView();
         if (operation === 'create') floors.createNewFloor({ width: 8, depth: 6, outerWalls: false, ortho: false, name: 'new', template: 'empty' });
-        if (operation === 'exit') (await import('/js/editor.js')).setEditMode(false);
+        if (operation === 'exit') (await import('/js/editor/editor.js')).setEditMode(false);
         if (operation === 'save') await floors.saveLayout();
       }, operation);
       await page.mouse.up(); await settle();
       const saved = await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         const floor = state.floorsStore.find(f => f.id === 'a');
         const box = floor.furniture.find(f => f.id === 'drag-box');
         return { x: box.x, z: box.z, dragging: state.transformDragging };
@@ -77,11 +77,11 @@ export async function floorGestureFlow(browser, baseUrl) {
     }
 
     await reset();
-    await page.evaluate(async () => (await import('/js/editor.js')).setTool('wall'));
+    await page.evaluate(async () => (await import('/js/editor/editor.js')).setTool('wall'));
     await clickWorld(-3, -2); await clickWorld(-1, -2);
-    await page.evaluate(async () => (await import('/js/floors.js')).switchToFloor('b')); await settle();
+    await page.evaluate(async () => (await import('/js/features/floors/floors.js')).switchToFloor('b')); await settle();
     const wallState = await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
+      const { state } = await import('/js/core/state/state.js');
       return { walls: state.floorsStore.find(f => f.id === 'a').walls, start: state.wallDrawStart };
     });
     assert.equal(wallState.start, null);
@@ -89,19 +89,19 @@ export async function floorGestureFlow(browser, baseUrl) {
     assert.ok(Math.abs(wallState.walls[0].x1 + 3) < 1e-6 && Math.abs(wallState.walls[0].x2 + 1) < 1e-6);
 
     await reset();
-    await page.evaluate(async () => (await import('/js/editor.js')).setTool('rect'));
+    await page.evaluate(async () => (await import('/js/editor/editor.js')).setTool('rect'));
     await clickWorld(-3, -2);
-    await page.evaluate(async () => (await import('/js/floors.js')).switchToFloor('b')); await settle();
-    assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.rectDrawStart), null, 'floor change discards rectangle starting point');
+    await page.evaluate(async () => (await import('/js/features/floors/floors.js')).switchToFloor('b')); await settle();
+    assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.rectDrawStart), null, 'floor change discards rectangle starting point');
     await clickWorld(-2, 1);
-    assert.equal(await page.evaluate(async () => [...(await import('/js/scene.js')).entities.values()].filter(o => o.userData.kind === 'wall').length), 0, 'first new-floor rectangle click cannot complete an old-floor draft');
+    assert.equal(await page.evaluate(async () => [...(await import('/js/renderer/scene/scene.js')).entities.values()].filter(o => o.userData.kind === 'wall').length), 0, 'first new-floor rectangle click cannot complete an old-floor draft');
 
     await reset();
-    await page.evaluate(async () => (await import('/js/editor.js')).setTool('zone'));
+    await page.evaluate(async () => (await import('/js/editor/editor.js')).setTool('zone'));
     await clickWorld(-3, -2); await clickWorld(-1, -2);
-    await page.evaluate(async () => (await import('/js/floors.js')).switchToFloor('b')); await settle();
+    await page.evaluate(async () => (await import('/js/features/floors/floors.js')).switchToFloor('b')); await settle();
     await clickWorld(-2, 1); await clickWorld(0, 1); await clickWorld(0, 3); await clickWorld(-2, 1);
-    const zones = await page.evaluate(async () => (await import('/js/state.js')).state.zones);
+    const zones = await page.evaluate(async () => (await import('/js/core/state/state.js')).state.zones);
     assert.equal(zones.length, 1);
     assert.equal(zones[0].points.length, 3);
     assert.ok(zones[0].points.every(p => p.z >= 1 - 1e-6), 'new zone contains no vertices from the previous floor');
@@ -123,15 +123,15 @@ export async function allEditEntryFlow(browser, baseUrl) {
     page.on('pageerror', error => errors.push(error.message));
     // Read the private floor animation without advancing it. This test-only
     // getter is appended to the served module; production sources stay intact.
-    await page.route('**/js/floors.js', async route => {
+    await page.route('**/js/features/floors/floors.js', async route => {
       const response = await route.fetch();
       await route.fulfill({ response, body: `${await response.text()}\nexport function __allEditEntryTweenActive() { return floorTween !== null; }\n` });
     });
     const click = selector => profile.hasTouch ? page.locator(selector).tap() : page.locator(selector).click();
     const reset = () => page.evaluate(async () => {
-      const floors = await import('/js/floors.js');
-      const editor = await import('/js/editor.js');
-      const { state } = await import('/js/state.js');
+      const floors = await import('/js/features/floors/floors.js');
+      const editor = await import('/js/editor/editor.js');
+      const { state } = await import('/js/core/state/state.js');
       if (window.allEditEntryProbe) window.allEditEntryProbe.armed = false;
       editor.setEditMode(false);
       floors.applyLayout({ version: 5, activeFloorId: 'a', floors: ['a', 'b'].map(id => ({
@@ -140,13 +140,13 @@ export async function allEditEntryFlow(browser, baseUrl) {
         floorBounds: { minX: -5, maxX: 5, minZ: -4, maxZ: 4 },
       })) });
       editor.setTool('select'); state.snapEnabled = false;
-      (await import('/js/view.js')).setViewMode('3d', { instant: true, forceFit: true, silent: true });
-      (await import('/js/undo.js')).clearUndo();
+      (await import('/js/renderer/camera/view.js')).setViewMode('3d', { instant: true, forceFit: true, silent: true });
+      (await import('/js/core/history/undo.js')).clearUndo();
     });
     const snapshot = () => page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
-      const { entities, home } = await import('/js/scene.js');
-      const { historyState } = await import('/js/undo.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { entities, home } = await import('/js/renderer/scene/scene.js');
+      const { historyState } = await import('/js/core/history/undo.js');
       return {
         floor: state.activeFloorId, edit: state.editMode, all: state.showAllFloors,
         furniture: [...entities.values()].filter(obj => obj.userData.kind === 'furniture').map(obj => obj.userData.id),
@@ -174,9 +174,9 @@ export async function allEditEntryFlow(browser, baseUrl) {
       await page.locator('#device-catalog-search').fill('');
       await click('#btn-edit-toggle');
       await page.evaluate(async () => {
-        const floors = await import('/js/floors.js');
-        const { state } = await import('/js/state.js');
-        const { entities, home } = await import('/js/scene.js');
+        const floors = await import('/js/features/floors/floors.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { entities, home } = await import('/js/renderer/scene/scene.js');
         window.allEditEntrySettled = () => !floors.__allEditEntryTweenActive()
           && !home.children.some(child => child.userData?.isStackedFloor);
         const capture = id => {
@@ -208,7 +208,7 @@ export async function allEditEntryFlow(browser, baseUrl) {
           await click('#floor-switcher .all-btn');
           // Only settle preparation. The All -> edit transition below runs with
           // its real clock and is allowed to finish naturally after addition.
-          await page.evaluate(async () => (await import('/js/floors.js')).interruptFloorTransition({ preserveCamera: false }));
+          await page.evaluate(async () => (await import('/js/features/floors/floors.js')).interruptFloorTransition({ preserveCamera: false }));
           const ready = await snapshot();
           assert.equal(ready.all, true, `${label}: fixture enters All through its visible UI`);
           assert.equal(ready.stacked, 2, `${label}: fixture contains both stacked floor previews`);

@@ -12,9 +12,9 @@ import {
   applyMoveSnap,
   applyRotateSnap,
   applyScaleSnap,
-} from "../js/xform-snap.js";
+} from "../js/editor/snapping/xform-snap.js";
 import { BoxGeometry, Group, Mesh } from 'three';
-import { furnitureSnapTargets, snapFurniture } from '../js/furniture-snap.js';
+import { furnitureSnapTargets, snapFurniture } from '../js/editor/snapping/furniture-snap.js';
 
 let passed = 0;
 let failed = 0;

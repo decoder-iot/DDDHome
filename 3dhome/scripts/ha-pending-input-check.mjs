@@ -14,8 +14,8 @@ export async function haPendingInputFlow(browser, baseUrl) {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     await page.evaluate(async () => {
-      const { ha, openPanel } = await import('/js/devices-panel.js');
-      const { state } = await import('/js/state.js');
+      const { ha, openPanel } = await import('/js/devices/devices-panel.js');
+      const { state } = await import('/js/core/state/state.js');
       state.editMode = false;
       ha.status = 'connected'; ha.ready = true;
       window.pendingCalls = []; window.pendingRequests = [];
@@ -53,18 +53,18 @@ export async function haPendingInputFlow(browser, baseUrl) {
       window.pendingRequests.forEach(request => request.reject(new Error('old request timeout')));
       await Promise.resolve(); await Promise.resolve();
     });
-    assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.devices.find(dev => dev.id === 'lamp').brightness), 90, 'late failures cannot roll back a newer HA state');
+    assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices.find(dev => dev.id === 'lamp').brightness), 90, 'late failures cannot roll back a newer HA state');
     await page.evaluate(() => window.setPendingBrightness(65));
     await page.evaluate(async () => {
-      const { ha } = await import('/js/devices-panel.js');
+      const { ha } = await import('/js/devices/devices-panel.js');
       const next = { entity_id: 'light.pending', state: 'unavailable', attributes: {} };
       ha.states.set(next.entity_id, next);
       for (const listener of ha.listeners) listener(next.entity_id, next, null);
     });
     await page.waitForTimeout(250);
     assert.equal(await page.evaluate(() => window.pendingCalls.length), 2, 'unavailable entity cancels unsent input');
-    assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.devices.find(dev => dev.id === 'lamp').brightness), 90, 'offline retains the last confirmed brightness');
-    await page.evaluate(async () => (await import('/js/devices-panel.js')).openPanel('scene'));
+    assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices.find(dev => dev.id === 'lamp').brightness), 90, 'offline retains the last confirmed brightness');
+    await page.evaluate(async () => (await import('/js/devices/devices-panel.js')).openPanel('scene'));
     assert.equal(await page.locator('#scene-activate').isEnabled(), true, 'never-run scene can be activated');
     await page.locator('#scene-activate').click();
     assert.deepEqual(await page.evaluate(() => window.pendingCalls.at(-1)), ['scene', 'turn_on', {}, { entity_id: 'scene.first_run' }]);

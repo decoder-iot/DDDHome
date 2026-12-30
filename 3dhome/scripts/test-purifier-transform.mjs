@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
-import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceInstallationRange } from '../js/device-presentation.js';
-import { cachedModel } from '../js/model-parts.js';
-import { whiteDevices } from '../js/white-devices.js';
-import { applySelectionResize, captureSelectionResize } from '../js/selection-resize.js';
+import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceInstallationRange } from '../js/domain/devices/device-presentation.js';
+import { cachedModel } from '../js/renderer/geometry/model-parts.js';
+import { whiteDevices } from '../js/devices/models/white-devices.js';
+import { applySelectionResize, captureSelectionResize } from '../js/editor/transform/selection-resize.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 const fan = { type: 'fan', modelId: 'air-purifier-white', layerId: 'env', y: 0, rotY: .21 };
@@ -89,8 +89,8 @@ test('floor-mounted purifier: move, resize, restore a flattened model, undo and 
       const press = selector => hasTouch ? page.tap(selector) : page.click(selector);
       const ready = () => page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
       const read = (id = 'purifier') => page.evaluate(async id => {
-        const { state } = await import('/js/state.js');
-        const { entities } = await import('/js/scene.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { entities } = await import('/js/renderer/scene/scene.js');
         const { x, y, z, scale } = state.devices.find(d => d.id === id);
         const object = entities.get(id);
         if (object.scale.y !== scale.y || object.position.y !== y) throw new Error('model and device disagree');
@@ -106,7 +106,7 @@ test('floor-mounted purifier: move, resize, restore a flattened model, undo and 
       await page.goto('/');
       await ready();
       await page.evaluate(async () => {
-        const { ha } = await import('/js/devices-panel.js');
+        const { ha } = await import('/js/devices/devices-panel.js');
         ha.ready = true; ha.status = 'connected';
         ha.states.set('fan.purifier', { entity_id: 'fan.purifier', state: 'off', attributes: {} });
         ha.callService = window.recordServiceCall;
@@ -117,7 +117,7 @@ test('floor-mounted purifier: move, resize, restore a flattened model, undo and 
       for (const mode of ['3d', 'plan']) {
         if (mode === 'plan') await press('#btn-view-plan');
         await page.waitForFunction(async mode => {
-          const { state } = await import('/js/state.js');
+          const { state } = await import('/js/core/state/state.js');
           return state.viewMode === mode && !state.viewTweening;
         }, mode);
         if (!await page.isVisible('#selection-frame[data-entity-id=purifier]')) await select('purifier');

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { primaryEntityId } from '../js/metric-device.js';
-import { canControlDevice, deviceCapabilities } from '../js/device-capabilities.js';
-import { applyHaEventToDevices, getHaDeviceStateVersion, syncDevicesFromHa } from '../js/ha-client.js';
-import { uniqueByEntity } from '../js/home-logic.js';
-import { devicePreviewLayer } from '../js/device-organization.js';
+import { primaryEntityId } from '../js/domain/devices/metric-device.js';
+import { canControlDevice, deviceCapabilities } from '../js/domain/devices/device-capabilities.js';
+import { applyHaEventToDevices, getHaDeviceStateVersion, syncDevicesFromHa } from '../js/integrations/home-assistant/ha-client.js';
+import { uniqueByEntity } from '../js/domain/devices/home-logic.js';
+import { devicePreviewLayer } from '../js/domain/devices/device-organization.js';
 
 const purifier = metricBindings => ({ type: 'switch', modelId: 'water-purifier-white', metricBindings });
 const ha = { ready: true, status: 'connected', getState: entity_id => entity_id && ({

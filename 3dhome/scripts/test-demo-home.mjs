@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
-import { createDemoHome } from '../js/demo-home.js';
-import { getTemplate } from '../js/templates.js';
-import { buildFurnitureParts } from '../js/furniture-geometry.js';
-import { containsPoint, deviceArea } from '../js/areas.js';
-import { deviceInstallationRange } from '../js/device-presentation.js';
-import { validateLayout } from '../server/database.mjs';
-import { resolveSavedLayout } from '../js/storage.js';
-import { demoSamplesByArea, zoneReadings } from '../js/zone-environment.js';
+import { createDemoHome } from '../js/features/floors/demo-home.js';
+import { getTemplate } from '../js/features/floors/templates.js';
+import { buildFurnitureParts } from '../js/furniture/furniture-geometry.js';
+import { containsPoint, deviceArea } from '../js/domain/areas/areas.js';
+import { deviceInstallationRange } from '../js/domain/devices/device-presentation.js';
+import { validateLayout } from '../server/database/database.mjs';
+import { resolveSavedLayout } from '../js/integrations/storage/storage.js';
+import { demoSamplesByArea, zoneReadings } from '../js/domain/areas/zone-environment.js';
 
 test('南风里 is self-contained and an added copy gets its own references', () => {
   const floor = createDemoHome('first');

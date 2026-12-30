@@ -11,10 +11,10 @@ try {
     for (const editing of [true, false]) {
       await page.evaluate(async (edit) => {
         const THREE = await import('three');
-        const { state } = await import('/js/state.js');
-        const { setEditMode } = await import('/js/editor.js');
-        const { camera, wrap } = await import('/js/scene.js');
-        const { refreshDeviceViews } = await import('/js/device-state.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { setEditMode } = await import('/js/editor/editor.js');
+        const { camera, wrap } = await import('/js/renderer/scene/scene.js');
+        const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
         setEditMode(edit);
         state.currentMode = 'devices';
         state.currentTool = 'select';
@@ -32,7 +32,7 @@ try {
       }, editing);
       await page.waitForTimeout(900);
       const result = await page.evaluate(async (edit) => {
-        const { rebuildDeviceLabels, projectLabels } = await import('/js/overlays.js');
+        const { rebuildDeviceLabels, projectLabels } = await import('/js/ui/labels/overlays.js');
         const selector = edit ? '#device-edit-markers .device-edit-marker, #device-edit-markers .device-screen-cluster'
           : '#labels .device-label, #labels .device-screen-cluster';
         const before = document.querySelector(edit ? '.device-edit-marker[data-id="bounds-0"]' : '.device-label[data-id="bounds-0"]');

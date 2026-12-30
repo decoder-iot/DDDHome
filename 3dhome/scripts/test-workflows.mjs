@@ -40,14 +40,14 @@ test('draw, place, save, reopen and control a light', async t => {
     assert.equal(initial.floors.length, 2);
     assert.equal(initial.floors.find(f => f.name === '书房').walls.length, 0);
     await page.evaluate(async () => {
-      const view = await import('/js/view.js');
-      const scene = await import('/js/scene.js');
+      const view = await import('/js/renderer/camera/view.js');
+      const scene = await import('/js/renderer/scene/scene.js');
       window.planReady = () => scene.camera.isOrthographicCamera && !view.isViewTweening();
     });
     await page.waitForFunction(() => window.planReady());
     for (const [x, z] of [[-3,-2],[2,-2],[2,2],[-3,2]]) {
       const point = await page.evaluate(async ([x,z]) => {
-        const { camera, canvas, orbit } = await import('/js/scene.js');
+        const { camera, canvas, orbit } = await import('/js/renderer/scene/scene.js');
         const v = orbit.target.clone().set(x, 0, z).project(camera);
         return [(1 + v.x) * canvas.clientWidth / 2, (1 - v.y) * canvas.clientHeight / 2];
       }, [x,z]);
@@ -103,7 +103,7 @@ test('draw, place, save, reopen and control a light', async t => {
     await click('[data-level="2700"]');
     assert.ok(await page.isChecked('#toggle-power'));
     const result = await page.evaluate(async () => {
-      const { state } = await import('/js/state.js');
+      const { state } = await import('/js/core/state/state.js');
       const { on, brightness, kelvin } = state.devices[0];
       return { on, brightness, kelvin };
     });

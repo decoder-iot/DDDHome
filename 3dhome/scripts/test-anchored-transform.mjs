@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
-import { captureAnchoredTransform, applyAnchoredScale, installAnchoredTransform, minimumModelRootY } from '../js/anchored-transform.js';
-import { cloneFloorSnapshot } from '../js/floor-data.js';
+import { captureAnchoredTransform, applyAnchoredScale, installAnchoredTransform, minimumModelRootY } from '../js/editor/transform/anchored-transform.js';
+import { cloneFloorSnapshot } from '../js/domain/layout/floor-data.js';
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 function model() {

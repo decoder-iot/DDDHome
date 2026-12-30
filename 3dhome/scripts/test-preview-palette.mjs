@@ -38,8 +38,8 @@ async function exercise(t, browser, width, height) {
   const ready = async () => {
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     await page.evaluate(async () => {
-      window.paletteQA = { scene: await import('/js/scene.js'), floors: await import('/js/floors.js'),
-        state: (await import('/js/state.js')).state };
+      window.paletteQA = { scene: await import('/js/renderer/scene/scene.js'), floors: await import('/js/features/floors/floors.js'),
+        state: (await import('/js/core/state/state.js')).state };
     });
     await page.waitForFunction(() => window.paletteQA.floors.isFloorSceneReady());
     await preview();
@@ -223,7 +223,7 @@ async function exercise(t, browser, width, height) {
   await page.locator('#editor-preview-canvas').waitFor();
   await page.evaluate(async () => {
     const { scene } = window.paletteQA;
-    (await import('/js/editor.js')).selectEntity(scene.wallsGroup.children[0]);
+    (await import('/js/editor/editor.js')).selectEntity(scene.wallsGroup.children[0]);
   });
   await settle();
   const wallHighlighted = () => page.evaluate(() => {
@@ -248,7 +248,7 @@ async function exercise(t, browser, width, height) {
   await page.keyboard.press('Escape');
   await panel.waitFor({ state: 'hidden' });
   assert.equal(await wallHighlighted(), true, 'closing the palette restores the current wall selection');
-  await page.evaluate(async () => (await import('/js/editor.js')).deselect());
+  await page.evaluate(async () => (await import('/js/editor/editor.js')).deselect());
   await click('#btn-undo');
   await check(custom);
   await click('#btn-redo');

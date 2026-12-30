@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { compileFloorDraft } from '../js/ai-floor-plan.js';
-import { changeFurnitureType, turnFurniture } from '../js/furniture-orientation.js';
-import { frontAngle } from '../js/furniture-facing.js';
-import { planFacingEdit } from '../js/furniture-facing-edit.js';
-import { buildFurnitureParts } from '../js/furniture-geometry.js';
-import { furnitureMetrics } from '../js/ai-preview.js';
-import { validateFloor } from '../server/ai-geometry.mjs';
+import { compileFloorDraft } from '../js/features/ai-modeling/ai-floor-plan.js';
+import { changeFurnitureType, turnFurniture } from '../js/domain/furniture/furniture-orientation.js';
+import { frontAngle } from '../js/domain/furniture/furniture-facing.js';
+import { planFacingEdit } from '../js/editor/transform/furniture-facing-edit.js';
+import { buildFurnitureParts } from '../js/furniture/furniture-geometry.js';
+import { furnitureMetrics } from '../js/features/ai-modeling/ai-preview.js';
+import { validateFloor } from '../server/ai/ai-geometry.mjs';
 import { calibrationFixture, recognitionFixture } from './ai-fixtures.mjs';
 
 // 2 cm/px with a 10 × 6 m room, door in centre of the top wall.

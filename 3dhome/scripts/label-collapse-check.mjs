@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 async function seedLights(page, count = 8) {
   await page.evaluate(async count => {
     const THREE = await import('three');
-    const { state } = await import('/js/state.js');
-    const { camera } = await import('/js/scene.js');
-    const { refreshDeviceViews } = await import('/js/device-state.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { camera } = await import('/js/renderer/scene/scene.js');
+    const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(0, 0.15), camera);
     const point = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.35), new THREE.Vector3());
@@ -61,7 +61,7 @@ export async function labelCollapseFlow(browser, baseUrl) {
       assert.ok(caption);
       await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
       assert.equal(await cluster.getAttribute('aria-expanded'), 'true', 'clicking a label child must preserve expansion');
-      assert.ok(await page.evaluate(async () => (await import('/js/state.js')).state.devices.some(device => device.on)),
+      assert.ok(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices.some(device => device.on)),
         'short press still switches the local light');
 
       let point = await canvasTarget(page);
@@ -71,14 +71,14 @@ export async function labelCollapseFlow(browser, baseUrl) {
       assert.ok(await page.locator('.expanded-light').count() > 0);
       await page.mouse.up();
 
-      const before = await page.evaluate(async () => (await import('/js/scene.js')).orbit.getAzimuthalAngle());
+      const before = await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).orbit.getAzimuthalAngle());
       point = await canvasTarget(page);
       await page.mouse.move(point.x, point.y);
       await page.mouse.down();
       await page.mouse.move(point.x + 40, point.y, { steps: 10 });
       await page.mouse.up();
       assert.equal(await cluster.getAttribute('aria-expanded'), 'true', 'canvas drag preserves the expanded labels');
-      const after = await page.evaluate(async () => (await import('/js/scene.js')).orbit.getAzimuthalAngle());
+      const after = await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).orbit.getAzimuthalAngle());
       assert.ok(Math.abs(after - before) > 0.01, 'expanded collection must not prevent camera rotation');
       await cluster.focus();
       await page.keyboard.press('Enter');

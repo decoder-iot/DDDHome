@@ -175,9 +175,9 @@ async function sceneHaFlow(browser, baseUrl) {
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   await waitForBoot(page);
   await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
-    const { refreshDeviceViews } = await import("/js/device-state.js");
-    const { registerSceneHooks } = await import("/js/scenes.js");
+    const { state } = await import("/js/core/state/state.js");
+    const { refreshDeviceViews } = await import("/js/core/state/device-state.js");
+    const { registerSceneHooks } = await import("/js/features/scenes/scenes.js");
     state.devices = [
       { id: "dev-scene-ok", type: "light", name: "同步灯", room: "", x: 0, z: 0, y: 1.2, on: true, brightness: 100, kelvin: 4000, entityId: "light.scene_ok" },
       { id: "dev-scene-fail", type: "light", name: "故障灯", room: "", x: 1, z: 0, y: 1.2, on: true, brightness: 100, kelvin: 4000, entityId: "light.scene_fail" },
@@ -195,14 +195,14 @@ async function sceneHaFlow(browser, baseUrl) {
     });
   });
   // Legacy lighting presets are separate from floor scene/script tags.
-  const result = await page.evaluate(async () => (await import('/js/scenes.js')).applySceneMode('away', {}, { execution: 'ha' }));
+  const result = await page.evaluate(async () => (await import('/js/features/scenes/scenes.js')).applySceneMode('away', {}, { execution: 'ha' }));
   assert.equal(result.succeeded, 1);
   assert.equal(result.failed, 1);
   const resultToast = page.locator(".toast-item").filter({ hasText: "1 个成功" });
   await resultToast.waitFor({ state: "visible", timeout: 7000 });
   assert.match(await resultToast.innerText(), /1 个成功，1 个失败.*故障灯/);
   const remoteState = await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
+    const { state } = await import("/js/core/state/state.js");
     return Object.fromEntries(state.devices.map((device) => [device.entityId, device.on]));
   });
   assert.equal(remoteState["light.scene_ok"], false);
@@ -218,8 +218,8 @@ async function lightingFocusFlow(browser, baseUrl) {
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   await waitForBoot(page);
   await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
-    const { refreshDeviceViews } = await import("/js/device-state.js");
+    const { state } = await import("/js/core/state/state.js");
+    const { refreshDeviceViews } = await import("/js/core/state/device-state.js");
     state.currentMode = "lighting";
     state.expandedCollectionId = null;
     state.deviceCollections = [{ id: 'office-group', name: '办公区', layerId: 'lighting', x: 0, y: 1.2, z: 0 }];
@@ -240,8 +240,8 @@ async function lightingFocusFlow(browser, baseUrl) {
   assert.ok(await officeCluster.evaluate(el => el.classList.contains('on')), 'lit collection is highlighted');
   await officeCluster.evaluate(el => { window.collectionCountLabel = el; });
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
-    const { refreshDeviceViews } = await import('/js/device-state.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
     Object.assign(state.devices.find(device => device.id === 'office-1'), { on: true, brightness: 0 });
     Object.assign(state.devices.find(device => device.id === 'office-2'), { on: true, brightness: 60 });
     refreshDeviceViews({ save: false });
@@ -249,29 +249,29 @@ async function lightingFocusFlow(browser, baseUrl) {
   assert.equal(await officeCluster.locator('.value').textContent(), '开 2 · 关 1', 'state refresh updates counts and treats zero brightness as off');
   assert.equal(await officeCluster.evaluate(el => el === window.collectionCountLabel), true, 'state updates preserve the collection label DOM');
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     window.collectionPowerBefore = state.devices.filter(device => device.collectionId === 'office-group').map(device => ({ id: device.id, on: device.on, brightness: device.brightness }));
     for (const device of state.devices.filter(device => device.collectionId === 'office-group')) device.on = false;
-    (await import('/js/device-state.js')).refreshDeviceViews({ save: false });
+    (await import('/js/core/state/device-state.js')).refreshDeviceViews({ save: false });
   });
   assert.ok(await officeCluster.evaluate(el => el.classList.contains('off') && !el.classList.contains('on')), 'all-off removes collection highlight immediately');
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     for (const saved of window.collectionPowerBefore) Object.assign(state.devices.find(device => device.id === saved.id), saved);
     delete window.collectionPowerBefore;
-    (await import('/js/device-state.js')).refreshDeviceViews({ save: false });
+    (await import('/js/core/state/device-state.js')).refreshDeviceViews({ save: false });
   });
   assert.ok(await officeCluster.evaluate(el => el.classList.contains('on')), 'turning lights back on restores collection highlight');
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
-    const { refreshDeviceViews } = await import('/js/device-state.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
     state.editMode = true;
     refreshDeviceViews({ rebuildLabels: true, save: false });
   });
   assert.equal(await officeCluster.locator('.value').textContent(), '开 2 · 关 1', 'editing shows the same collapsed light counts');
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
-    const { refreshDeviceViews } = await import('/js/device-state.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
     state.editMode = false;
     for (const id of ['office-1', 'office-2']) Object.assign(state.devices.find(device => device.id === id), { on: false, brightness: 0 });
     refreshDeviceViews({ rebuildLabels: true, save: false });
@@ -280,7 +280,7 @@ async function lightingFocusFlow(browser, baseUrl) {
   // Device view refreshes schedule the preview camera frame asynchronously.
   // Compare both states in that frame, not one in the editor's offset frame.
   await page.waitForFunction(async () => {
-    const { orbit } = await import('/js/scene.js');
+    const { orbit } = await import('/js/renderer/scene/scene.js');
     return orbit.frame.y === 0 && orbit.frame.x > 0 && !document.getElementById('room-deck').hidden;
   });
   const collapsedClusterBox = await officeCluster.boundingBox();
@@ -320,7 +320,7 @@ async function lightingFocusFlow(browser, baseUrl) {
   await page.locator('.device-label[data-id="office-1"]').click();
   await page.waitForTimeout(80);
   const afterShortPress = await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
+    const { state } = await import("/js/core/state/state.js");
     return state.devices.find((device) => device.id === "office-1")?.on;
   });
   assert.equal(afterShortPress, true, "short press must toggle the light");
@@ -332,7 +332,7 @@ async function lightingFocusFlow(browser, baseUrl) {
   assert.equal(await page.locator("#brightness-row").isVisible(), true);
   assert.equal(await page.locator("#kelvin-row").isVisible(), true);
   const afterLongPress = await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
+    const { state } = await import("/js/core/state/state.js");
     return state.devices.find((device) => device.id === "office-1")?.on;
   });
   assert.equal(afterLongPress, true, "long press must not toggle the light");
@@ -348,8 +348,8 @@ async function denseLightingLayoutFlow(browser, baseUrl, viewport) {
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   await waitForBoot(page);
   await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
-    const { refreshDeviceViews } = await import("/js/device-state.js");
+    const { state } = await import("/js/core/state/state.js");
+    const { refreshDeviceViews } = await import("/js/core/state/device-state.js");
     state.currentMode = "lighting";
     state.expandedCollectionId = null;
     state.deviceCollections = [{ id: 'dense-group', name: '密集区', layerId: 'lighting', x: 0, y: 1.2, z: 0 }];
@@ -406,7 +406,7 @@ async function denseLightingLayoutFlow(browser, baseUrl, viewport) {
     const clusterBox = await page.locator('[data-id="dense-group"]').boundingBox();
     assert.ok(clusterBox);
     const layoutDebug = await page.evaluate(async () => {
-      const { state } = await import("/js/state.js");
+      const { state } = await import("/js/core/state/state.js");
       const cluster = document.querySelector('[data-id="dense-group"]');
       const wrap = document.getElementById("canvas-wrap")?.getBoundingClientRect();
       const clusterBox = cluster?.getBoundingClientRect();
@@ -495,7 +495,7 @@ async function haLifecycleFlow(browser, baseUrl) {
       }
     }
     window.WebSocket = FakeWebSocket;
-    const { HomeAssistantClient } = await import("/js/ha-client.js");
+    const { HomeAssistantClient } = await import("/js/integrations/home-assistant/ha-client.js");
     const client = new HomeAssistantClient();
     const statuses = [];
     const events = [];
@@ -549,10 +549,10 @@ async function deviceCatalogFlow(browser, baseUrl) {
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   await waitForBoot(page);
   await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
-    const { ha } = await import("/js/devices-panel.js");
-    const { refreshDeviceViews } = await import("/js/device-state.js");
-    const { refreshDeviceCatalog } = await import("/js/device-catalog.js");
+    const { state } = await import("/js/core/state/state.js");
+    const { ha } = await import("/js/devices/devices-panel.js");
+    const { refreshDeviceViews } = await import("/js/core/state/device-state.js");
+    const { refreshDeviceCatalog } = await import("/js/devices/device-catalog.js");
     state.devices = [];
     ha.status = "connected";
     ha.states = new Map([
@@ -576,7 +576,7 @@ async function deviceCatalogFlow(browser, baseUrl) {
   assert.ok(canvasBox);
   await page.waitForTimeout(100);
   const placed = await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
+    const { state } = await import("/js/core/state/state.js");
     const dev = state.devices[0];
     return dev && { id: dev.id, entityId: dev.entityId, name: dev.name, on: dev.on, brightness: dev.brightness, kelvin: dev.kelvin, x: dev.x, z: dev.z };
   });
@@ -596,7 +596,7 @@ async function deviceCatalogFlow(browser, baseUrl) {
   await page.mouse.up();
   await page.waitForTimeout(80);
   const moved = await page.evaluate(async (id) => {
-    const { state } = await import("/js/state.js");
+    const { state } = await import("/js/core/state/state.js");
     const dev = state.devices.find((item) => item.id === id);
     return dev && { x: dev.x, z: dev.z };
   }, placed.id);
@@ -604,7 +604,7 @@ async function deviceCatalogFlow(browser, baseUrl) {
   await page.keyboard.press("Control+z");
   await page.waitForTimeout(80);
   const undone = await page.evaluate(async (id) => {
-    const { state } = await import("/js/state.js");
+    const { state } = await import("/js/core/state/state.js");
     const dev = state.devices.find((item) => item.id === id);
     return dev && { x: dev.x, z: dev.z };
   }, placed.id);
@@ -628,13 +628,13 @@ async function deviceCatalogFlow(browser, baseUrl) {
   });
   await page.waitForTimeout(100);
   const entityIds = await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
+    const { state } = await import("/js/core/state/state.js");
     return state.devices.map((dev) => dev.entityId).sort();
   });
   assert.deepEqual(entityIds, ["light.office", "switch.coffee"], "drag-drop must place and bind the selected HA entity");
 
   const coffee = await page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
+    const { state } = await import("/js/core/state/state.js");
     return state.devices.find((dev) => dev.entityId === "switch.coffee")?.id;
   });
   await page.locator(`.device-label[data-id="${coffee}"]`).click();
@@ -648,8 +648,8 @@ async function deviceCatalogFlow(browser, baseUrl) {
   assert.equal(await page.locator('.device-label[data-kind="device"]').count(), 2, "panel deletion must be undoable");
 
   await page.evaluate(async () => {
-    const { ha } = await import('/js/devices-panel.js');
-    const { refreshDeviceCatalog } = await import('/js/device-catalog.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
+    const { refreshDeviceCatalog } = await import('/js/devices/device-catalog.js');
     for (let i = 0; i < 24; i++) {
       const id = `light.repeat_${i}`;
       ha.states.set(id, { entity_id: id, state: 'off', attributes: { friendly_name: `连续放置灯 ${i}` } });
@@ -681,13 +681,13 @@ async function deviceCatalogFlow(browser, baseUrl) {
   await page.locator('#device-catalog-panel').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#device-catalog-panel').isVisible(), true, 'continued placement needs no tool-menu reopen');
   assert.equal(await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     return state.devices.filter(dev => dev.entityId?.startsWith('light.repeat_')).length;
   }), 2);
   await activateTool(page, 'select');
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
-    const { openPanel } = await import('/js/devices-panel.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { openPanel } = await import('/js/devices/devices-panel.js');
     openPanel(state.devices[0].id);
   });
   await page.locator('#panel-close').click();
@@ -730,8 +730,8 @@ async function editorFlow(browser, baseUrl) {
   await page.waitForTimeout(150);
 
   const wallPoints = await page.evaluate(async () => {
-    const { camera, canvas, entities } = await import("/js/scene.js");
-    const { wallEndpoints } = await import("/js/entities.js");
+    const { camera, canvas, entities } = await import("/js/renderer/scene/scene.js");
+    const { wallEndpoints } = await import("/js/renderer/scene/entities.js");
     const wall = [...entities.values()].filter((obj) => obj.userData?.kind === "wall").at(-1);
     if (!wall) return null;
     const ends = wallEndpoints(wall);
@@ -756,9 +756,9 @@ async function editorFlow(browser, baseUrl) {
   await click(780, 285);
   await page.keyboard.press("Enter");
   const windowPoints = await page.evaluate(async () => {
-    const { camera, canvas, entities } = await import("/js/scene.js");
-    const { wallEndpoints } = await import("/js/entities.js");
-    const { state } = await import('/js/state.js');
+    const { camera, canvas, entities } = await import("/js/renderer/scene/scene.js");
+    const { wallEndpoints } = await import("/js/renderer/scene/entities.js");
+    const { state } = await import('/js/core/state/state.js');
     window.editorInputSelectionReady = () => state.currentTool === 'select' && state.selected?.userData.kind === 'furniture';
     const usedWallIds = new Set(
       [...entities.values()]
@@ -790,7 +790,7 @@ async function editorFlow(browser, baseUrl) {
     await page.mouse.click(point.x, point.y);
     await page.waitForTimeout(20);
     const created = await page.evaluate(async () => {
-      const { entities } = await import("/js/scene.js");
+      const { entities } = await import("/js/renderer/scene/scene.js");
       return [...entities.values()].some((obj) => obj.userData?.kind === "window");
     });
     if (created) break;
@@ -802,19 +802,19 @@ async function editorFlow(browser, baseUrl) {
   await workspace('lighting');
   await page.locator('#device-catalog-list [data-model-id="ceiling-light-white"] .device-keyboard-place').click();
   await page.locator('#control-panel').waitFor({ state: 'visible' });
-  assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.devices.length), 1, 'device placement adds one device');
+  assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices.length), 1, 'device placement adds one device');
   await page.locator("#btn-undo").click();
   await page.waitForTimeout(80);
-  assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.devices.length), 0, 'device undo removes the added device');
+  assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices.length), 0, 'device undo removes the added device');
   await page.locator("#btn-redo").click();
   await page.waitForTimeout(80);
-  assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.devices.length), 1, 'device redo restores the device');
+  assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices.length), 1, 'device redo restores the device');
   await draw("zone");
   // Switching tools schedules layout, then ResizeObserver schedules projection.
   // Wait for both before a screen-space polygon; 30ms is not enough under suite load.
   const zoneViewportReady = await page.evaluate(async () => {
-    const { camera, canvas } = await import('/js/scene.js');
-    const { state } = await import('/js/state.js');
+    const { camera, canvas } = await import('/js/renderer/scene/scene.js');
+    const { state } = await import('/js/core/state/state.js');
     let previous = '';
     let stableFrames = 0;
     const deadline = performance.now() + 5000;
@@ -840,8 +840,8 @@ async function editorFlow(browser, baseUrl) {
   await page.waitForTimeout(180);
 
   const readCounts = () => page.evaluate(async () => {
-    const { state } = await import("/js/state.js");
-    const { entities } = await import("/js/scene.js");
+    const { state } = await import("/js/core/state/state.js");
+    const { entities } = await import("/js/renderer/scene/scene.js");
     const kinds = {};
     for (const obj of entities.values()) kinds[obj.userData?.kind] = (kinds[obj.userData?.kind] || 0) + 1;
     return { devices: state.devices.length, hasRooms: 'rooms' in state,

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { arrangeCollection, translateCollection, validLabelPoint } from '../js/collection-layout.js';
+import { arrangeCollection, translateCollection, validLabelPoint } from '../js/domain/collections/collection-layout.js';
 
 const bounds = { left: 56, right: 744, top: 24, bottom: 576 };
 const anchor = { x: 400, y: 300 };

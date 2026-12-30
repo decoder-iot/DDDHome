@@ -36,8 +36,8 @@ test('预览电器：空调气流、风扇转速、地暖启停、离线恢复�
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
   await page.evaluate(async ({ models, thermostat, fans }) => {
     const { Box3, Raycaster, Vector3 } = await import('three');
-    const { home, entities, furnitureGroup } = await import('/js/scene.js');
-    const { ha } = await import('/js/devices-panel.js');
+    const { home, entities, furnitureGroup } = await import('/js/renderer/scene/scene.js');
+    const { ha } = await import('/js/devices/devices-panel.js');
     ha.status = 'connected'; ha.ready = true;
     window.commands = [];
     ha.callService = async (...args) => window.commands.push(args);
@@ -168,9 +168,9 @@ test('净化器从顶盖向上送风，排气扇从下方吸风；风量、停�
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
   await page.evaluate(async () => {
-    const { home, entities, orbit, camera } = await import('/js/scene.js');
-    const { state } = await import('/js/state.js');
-    const { ha, toggleDevicePower, controlDevice } = await import('/js/devices-panel.js');
+    const { home, entities, orbit, camera } = await import('/js/renderer/scene/scene.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { ha, toggleDevicePower, controlDevice } = await import('/js/devices/devices-panel.js');
     const { Raycaster, Vector3 } = await import('three');
     window.commands = [];
     ha.callService = async (...args) => window.commands.push(args);

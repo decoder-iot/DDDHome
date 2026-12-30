@@ -49,7 +49,7 @@ test('从单台加入已有合集、Shift 多选新建、筛选全选与切层�
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(8000);
   const read = () => page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     return { devices: state.devices, groups: state.deviceCollections, selected: state.selectedDeviceId };
   });
   const editor = page.locator('#collection-member-editor');
@@ -107,15 +107,15 @@ test('从单台加入已有合集、Shift 多选新建、筛选全选与切层�
   await page.click('#collection-only-selected');
   assert.equal(await editor.locator('label.device-label-setting:visible').count(), 3);
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
-    const floors = await import('/js/floors.js');
+    const { state } = await import('/js/core/state/state.js');
+    const floors = await import('/js/features/floors/floors.js');
     window.floorReady = id => state.activeFloorId === id && floors.isFloorSceneReady();
     floors.switchToFloor('upper');
   });
   await editor.waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#collection-canvas, #collection-pick-bar, body.collection-picking').count(), 0);
   await page.waitForFunction(() => window.floorReady('upper'));
-  await page.evaluate(async () => (await import('/js/floors.js')).switchToFloor('floor'));
+  await page.evaluate(async () => (await import('/js/features/floors/floors.js')).switchToFloor('floor'));
   await page.waitForFunction(() => window.floorReady('floor'));
   assert.deepEqual((await read()).devices.map(d => d.collectionId), current.devices.map(d => d.collectionId));
   assert.deepEqual(errors, []);
@@ -144,9 +144,9 @@ test('合集右栏：替换、筛选、取消、转移解散、单步撤销与 S
       const choice = id => `#collection-member-editor .device-label-setting[data-id="${id}"]`;
       const checked = id => page.isChecked(choice(id) + ' input[type=checkbox]');
       const apply = '#collection-member-apply';
-      const history = () => page.evaluate(async () => (await import('/js/undo.js')).historyState());
+      const history = () => page.evaluate(async () => (await import('/js/core/history/undo.js')).historyState());
       const read = async () => organization(await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         return { devices: state.devices, deviceCollections: state.deviceCollections };
       }));
       const saved = async () => organization((await (await context.request.get('/api/layout')).json()).floors[0]);

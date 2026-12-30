@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { Box3, Vector3 } from 'three';
-import { buildFurnitureParts } from '../js/furniture-geometry.js';
-import { furnitureMount } from '../js/furniture-mount.js';
-import { prepareFloorHeightChange } from '../js/floor-height.js';
-import { applySelectionResize, captureSelectionResize } from '../js/selection-resize.js';
+import { buildFurnitureParts } from '../js/furniture/furniture-geometry.js';
+import { furnitureMount } from '../js/domain/furniture/furniture-mount.js';
+import { prepareFloorHeightChange } from '../js/domain/layout/floor-height.js';
+import { applySelectionResize, captureSelectionResize } from '../js/editor/transform/selection-resize.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} ≈ ${expected}`);
@@ -77,7 +77,7 @@ test('吊柜：目录别名、安装高度、拖动缩放、复制、撤销重�
       const ready = () => page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
       const click = selector => hasTouch ? page.tap(selector) : page.click(selector);
       const furniture = () => page.evaluate(async () => {
-        const { captureCurrentFloorData } = await import('/js/floors.js');
+        const { captureCurrentFloorData } = await import('/js/features/floors/floors.js');
         return captureCurrentFloorData().furniture.map(({ id, type, x, y, z, scale, rotY }) =>
           ({ id, type, x: x + 0, y, z: z + 0, scale, rotY }));
       });
@@ -166,7 +166,7 @@ test('吊柜：目录别名、安装高度、拖动缩放、复制、撤销重�
       await page.fill('#editor-floor-height', '2.8');
       await click('#editor-floor-height-apply');
       assert.deepEqual(await furniture(), copied);
-      assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.floorHeight), 2.8);
+      assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.floorHeight), 2.8);
       await Promise.all([
         page.waitForResponse(r => r.url().endsWith('/api/layout') && r.request().method() === 'PUT' && r.ok()),
         click('#btn-save'),
@@ -175,8 +175,8 @@ test('吊柜：目录别名、安装高度、拖动缩放、复制、撤销重�
       await ready();
       assert.deepEqual(await furniture(), copied);
       const upperY = await page.evaluate(async () => {
-        const { showAllFloorsView } = await import('/js/floors.js');
-        const { home } = await import('/js/scene.js');
+        const { showAllFloorsView } = await import('/js/features/floors/floors.js');
+        const { home } = await import('/js/renderer/scene/scene.js');
         showAllFloorsView();
         const upper = home.children.find(item => item.userData.floorId === 'upper');
         return upper.children.find(item => item.userData.sourceId === 'high').position.y;

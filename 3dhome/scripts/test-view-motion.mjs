@@ -17,8 +17,8 @@ test('preview morph keeps both camera poses, dock offset and reversible motion',
     await page.goto(base);
     await page.locator('#boot-loader').waitFor({state: 'hidden'});
     await page.evaluate(async () => {
-      const scene = await import('/js/scene.js');
-      const { state } = await import('/js/state.js');
+      const scene = await import('/js/renderer/scene/scene.js');
+      const { state } = await import('/js/core/state/state.js');
       const { orbit, orthoCamera, perspCamera } = scene;
       const frame = () => new Promise(requestAnimationFrame);
       const footprint = () => {

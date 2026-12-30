@@ -14,14 +14,14 @@
  *   furniture.js / defaults.js            content
  *   storage.js / ha-client.js             persistence · HA protocol
  */
-import { LAYOUT_FORMAT_MESSAGE } from './layout-schema.js';
-import { state } from "./state.js";
-import { DRAW_TOOLS } from './constants.js';
-import { toast, $, initModal, showConfirm, openExclusivePanel, showPanel, hidePanel } from "./utils.js";
-import { resize, initViewportSizing, onViewportResize, renderFrame, drawScene, orbit, perspCamera, requestRender } from "./scene.js";
-import { requestFrame, startFrameLoop } from './frame-loop.js';
-import { loadPreferences, savePreference } from "./storage.js";
-import { projectFloorCallouts } from './floor-callouts.js';
+import { LAYOUT_FORMAT_MESSAGE } from './domain/layout/layout-schema.js';
+import { state } from "./core/state/state.js";
+import { DRAW_TOOLS } from './core/constants.js';
+import { toast, $, initModal, showConfirm, openExclusivePanel, showPanel, hidePanel } from "./ui/utils.js";
+import { resize, initViewportSizing, onViewportResize, renderFrame, drawScene, orbit, perspCamera, requestRender } from "./renderer/scene/scene.js";
+import { requestFrame, startFrameLoop } from './renderer/scene/frame-loop.js';
+import { loadPreferences, savePreference } from "./integrations/storage/storage.js";
+import { projectFloorCallouts } from './features/floors/floor-callouts.js';
 import {
   registerFloorHooks,
   tryLoadLayout,
@@ -35,8 +35,8 @@ import {
   tickFloorTween,
   interruptFloorTransition,
   isFloorSceneReady,
-} from "./floors.js";
-import { setViewMode, fitCameraToLayout, reframePreview, apply3dOrbitSettings, syncViewUi, tickViewTween, interruptViewTransition } from "./view.js";
+} from "./features/floors/floors.js";
+import { setViewMode, fitCameraToLayout, reframePreview, apply3dOrbitSettings, syncViewUi, tickViewTween, interruptViewTransition } from "./renderer/camera/view.js";
 import {
   rebuildDeviceLabels,
   updateAllLabels,
@@ -51,7 +51,7 @@ import {
   closeZonePanel,
   tickDeviceLights,
   tickLabelAnimations,
-} from "./overlays.js";
+} from "./ui/labels/overlays.js";
 import {
   initEditor,
   setEditMode,
@@ -75,63 +75,63 @@ import {
   setSnapEnabled,
   rotateSelectedQuarterTurn,
   registerFurnitureControlHooks,
-} from "./editor.js";
+} from "./editor/editor.js";
 import { initDevicesPanel, hydrateSettingsFromSqlite, openPanel, closePanel, toggleDevicePower, canControl, ha, devicePowerTask,
-  collectionControlStatus, controlCollection } from "./devices-panel.js";
-import { deviceCapabilities } from './device-capabilities.js';
-import { applyHaEventToDevices, syncDevicesFromHa } from './ha-client.js';
-import { initContextMenu, registerContextMenuHooks } from "./context-menu.js";
-import { snapToNearestWall } from "./editor.js";
-import { applyDaylight, DEFAULT_DAYLIGHT_TIME } from "./daylight.js";
-import { DEVICE_LAYERS, previewLayerId } from './device-organization.js';
-import { initCollectionPanel, openCollectionPanel, closeCollectionPanel } from './collection-panel.js';
-import { initCollectionCard } from './collection-card.js';
-import { initCollectionMemberEditor, openCollectionMemberEditor, startCollectionSelection } from './device-collection-create.js';
-import { registerDeviceLabels } from './device-state.js';
-import { projectCollectionCanvas } from './collection-canvas.js';
-import { projectEditorDeviceLocator } from './editor-device-locate.js';
-import { initLayoutTransfer } from './layout-transfer.js';
-import { initDeviceDrag, beginLabelDrag, beginCatalogDrag, addDeviceAtCenter } from './device-drag.js';
-import { createDeviceFromTemplate } from './editor.js';
-import { selectDeviceObject, beginPlaceholderEntityDrag } from './editor.js';
-import { deviceCategory } from './device-presentation.js';
-import { initDevicePlaceholders } from './device-placeholders.js';
-import { initPlanDeviceNames, projectPlanDeviceNames } from './plan-device-layout.js';
-import { clearSceneMode, registerSceneHooks, runDemoScene } from "./scenes.js";
-import { rebuildZoneMeshes, tickZonePulse, registerZoneHooks } from "./zones.js";
-import { tickFurnitureAnimations } from "./furniture.js";
-import { tickApplianceEffects, canSpinFan } from './appliance-effects.js';
-import { syncBindingHighlights } from './binding-highlight.js';
-import { initDeviceCatalog } from "./device-catalog.js";
-import { initWorkspaceUi, syncWorkspaceLayout } from "./workspace-ui.js";
-import { initDeviceList, openDeviceList, selectListRecord } from "./device-list.js";
-import { initFurnitureControls, openFurnitureControls, onBindingChanged, refreshFurnitureControls, furnitureLabelInfo } from './furniture-controls.js';
-import { initFurnitureLabels } from './furniture-labels.js';
-import { tickSelectionScan } from './selection-scan.js';
-import { initFloorOrdering } from './floor-order.js';
-import { reorderFloorDisplay } from './floors.js';
-import { setEditorLayer } from './editor.js';
-import { initEditorMenu, setEditorWorkspace } from './editor-menu.js';
-import { initEditorFavorites } from './editor-favorites.js';
-import { initEditorShell } from './editor-shell.js';
-import { initEditorWorkbench, revealEditorInspector } from './editor-workbench.js';
-import { initAiModeling } from './ai-entry.js';
-import { initEditorPreview, tickEditorPreview } from './editor-preview.js';
-import { syncEditorSelection } from './editor-selection.js';
-import { initEditorSurfaces } from './editor-surfaces.js';
-import { modelWorkspace } from './editor-categories.js';
-import { initTouchControls } from './touch-controls.js';
-import { keepSelectionVisible } from './placement-space.js';
-import { initModelFocus, selectPreviewModel, tickModelFocus } from './model-focus.js';
-import { initFloorHeightUI } from './floor-height-ui.js';
-import { createSceneTagRunner } from './floor-scene-logic.js';
-import { setPreviewFurnitureSelectionHook } from './editor.js';
-import { initSelectionActions, syncSelectionActions } from './selection-actions.js';
-import { openEntityPickerForSelect } from './entity-picker.js';
-import { furnitureDomains, furniturePowerTask } from './furniture-controls.js';
-import { initUiPresentation } from './ui-presentation.js';
-import { tickRoomDeck } from './room-deck.js';
-import { initHomeHub } from './home-hub.js';
+  collectionControlStatus, controlCollection } from "./devices/devices-panel.js";
+import { deviceCapabilities } from './domain/devices/device-capabilities.js';
+import { applyHaEventToDevices, syncDevicesFromHa } from './integrations/home-assistant/ha-client.js';
+import { initContextMenu, registerContextMenuHooks } from "./ui/context-menu.js";
+import { snapToNearestWall } from "./editor/editor.js";
+import { applyDaylight, DEFAULT_DAYLIGHT_TIME } from "./renderer/lighting/daylight.js";
+import { DEVICE_LAYERS, previewLayerId } from './domain/devices/device-organization.js';
+import { initCollectionPanel, openCollectionPanel, closeCollectionPanel } from './editor/collections/collection-panel.js';
+import { initCollectionCard } from './ui/cards/collection-card.js';
+import { initCollectionMemberEditor, openCollectionMemberEditor, startCollectionSelection } from './editor/collections/device-collection-create.js';
+import { registerDeviceLabels } from './core/state/device-state.js';
+import { projectCollectionCanvas } from './editor/collections/collection-canvas.js';
+import { projectEditorDeviceLocator } from './editor/inspector/editor-device-locate.js';
+import { initLayoutTransfer } from './features/layout/layout-transfer.js';
+import { initDeviceDrag, beginLabelDrag, beginCatalogDrag, addDeviceAtCenter } from './editor/transform/device-drag.js';
+import { createDeviceFromTemplate } from './editor/editor.js';
+import { selectDeviceObject, beginPlaceholderEntityDrag } from './editor/editor.js';
+import { deviceCategory } from './domain/devices/device-presentation.js';
+import { initDevicePlaceholders } from './editor/placement/device-placeholders.js';
+import { initPlanDeviceNames, projectPlanDeviceNames } from './ui/labels/plan-device-layout.js';
+import { clearSceneMode, registerSceneHooks, runDemoScene } from "./features/scenes/scenes.js";
+import { rebuildZoneMeshes, tickZonePulse, registerZoneHooks } from "./renderer/scene/zones.js";
+import { tickFurnitureAnimations } from "./furniture/furniture.js";
+import { tickApplianceEffects, canSpinFan } from './renderer/effects/appliance-effects.js';
+import { syncBindingHighlights } from './renderer/effects/binding-highlight.js';
+import { initDeviceCatalog } from "./devices/device-catalog.js";
+import { initWorkspaceUi, syncWorkspaceLayout } from "./ui/workspace-ui.js";
+import { initDeviceList, openDeviceList, selectListRecord } from "./editor/inspector/device-list.js";
+import { initFurnitureControls, openFurnitureControls, onBindingChanged, refreshFurnitureControls, furnitureLabelInfo } from './furniture/furniture-controls.js';
+import { initFurnitureLabels } from './ui/labels/furniture-labels.js';
+import { tickSelectionScan } from './editor/selection/selection-scan.js';
+import { initFloorOrdering } from './features/floors/floor-order.js';
+import { reorderFloorDisplay } from './features/floors/floors.js';
+import { setEditorLayer } from './editor/editor.js';
+import { initEditorMenu, setEditorWorkspace } from './editor/editor-menu.js';
+import { initEditorFavorites } from './editor/editor-favorites.js';
+import { initEditorShell } from './editor/editor-shell.js';
+import { initEditorWorkbench, revealEditorInspector } from './editor/editor-workbench.js';
+import { initAiModeling } from './features/ai-modeling/ai-entry.js';
+import { initEditorPreview, tickEditorPreview } from './editor/editor-preview.js';
+import { syncEditorSelection } from './editor/selection/editor-selection.js';
+import { initEditorSurfaces } from './editor/editor-surfaces.js';
+import { modelWorkspace } from './editor/editor-categories.js';
+import { initTouchControls } from './renderer/camera/touch-controls.js';
+import { keepSelectionVisible } from './editor/placement/placement-space.js';
+import { initModelFocus, selectPreviewModel, tickModelFocus } from './editor/selection/model-focus.js';
+import { initFloorHeightUI } from './editor/inspector/floor-height-ui.js';
+import { createSceneTagRunner } from './features/scenes/floor-scene-logic.js';
+import { setPreviewFurnitureSelectionHook } from './editor/editor.js';
+import { initSelectionActions, syncSelectionActions } from './editor/selection/selection-actions.js';
+import { openEntityPickerForSelect } from './ui/entity-picker.js';
+import { furnitureDomains, furniturePowerTask } from './furniture/furniture-controls.js';
+import { initUiPresentation } from './ui/ui-presentation.js';
+import { tickRoomDeck } from './ui/cards/room-deck.js';
+import { initHomeHub } from './ui/home-hub.js';
 
 // ---------------------------------------------------------------------------
 // Cross-module hooks

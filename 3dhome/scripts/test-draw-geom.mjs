@@ -16,8 +16,8 @@ import {
   wallSolidBoxes,
   offsetPolygon,
   pointInPolygon,
-} from "../js/draw-geom.js";
-import { closingAreaLoop } from '../js/areas.js';
+} from "../js/domain/layout/draw-geom.js";
+import { closingAreaLoop } from '../js/domain/areas/areas.js';
 
 let passed = 0;
 let failed = 0;

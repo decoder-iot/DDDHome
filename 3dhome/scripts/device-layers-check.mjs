@@ -37,21 +37,21 @@ export async function deviceLayersFlow(browser, baseUrl) {
       if (await group.getAttribute('aria-expanded') !== 'true') await group.click();
       await page.locator('.device-label[data-id="layer-0"]').click();
       await page.locator('#control-panel').waitFor({ state: 'visible' });
-      assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.selectedCollectionId), null, 'device selection cannot retain a collection delete target');
-      assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.devices[0].on), false, 'edit label click never toggles');
+      assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.selectedCollectionId), null, 'device selection cannot retain a collection delete target');
+      assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.devices[0].on), false, 'edit label click never toggles');
       assert.equal(await page.locator('#device-layer').inputValue(), 'lighting');
       await (await editorLocator(page, '#device-layer')).selectOption('curtains');
-      assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.currentMode), 'curtains');
+      assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.currentMode), 'curtains');
       assert.equal(await page.locator('#device-type').inputValue(), 'light', 'layer does not change device type');
       await page.locator('#panel-close').click();
       assert.equal(await page.locator('.device-label').count(), 1);
       await page.screenshot({ path: path.join(output, `edit-${viewport.width}x${viewport.height}.png`) });
       await page.locator('#btn-edit-toggle').click();
-      assert.equal(await page.evaluate(async () => (await import('/js/state.js')).state.currentMode), 'devices');
+      assert.equal(await page.evaluate(async () => (await import('/js/core/state/state.js')).state.currentMode), 'devices');
       await page.screenshot({ path: path.join(output, `preview-${viewport.width}x${viewport.height}.png`) });
       await page.locator('#btn-edit-toggle').click();
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         state.devices[0].layerId = 'lighting';
         state.devices[0].collectionId = 'floor-reset-group';
         state.devices[1].collectionId = 'floor-reset-group';
@@ -60,12 +60,12 @@ export async function deviceLayersFlow(browser, baseUrl) {
       await clickEditor(page, '[data-mode="lighting"]');
       await page.locator('.device-label[data-id="floor-reset-group"]').click();
       await page.evaluate(async () => {
-        const { applyFloorSnapshot } = await import('/js/floors.js');
+        const { applyFloorSnapshot } = await import('/js/features/floors/floors.js');
         applyFloorSnapshot({ devices: [], deviceCollections: [], walls: [], furniture: [], zones: [], doors: [], windows: [] });
       });
       assert.equal(await page.locator('#collection-panel').isVisible(), false, 'replacing the floor closes collection properties');
       assert.deepEqual(await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         return [state.selectedCollectionId, state.expandedCollectionId];
       }), [null, null], 'floor replacement clears runtime collection state');
       assert.deepEqual(errors, []);

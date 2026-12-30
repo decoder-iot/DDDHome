@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeAngleRad, displayAngleDeg, inputAngleRad, editedAngleRad } from '../js/utils.js';
+import { normalizeAngleRad, displayAngleDeg, inputAngleRad, editedAngleRad } from '../js/ui/utils.js';
 
 const TAU = Math.PI * 2;
 const quarter = Math.PI / 2;

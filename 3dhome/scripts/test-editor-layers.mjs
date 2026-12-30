@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { entityEditorLayer, canSelectEditorEntity, isDeviceLayer, historyTouchesFrozen, snapshotTouchesFrozen } from '../js/editor-layers.js';
-import { state } from '../js/state.js';
-import { canvasLayers, floorHeightEditHint } from '../js/canvas-layers.js';
+import { entityEditorLayer, canSelectEditorEntity, isDeviceLayer, historyTouchesFrozen, snapshotTouchesFrozen } from '../js/editor/editor-layers.js';
+import { state } from '../js/core/state/state.js';
+import { canvasLayers, floorHeightEditHint } from '../js/editor/canvas-layers.js';
 
 state.editMode = true;
 state.activeFloorId = 'selection-fixture';

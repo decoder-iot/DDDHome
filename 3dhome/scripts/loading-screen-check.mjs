@@ -115,7 +115,7 @@ export async function loadingScreenFlow(browser, baseUrl) {
       assert.equal(await page.evaluate(() => document.body.classList.contains('app-loading')), false);
       assert.equal(await page.locator('#canvas-wrap canvas').isVisible(), true, 'the ready 3D canvas is revealed');
       const rendered = await page.evaluate(async () => {
-        const { renderer } = await import('/js/scene.js');
+        const { renderer } = await import('/js/renderer/scene/scene.js');
         return renderer.info.render.frame > 0 && renderer.info.render.calls > 0;
       });
       assert.equal(rendered, true, 'completion happens after rendering the loaded scene');

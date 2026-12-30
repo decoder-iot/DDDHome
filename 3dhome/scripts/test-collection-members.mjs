@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyCollectionMembers, planCollectionMembers } from '../js/collection-members.js';
-import { captureDeviceOrganization, restoreDeviceOrganization } from '../js/device-organization.js';
+import { applyCollectionMembers, planCollectionMembers } from '../js/domain/collections/collection-members.js';
+import { captureDeviceOrganization, restoreDeviceOrganization } from '../js/domain/devices/device-organization.js';
 
 const layerId = 'lighting';
 const group = (id, name) => ({ id, name, layerId, x: 5, y: 0, z: -3, useAnchorHeight: true });

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
-import { isWaterHeater } from '../js/device-presentation.js';
-import { applySceneToDevices, batchControlFilter, executeSceneWrites } from '../js/home-logic.js';
-import { collectionFields } from '../js/collection-controls.js';
+import { isWaterHeater } from '../js/domain/devices/device-presentation.js';
+import { applySceneToDevices, batchControlFilter, executeSceneWrites } from '../js/domain/devices/home-logic.js';
+import { collectionFields } from '../js/domain/collections/collection-controls.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 const relay = 'switch.shared_heater';
@@ -75,11 +75,11 @@ test('mock HA: room and collection power, presets, manual controls and edit isol
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   await page.evaluate(async attrs => {
-    const { state } = await import('/js/state.js');
-    const panel = await import('/js/devices-panel.js');
+    const { state } = await import('/js/core/state/state.js');
+    const panel = await import('/js/devices/devices-panel.js');
     const { ha } = panel;
     const dev = id => state.devices.find(d => d.id === id);
-    window.qa = { state, panel, dev, calls: [], scenes: await import('/js/scenes.js'), floors: await import('/js/floors.js') };
+    window.qa = { state, panel, dev, calls: [], scenes: await import('/js/features/scenes/scenes.js'), floors: await import('/js/features/floors/floors.js') };
     ha.send = async msg => {
       if (msg.type !== 'call_service') return [];
       const id = msg.target.entity_id;
@@ -96,7 +96,7 @@ test('mock HA: room and collection power, presets, manual controls and edit isol
     for (const listen of ha.listeners) listen(null, null, null, { full: true });
   }, heaterAttrs);
   await page.waitForFunction(() => qa.floors.isFloorSceneReady());
-  const catalog = await page.evaluate(async () => (await import('/js/device-catalog.js')).deviceCatalogGroups('appliances'));
+  const catalog = await page.evaluate(async () => (await import('/js/devices/device-catalog.js')).deviceCatalogGroups('appliances'));
   for (const [id, name, dimensions] of [
     ['electric-water-heater', '电热水器', /直径 42 × 高 78 cm/],
     ['horizontal-water-heater', '横式电热水器', /宽 80 × 高 45 × 厚 29 cm/],

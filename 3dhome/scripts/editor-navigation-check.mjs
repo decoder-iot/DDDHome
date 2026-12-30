@@ -14,7 +14,7 @@ export async function editorNavigationFlow(browser, baseUrl) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
-        const { applyLayout } = await import('/js/floors.js');
+        const { applyLayout } = await import('/js/features/floors/floors.js');
         applyLayout({ version: 5, activeFloorId: 'a', floors: ['a', 'b', 'c'].map((id, i) => ({ id, name: `${i + 1}F`,
           walls: [{ id: `wall-${id}`, x1: -3, z1: -3, x2: 3, z2: -3, height: 2.7, thickness: 0.15 }], devices: [], furniture: [], floorBounds: { minX: -3, maxX: 3, minZ: -3, maxZ: 3 } })) });
       });
@@ -37,19 +37,19 @@ export async function editorNavigationFlow(browser, baseUrl) {
       await page.mouse.move(boxes[2].x + 20, boxes[2].y + boxes[2].height * 0.65, { steps: 12 });
       await page.mouse.up();
       assert.deepEqual(await buttons.evaluateAll(elements => elements.map(el => el.dataset.floorId)), ['b', 'a', 'c'], JSON.stringify(await page.evaluate(async ({ boxes }) => {
-        const { state } = await import('/js/state.js');
+        const { state } = await import('/js/core/state/state.js');
         return { boxes, edit: state.editMode, all: state.showAllFloors, tween: state.viewTweening,
           hits: boxes.map(box => document.elementFromPoint(box.x + 20, box.y + box.height * .65)?.outerHTML.slice(0, 250)) };
       }, { boxes })));
       const snapshot = await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { serializeLayout } = await import('/js/floors.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { serializeLayout } = await import('/js/features/floors/floors.js');
         return { active: state.activeFloorId, layout: serializeLayout() };
       });
       assert.equal(snapshot.active, 'a', 'sorting does not select a different floor');
       assert.deepEqual(snapshot.layout.floors.map(f => f.id), ['c', 'a', 'b'], 'physical stack follows navigation from bottom to top');
       assert.deepEqual(snapshot.layout.floors.map(f => f.walls[0].id), ['wall-c', 'wall-a', 'wall-b'], 'floor contents follow their original identities');
-      await page.evaluate(async layout => (await import('/js/storage.js')).persistLayout(layout), snapshot.layout);
+      await page.evaluate(async layout => (await import('/js/integrations/storage/storage.js')).persistLayout(layout), snapshot.layout);
       await page.reload({ waitUntil: 'networkidle' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       assert.deepEqual(await buttons.evaluateAll(elements => elements.map(el => el.dataset.floorId)), ['b', 'a', 'c'], 'refresh retains display order');
@@ -73,22 +73,22 @@ export async function editorNavigationFlow(browser, baseUrl) {
       await page.locator('#btn-edit-toggle').click();
       await page.locator('.floor-button.all-btn').click();
       await page.evaluate(async () => {
-        const { home, orbit } = await import('/js/scene.js');
-        const { state } = await import('/js/state.js');
+        const { home, orbit } = await import('/js/renderer/scene/scene.js');
+        const { state } = await import('/js/core/state/state.js');
         window.stackSettled = () => state.showAllFloors && orbit.enabled && home.children.filter(child => child.userData?.isStackedFloor).length === 3;
       });
       await page.waitForFunction(() => window.stackSettled());
       const actualStack = await page.evaluate(async () => {
-        const { home } = await import('/js/scene.js');
-        const { FLOOR_STORY_H } = await import('/js/constants.js');
+        const { home } = await import('/js/renderer/scene/scene.js');
+        const { FLOOR_STORY_H } = await import('/js/core/constants.js');
         return home.children.filter(child => child.userData?.isStackedFloor).sort((a, b) => a.position.y - b.position.y)
           .map(child => ({ id: child.userData.floorId, level: child.position.y / FLOOR_STORY_H }));
       });
       assert.deepEqual(actualStack.map(floor => floor.id), expectedBottomUp, 'rendered floors follow the saved drag order');
       assert.ok(actualStack.every((floor, level) => Math.abs(floor.level - level) < 1e-6), 'rendered floor elevations match their new levels');
       const migrated = await page.evaluate(async saved => {
-        const { applyLayout } = await import('/js/floors.js');
-        const { state } = await import('/js/state.js');
+        const { applyLayout } = await import('/js/features/floors/floors.js');
+        const { state } = await import('/js/core/state/state.js');
         applyLayout({ ...saved, floors: ['a', 'b', 'c'].map(id => saved.floors.find(floor => floor.id === id)) });
         return state.floorsStore.map(floor => floor.id);
       }, snapshot.layout);

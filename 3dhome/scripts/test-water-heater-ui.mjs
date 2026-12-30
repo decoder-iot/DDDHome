@@ -21,8 +21,8 @@ test('heater tiles open details before activation and only send supported comman
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({state:'hidden', timeout:30000});
   await page.evaluate(async ([id,horizontal])=>{
-    const {ha, openPanel} = await import('/js/devices-panel.js');
-    const {state} = await import('/js/state.js');
+    const {ha, openPanel} = await import('/js/devices/devices-panel.js');
+    const {state} = await import('/js/core/state/state.js');
     const publish = (key,value,attributes) => {
       const entity = {entity_id:key,state:value,attributes};
       ha.states.set(key,entity);

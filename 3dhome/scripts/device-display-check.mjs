@@ -43,10 +43,10 @@ function assertLabels(labels) {
 async function assertFixedProjection(page) {
   const result = await page.evaluate(async selector => {
     const THREE = await import('three');
-    const { state } = await import('/js/state.js');
-    const { defaultWallHeight } = await import('/js/floor-height.js');
-    const { camera, orbit, wrap } = await import('/js/scene.js');
-    const { projectLabels } = await import('/js/overlays.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { defaultWallHeight } = await import('/js/domain/layout/floor-height.js');
+    const { camera, orbit, wrap } = await import('/js/renderer/scene/scene.js');
+    const { projectLabels } = await import('/js/ui/labels/overlays.js');
     const position = camera.position.clone();
     const target = orbit.target.clone();
     const offsets = new Map();
@@ -112,10 +112,10 @@ export async function deviceDisplayFlow(browser, baseUrl) {
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
         const THREE = await import('three');
-        const { state } = await import('/js/state.js');
-        const { defaultWallHeight } = await import('/js/floor-height.js');
-        const { camera } = await import('/js/scene.js');
-        const { refreshDeviceViews } = await import('/js/device-state.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { defaultWallHeight } = await import('/js/domain/layout/floor-height.js');
+        const { camera } = await import('/js/renderer/scene/scene.js');
+        const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
         const ray = new THREE.Raycaster();
         // Leave the ceiling projection clear of the left editor toolbar
         // and the preview controls at the top of short viewports.
@@ -157,8 +157,8 @@ export async function deviceDisplayFlow(browser, baseUrl) {
       await page.locator('#mode-tabs [data-mode="devices"]').click();
       for (const count of [1, 12, 30, 60]) {
         await page.evaluate(async count => {
-          const { state } = await import('/js/state.js');
-          const { refreshDeviceViews } = await import('/js/device-state.js');
+          const { state } = await import('/js/core/state/state.js');
+          const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
           const sample = state.devices[0];
           state.selectedDeviceId = null;
           state.deviceCollections = [];
@@ -209,11 +209,11 @@ export async function deviceDisplayFlow(browser, baseUrl) {
         }
         if (count > 1) {
           await page.evaluate(async () => {
-            const { state } = await import('/js/state.js');
+            const { state } = await import('/js/core/state/state.js');
             const sample = state.devices[0];
             state.deviceCollections = [{ id: 'projection-group', name: 'Projection group', layerId: 'devices', x: sample.x, y: sample.y, z: sample.z }];
             state.devices.slice(0, 2).forEach(device => { device.collectionId = 'projection-group'; });
-            (await import('/js/overlays.js')).rebuildDeviceLabels();
+            (await import('/js/ui/labels/overlays.js')).rebuildDeviceLabels();
           });
           await assertFixedProjection(page);
         }

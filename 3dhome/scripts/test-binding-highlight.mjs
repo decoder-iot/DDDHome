@@ -53,10 +53,10 @@ test('预览绑定高亮：分类、静态贴面、离线、编辑和全楼隔�
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 30000 });
   await page.evaluate(async () => {
-    const { home, entities, orbit } = await import('/js/scene.js');
-    const { state } = await import('/js/state.js');
-    const { isFloorSceneReady } = await import('/js/floors.js');
-    const { animateCurtainOpenness } = await import('/js/furniture.js');
+    const { home, entities, orbit } = await import('/js/renderer/scene/scene.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { isFloorSceneReady } = await import('/js/features/floors/floors.js');
+    const { animateCurtainOpenness } = await import('/js/furniture/furniture.js');
     const { Box3, Raycaster, Vector3 } = await import('three');
     const root = () => home.getObjectByName('binding-highlights');
     const meshes = group => group.getObjectsByProperty('isMesh', true);
@@ -94,7 +94,7 @@ test('预览绑定高亮：分类、静态贴面、离线、编辑和全楼隔�
   await expect(boundModels);
   assert.deepEqual(await page.evaluate(() => window.qa.pick()), [true, 0], 'the source is pickable but its light effect is not');
   const idle = () => page.evaluate(async () => {
-    const { syncBindingHighlights } = await import('/js/binding-highlight.js');
+    const { syncBindingHighlights } = await import('/js/renderer/effects/binding-highlight.js');
     for (let i = 0; i < 8; i++) {
       await new Promise(requestAnimationFrame);
       if (syncBindingHighlights(window.qa.isFloorSceneReady()) !== false) return false;
@@ -106,7 +106,7 @@ test('预览绑定高亮：分类、静态贴面、离线、编辑和全楼隔�
   // Render the same silhouette with and without its highlight on a temporary
   // layer, excluding labels, the floor and all unrelated objects.
   const measure = (id, centerY, offset) => page.evaluate(async ({ id, centerY, offset }) => {
-    const { scene, renderer, entities, renderFrame } = await import('/js/scene.js');
+    const { scene, renderer, entities, renderFrame } = await import('/js/renderer/scene/scene.js');
     const { PerspectiveCamera, Vector3 } = await import('three');
     const model = entities.get(id), effect = window.qa.root().children.find(group => group.userData.targetId === id);
     const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
@@ -162,11 +162,11 @@ test('预览绑定高亮：分类、静态贴面、离线、编辑和全楼隔�
     assert.ok(result.tinted > result.inside * .95, id + ': whole surface is yellow: ' + JSON.stringify(result));
   }
   await page.evaluate(async () => {
-    const { entities } = await import('/js/scene.js');
-    (await import('/js/selection-scan.js')).setSelectionScan(entities.get('drape'));
+    const { entities } = await import('/js/renderer/scene/scene.js');
+    (await import('/js/editor/selection/selection-scan.js')).setSelectionScan(entities.get('drape'));
   });
   await expect(boundModels.filter(id => id !== 'drape')); // No second yellow layer on the selected curtain.
-  await page.evaluate(async () => (await import('/js/selection-scan.js')).clearSelectionScan());
+  await page.evaluate(async () => (await import('/js/editor/selection/selection-scan.js')).clearSelectionScan());
   await expect(boundModels);
   await page.evaluate(() => window.qa.open());
   await page.waitForFunction(() => window.qa.curtainZ() > .45 && window.qa.rollerY() > 1.5);
@@ -181,8 +181,8 @@ test('预览绑定高亮：分类、静态贴面、离线、编辑和全楼隔�
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(async () => {
-    const { entities } = await import('/js/scene.js');
-    (await import('/js/furniture.js')).setCurtainOpenness(entities.get('drape'), .4);
+    const { entities } = await import('/js/renderer/scene/scene.js');
+    (await import('/js/furniture/furniture.js')).setCurtainOpenness(entities.get('drape'), .4);
   });
   await expect(boundModels);
   await shot('narrow');

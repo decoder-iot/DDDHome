@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
-import { sampleCounts, EXTRA_LIGHT_BUDGET } from '../js/light-distribution.js';
-import { uniqueByEntity, executeSceneWrites, applySceneToDevices } from '../js/home-logic.js';
+import { sampleCounts, EXTRA_LIGHT_BUDGET } from '../js/renderer/lighting/light-distribution.js';
+import { uniqueByEntity, executeSceneWrites, applySceneToDevices } from '../js/domain/devices/home-logic.js';
 
 test('logical lights preserve local models, one scene write, bounded strip samples', async () => {
   const lights = ['light.a', null, 'light.a', null].map((entityId, id) => ({
@@ -38,9 +38,9 @@ async function boot(page) {
   await page.goto('/');
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 25000 });
   await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
-    const scene = await import('/js/scene.js');
-    const panel = await import('/js/devices-panel.js');
+    const { state } = await import('/js/core/state/state.js');
+    const scene = await import('/js/renderer/scene/scene.js');
+    const panel = await import('/js/devices/devices-panel.js');
     const { ha } = panel;
     const calls = [];
     const emit = (entity_id, attributes, status = 'on') => {
@@ -51,8 +51,8 @@ async function boot(page) {
     const remote = { brightness: 204, color_mode: 'color_temp', color_temp_kelvin: 3300,
       supported_color_modes: ['color_temp', 'rgb'], friendly_name: '客厅磁吸轨道灯' };
     window.qa = { scene, state, panel, ha, emit, calls, remote,
-      undo: await import('/js/undo.js'), editor: await import('/js/editor.js'), floors: await import('/js/floors.js'),
-      layers: await import('/js/canvas-layers.js'), models: await import('/js/device-models.js'),
+      undo: await import('/js/core/history/undo.js'), editor: await import('/js/editor/editor.js'), floors: await import('/js/features/floors/floors.js'),
+      layers: await import('/js/editor/canvas-layers.js'), models: await import('/js/devices/device-models.js'),
       dev: id => state.devices.find(d => d.id === id),
       points: id => scene.home.children.filter(item => item.isPointLight && (!id || item.userData.sourceId === id)),
       bound: () => state.devices.filter(d => d.entityId === 'light.track').map(d => d.id),
@@ -151,7 +151,7 @@ test('shared lights and smart furniture on an isolated floor', async t => {
   await page.click('#mode-tabs [data-mode=lighting]');
   await page.waitForFunction(() => qa.points().length === 8 && qa.points().every(p => p.visible && p.intensity === p.userData.targetIntensity));
   const layout = await page.evaluate(async () => {
-    const { currentLabelItems } = await import('/js/overlays.js');
+    const { currentLabelItems } = await import('/js/ui/labels/overlays.js');
     const coords = (id, axis) => qa.points(id).map(p => +p.position[axis].toFixed(3)).sort((a, b) => a - b);
     return { x: coords('a', 'x'), z: coords('b', 'z'),
       labels: currentLabelItems().filter(i => i.entityId === 'light.track').length,
@@ -209,7 +209,7 @@ test('shared lights and smart furniture on an isolated floor', async t => {
     qa.models.modelToDevice(root);
   });
   await page.waitForFunction(() => qa.points('a').length === 3 && qa.points('a').every(p => Math.abs(p.position.x + 1) < .001));
-  await page.evaluate(async () => (await import('/js/device-state.js')).removeDevice('a'));
+  await page.evaluate(async () => (await import('/js/core/state/device-state.js')).removeDevice('a'));
   assert.equal(await page.evaluate(() => qa.points('a').length), 0);
   await page.evaluate(() => qa.floors.clearDeviceLights());
   assert.equal(await page.evaluate(() => qa.points().length), 0);

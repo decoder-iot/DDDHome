@@ -8,26 +8,26 @@ export async function checkVisualExperience(page) {
   await mkdir(directory, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate(async () => {
-    const { loadDefaultLayout } = await import('/js/floors.js');
-    const { setEditMode } = await import('/js/editor.js');
-    const { fitCameraToLayout } = await import('/js/view.js');
-    (await import('/js/scenes.js')).clearSceneMode();
+    const { loadDefaultLayout } = await import('/js/features/floors/floors.js');
+    const { setEditMode } = await import('/js/editor/editor.js');
+    const { fitCameraToLayout } = await import('/js/renderer/camera/view.js');
+    (await import('/js/features/scenes/scenes.js')).clearSceneMode();
     loadDefaultLayout(true); setEditMode(true);
-    (await import('/js/workspace-ui.js')).syncWorkspaceLayout();
+    (await import('/js/ui/workspace-ui.js')).syncWorkspaceLayout();
     fitCameraToLayout();
   });
   const metrics = [];
   for (const mode of ['edit', 'operation', 'off', 'multi', 'night']) {
     await page.evaluate(async mode => {
-      const { state } = await import('/js/state.js');
-      const { setEditMode } = await import('/js/editor.js');
-      const { refreshDeviceViews } = await import('/js/device-state.js');
-      const { applyDaylight } = await import('/js/daylight.js');
+      const { state } = await import('/js/core/state/state.js');
+      const { setEditMode } = await import('/js/editor/editor.js');
+      const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
+      const { applyDaylight } = await import('/js/renderer/lighting/daylight.js');
       if (mode === 'operation') setEditMode(false);
       if (mode === 'off' || mode === 'multi') for (const dev of state.devices) if (dev.type === 'light') { dev.on = mode === 'multi'; dev.brightness = mode === 'multi' ? 80 : 0; }
       applyDaylight(mode === 'night' ? 22 : 14);
       refreshDeviceViews();
-      const { deviceLights } = await import('/js/scene.js');
+      const { deviceLights } = await import('/js/renderer/scene/scene.js');
       window.visualLightsSettled = () => [...deviceLights.values()].every(light =>
         ((light.userData.rawIntensity || 0) > 0) === ((light.userData.targetIntensity || 0) > 0)
         && ((light.userData.targetIntensity || 0) === 0
@@ -36,8 +36,8 @@ export async function checkVisualExperience(page) {
     }, mode);
     await page.waitForFunction(() => window.visualLightsSettled());
     const result = await page.evaluate(async () => {
-      const { renderer, renderFrame, deviceLights, home } = await import('/js/scene.js');
-      const { state } = await import('/js/state.js');
+      const { renderer, renderFrame, deviceLights, home } = await import('/js/renderer/scene/scene.js');
+      const { state } = await import('/js/core/state/state.js');
       const samples = [];
       for (let i = 0; i < 12; i++) {
         const start = performance.now(); renderFrame(true); samples.push(performance.now() - start);
@@ -60,10 +60,10 @@ export async function checkVisualExperience(page) {
     await page.screenshot({ path: path.join(directory, `${mode}-1280x720.png`) });
   }
   const lightBudget = await page.evaluate(async () => {
-    const { state } = await import('/js/state.js');
-    const { deviceLights, renderer } = await import('/js/scene.js');
-    const { animatedFurniture } = await import('/js/furniture.js');
-    const { refreshDeviceViews } = await import('/js/device-state.js');
+    const { state } = await import('/js/core/state/state.js');
+    const { deviceLights, renderer } = await import('/js/renderer/scene/scene.js');
+    const { animatedFurniture } = await import('/js/furniture/furniture.js');
+    const { refreshDeviceViews } = await import('/js/core/state/device-state.js');
     state.zones = [];
     for (const object of animatedFurniture) object.userData.running = false;
     state.devices = Array.from({ length: 8 }, (_, i) => ({ id: `budget-${i}`, type: 'light', room: i < 4 ? 'A' : 'B', x: i % 4, z: 0, y: 1.2, on: true, brightness: i < 4 ? 100 : 40 }));
@@ -86,11 +86,11 @@ export async function checkVisualExperience(page) {
   for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
     await page.evaluate(async () => {
-      const { loadDefaultLayout } = await import('/js/floors.js');
-      const { fitCameraToLayout } = await import('/js/view.js');
-      const { setEditMode } = await import('/js/editor.js');
+      const { loadDefaultLayout } = await import('/js/features/floors/floors.js');
+      const { fitCameraToLayout } = await import('/js/renderer/camera/view.js');
+      const { setEditMode } = await import('/js/editor/editor.js');
       loadDefaultLayout(true); setEditMode(true);
-      (await import('/js/workspace-ui.js')).syncWorkspaceLayout();
+      (await import('/js/ui/workspace-ui.js')).syncWorkspaceLayout();
       fitCameraToLayout();
     });
     await page.waitForTimeout(500);

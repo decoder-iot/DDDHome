@@ -117,4 +117,4 @@
 
 底部圆角菜单从左到右依次为照明、设备、环境、安防、场景和编辑。六项等宽，图标颜色各异。悬停在前四项可查看对应设备数，「设备」计入窗帘。窄屏只显示图标，读屏仍可读出按钮名称。
 
-颜色变量集中在 `css/ui-proposal-theme.css`，按钮造型与交互状态在 `css/spatial-view.css`。区域卡片、无模型目录图标和编辑占位符复用 `js/device-glyphs.js`。编辑占位符的点击范围仍为 48 × 48 像素。
+颜色变量集中在 `css/base/ui-proposal-theme.css`，按钮造型与交互状态在 `css/preview/spatial-view.css`。区域卡片、无模型目录图标和编辑占位符复用 `js/ui/controls/device-glyphs.js`。编辑占位符的点击范围仍为 48 × 48 像素。

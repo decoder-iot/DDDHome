@@ -49,10 +49,10 @@ test('collection draft: canvas, list and box selection share one undoable edit',
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       page.setDefaultTimeout(8000);
       await page.evaluate(async () => {
-        const { state } = await import('/js/state.js');
-        const { historyState } = await import('/js/undo.js');
-        const scene = await import('/js/scene.js');
-        const { isFloorSceneReady } = await import('/js/floors.js');
+        const { state } = await import('/js/core/state/state.js');
+        const { historyState } = await import('/js/core/history/undo.js');
+        const scene = await import('/js/renderer/scene/scene.js');
+        const { isFloorSceneReady } = await import('/js/features/floors/floors.js');
         window.ready = mode => state.editMode && state.viewMode === mode && !state.viewTweening && isFloorSceneReady();
         window.cameraPose = () => scene.camera.matrixWorld.toArray();
         window.snapshot = () => ({

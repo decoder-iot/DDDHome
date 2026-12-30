@@ -28,8 +28,8 @@ test('light cards follow live HA modes and submit only the chosen native field',
   await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
   page.setDefaultTimeout(5000);
   await page.evaluate(async ({ entity, rgbww }) => {
-    const { ha, openPanel } = await import('/js/devices-panel.js');
-    const { applyLayout } = await import('/js/floors.js');
+    const { ha, openPanel } = await import('/js/devices/devices-panel.js');
+    const { applyLayout } = await import('/js/features/floors/floors.js');
     window.lightCalls = [];
     ha.callService = async (domain, service, data, target) => {
       window.lightCalls.push({ domain, service, data, target });

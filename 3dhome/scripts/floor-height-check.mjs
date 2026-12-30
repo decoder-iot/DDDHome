@@ -34,8 +34,8 @@ export async function floorHeightFlow(browser, baseUrl) {
       await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
       await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
       await page.evaluate(async () => {
-        const floors = await import('/js/floors.js');
-        const editor = await import('/js/editor.js');
+        const floors = await import('/js/features/floors/floors.js');
+        const editor = await import('/js/editor/editor.js');
         floors.applyLayout({ version: 5, activeFloorId: 'a', floors: [
           { id: 'a', name: '1F', walls: [{ id: 'w', x1: -2, z1: 0, x2: 2, z2: 0, height: 2.7 }],
             doors: [{ id: 'entry', x: -1.3, z: 0, width: .8, height: 2.1, wallId: 'w' }],
@@ -62,7 +62,7 @@ export async function floorHeightFlow(browser, baseUrl) {
         await page.locator(`#editor-layer-menu [data-freeze="${kind}"]`).click();
         await page.locator('#editor-layers-toggle').click();
       };
-      const snapshot = () => page.evaluate(async () => (await import('/js/floors.js')).captureCurrentFloorData());
+      const snapshot = () => page.evaluate(async () => (await import('/js/features/floors/floors.js')).captureCurrentFloorData());
       await toggleFreeze('wall');
       assert.ok(await page.isEnabled('#editor-floor-height'));
       assert.ok(await page.isDisabled('[data-quick=wall]'));
@@ -77,15 +77,15 @@ export async function floorHeightFlow(browser, baseUrl) {
       }
       await apply('3');
       const initial = await page.evaluate(async () => ({
-        data: (await import('/js/floors.js')).captureCurrentFloorData(),
-        history: (await import('/js/undo.js')).historyState(),
+        data: (await import('/js/features/floors/floors.js')).captureCurrentFloorData(),
+        history: (await import('/js/core/history/undo.js')).historyState(),
       }));
       assert.equal(initial.data.floorHeight, 3);
       assert.equal(initial.data.walls[0].height, 3);
       assert.equal(initial.history.undo, 1);
       const history = await page.evaluate(async () => {
-        const undo = await import('/js/undo.js');
-        const floors = await import('/js/floors.js');
+        const undo = await import('/js/core/history/undo.js');
+        const floors = await import('/js/features/floors/floors.js');
         undo.performUndo();
         const before = floors.captureCurrentFloorData();
         undo.performRedo();
@@ -121,7 +121,7 @@ export async function floorHeightFlow(browser, baseUrl) {
       await apply('3');
       await toggleFreeze('wall');
       const newWall = await page.evaluate(async () => {
-        const wall = (await import('/js/entities.js')).createWall(-2, 0, -2, 2);
+        const wall = (await import('/js/renderer/scene/entities.js')).createWall(-2, 0, -2, 2);
         return wall.userData.height;
       });
       assert.equal(newWall, 3, 'new walls inherit current configured height');
@@ -131,9 +131,9 @@ export async function floorHeightFlow(browser, baseUrl) {
       const restored = await snapshot();
       assert.equal(restored.floorHeight, 3);
       assert.deepEqual(restored.windows, lower.windows);
-      await page.evaluate(async () => (await import('/js/floors.js')).showAllFloorsView());
+      await page.evaluate(async () => (await import('/js/features/floors/floors.js')).showAllFloorsView());
       await page.waitForTimeout(1250);
-      const offsets = await page.evaluate(async () => (await import('/js/scene.js')).home.children
+      const offsets = await page.evaluate(async () => (await import('/js/renderer/scene/scene.js')).home.children
         .filter(item => item.userData.isStackedFloor).map(item => ({ id: item.userData.floorId, y: item.position.y })));
       assert.deepEqual(offsets.map(item => item.id), ['a', 'b', 'c']);
       assert.ok(Math.abs(offsets[1].y - 5.4) < 1e-6);
@@ -148,8 +148,8 @@ export async function floorHeightFlow(browser, baseUrl) {
 async function checkMixedStack(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const result = await page.evaluate(async () => {
-    const { applyLayout, showAllFloorsView, serializeLayout } = await import('/js/floors.js');
-    const { home } = await import('/js/scene.js');
+    const { applyLayout, showAllFloorsView, serializeLayout } = await import('/js/features/floors/floors.js');
+    const { home } = await import('/js/renderer/scene/scene.js');
     // 2F explicitly saves the default height. Its neighbours are older copies
     // with no height metadata. Enter All from a taller top floor.
     const floors = ['1F', '2F', '1F copy', '1F copy 2', 'Top'].map((name, i) => ({
@@ -161,7 +161,7 @@ async function checkMixedStack(page) {
     applyLayout({ version: 5, activeFloorId: 'level-4', floors });
     // The loader normalises old walls to 2.4m. Also exercise a runtime
     // snapshot without a per-wall override while the 4m floor is active.
-    const { state } = await import('/js/state.js');
+    const { state } = await import('/js/core/state/state.js');
     delete state.floorsStore[2].walls[0].height;
     const before = JSON.stringify(serializeLayout().floors);
     showAllFloorsView();

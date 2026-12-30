@@ -24,8 +24,8 @@ test('per-floor visibility and freezes: selection, write guards, toolbar and pre
     await page.locator('#boot-loader').waitFor({ state: 'hidden', timeout: 20000 });
     await page.evaluate(async () => {
       const [{ state }, layers, editor, scene, view, floors, panel, undo] = await Promise.all([
-        import('/js/state.js'), import('/js/canvas-layers.js'), import('/js/editor.js'), import('/js/scene.js'),
-        import('/js/view.js'), import('/js/floors.js'), import('/js/devices-panel.js'), import('/js/undo.js'),
+        import('/js/core/state/state.js'), import('/js/editor/canvas-layers.js'), import('/js/editor/editor.js'), import('/js/renderer/scene/scene.js'),
+        import('/js/renderer/camera/view.js'), import('/js/features/floors/floors.js'), import('/js/devices/devices-panel.js'), import('/js/core/history/undo.js'),
       ]);
       const floor = {
         id: 'a', name: '一层 · 书房与客厅 · 这是一个较长的楼层名称',
@@ -165,7 +165,7 @@ test('per-floor visibility and freezes: selection, write guards, toolbar and pre
     assert.equal(await page.locator('.device-placeholder[data-id="lamp"]').evaluate(el => getComputedStyle(el).pointerEvents), 'none');
     await point(2.6,0);
     assert.equal(await selected(), null, 'a frozen 3D light model ignores plan hits');
-    assert.match(await page.evaluate(async () => (await import('/js/floor-height-ui.js')).applyCurrentFloorHeight(3.2).error),
+    assert.match(await page.evaluate(async () => (await import('/js/editor/inspector/floor-height-ui.js')).applyCurrentFloorHeight(3.2).error),
       /解冻设备/, 'raising the ceiling must not move a frozen device');
     await press('[data-workspace=collections]');
     assert.equal(await page.locator('#device-list-panel').getAttribute('data-list-scope'), 'collections');
@@ -186,7 +186,7 @@ test('per-floor visibility and freezes: selection, write guards, toolbar and pre
     assert.deepEqual(await page.evaluate(async () => {
       const { panel, editor } = window.freezeProbe;
       panel.openPanel('lamp');
-      return [!!editor.createDeviceFromTemplate({ type:'light' },{x:1,z:2}), await (await import('/js/device-drag.js')).addDeviceAtCenter({type:'light'})];
+      return [!!editor.createDeviceFromTemplate({ type:'light' },{x:1,z:2}), await (await import('/js/editor/transform/device-drag.js')).addDeviceAtCenter({type:'light'})];
     }), [false,false]);
     assert.equal(await selected(), null);
     await toggle('wall');

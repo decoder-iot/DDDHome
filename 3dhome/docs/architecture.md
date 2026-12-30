@@ -4,81 +4,81 @@
 
 ## 入口与模块
 
-`index.html` 分别加载 `js/main.js` 和 `js/mobile-ui.js`。以下路径均相对于项目根目录。
+`index.html` 分别加载 `js/main.js` 和 `js/ui/mobile-ui.js`。以下路径均相对于项目根目录。
 
 | 文件 | 职责 |
 | --- | --- |
 | `js/main.js` | 应用启动、跨模块回调接线、全局 UI 与渲染循环 |
-| `js/mobile-ui.js` | 移动面板折叠、工具栏、控件可访问性与可视视口适配 |
-| `js/constants.js` / `js/state.js` / `js/utils.js` | 常量、共享状态及 UI 工具 |
-| `js/scene.js` / `js/view.js` / `js/daylight.js` | Three.js 场景、平面与 3D 相机、日照 |
-| `js/light-balance.js` | 密集点光源的局部柔性压缩、通用渲染强度与统一渐变曲线，不修改设备状态 |
-| `js/light-occlusion.js` | 按楼层局部坐标缓存灯具到实墙的方向距离，地板、墙体和模型共用一张纹理数组，只衰减被墙挡住的点光源直射光 |
-| `js/entities.js` / `js/furniture.js` | 墙体、家具、楼板几何及家具动画 |
-| `js/floor-geometry.js` / `js/furniture-geometry.js` | 编辑器与 AI 预览复用的纯几何；不注册实体、不生成 ID、不操作撤销栈 |
-| `js/model-parts.js` | 款式共用的几何构件和模板缓存。按材质合并静态零件；实例共享几何，但独立持有变换和发光材质 |
-| `js/white-*.js` / `js/furniture-geometry.js` | 基础白模按用途拆分，复用四种无纹理灰白材质；淋浴房和鱼缸额外使用半透明玻璃。窗帘帘片、卷帘帘布与下杆、落地扇扇叶单独装配以支持动画 |
-| `js/ai-entry.js` / `js/ai-wizard.js` / `js/ai-studio.js` | 懒加载侧栏入口、上传与预览向导、分层任务恢复和新增楼层 |
-| `js/ai-image.js` / `js/ai-plan-crop.js` | 自动定位图纸、原文件裁切旋转、本地 PDF.js 按区域重绘 |
-| `js/ai-plan-canvas.js` / `js/ai-inspector.js` / `js/ai-review.js` | 图纸叠加、问题定位、属性编辑和未匹配家具批量指定 |
-| `js/ai-floor-plan.js` / `js/ai-repair.js` / `js/ai-wall-profile.js` / `js/ai-preview.js` | 比例标定、墙线修复与校验、墙厚估算、模型尺寸换算和独立预览 |
-| `js/furniture-facing.js` / `js/furniture-orientation.js` / `js/furniture-facing-edit.js` | 正面轴与图示角度、保留占地的朝向推断和墙体相交检查；普通编辑器只在显式操作时转换选中对象，经 `editEntity` 记录历史 |
-| `js/ai-api.js` / `server/ai-service.mjs` / `server/ai-geometry.mjs` | 相对路径网关、凭据与异步任务、数据校验和原子追加楼层 |
-| `js/furniture-controls.js` / `js/furniture-labels.js` | 模型 HA 控制与绑定后顶部标签；标签使用运行时模型 ID，不生成独立设备记录 |
-| `js/binding-highlight.js` | 单层预览的「设备」入口为已绑定的窗帘和设备显示与点选一致的静态黄色高亮，点选时不重复叠加。只给模型可见表面着色，不参与拾取和存档，不持续触发重绘。与开关、在线状态、标签显隐无关，排除未绑定、仅电源指示或无模型的对象 |
-| `js/editor.js` / `js/context-menu.js` | 编辑工具、指针选择、变换与上下文菜单 |
-| `js/editor-menu.js` / `js/editor-layers.js` | 户型绘制与实体放置分类、编辑图层和选择资格 |
-| `js/floor-order.js` / `js/all-floor-devices.js` | 楼层按钮拖动排序、All 预览设备的楼层命名空间及高度投影 |
-| `js/floor-callouts.js` | All 预览中投影楼板边缘，绘制 SVG 引线并排列楼层名按钮。点名称查看场景，点模型按实际命中的可见网格识别楼层 |
-| `js/draw-geom.js` / `js/xform-snap.js` | 绘制几何与变换吸附计算 |
-| `js/undo.js` / `js/edit-history.js` | 撤销重做栈及楼层快照事务 |
-| `js/floors.js` / `js/floor-data.js` | 楼层切换、序列化、保存调度及快照提交逻辑 |
-| `js/overlays.js` / `js/areas.js` / `js/zones.js` | 编辑与预览共用设备标签、阻尼避让、统一区域面板、区域网格、常态填色与安防联动 |
-| `js/zone-bindings.js` / `js/zone-environment-panel.js` / `js/zone-environment.js` / `js/zone-heating.js` | 区域只读 HA 引用校验、属性选择器、环境读数和实际供暖状态。可选的 `zone.environment` 只保存 temperature、humidity、pm25、co2、floorHeating 对应的实体 ID；安防仍独占 `zone.entityId`。手动绑定按项优先，未绑定的项沿用区域自动匹配。|
-| `js/device-catalog.js` | 灯光/传感器固定模型目录，独立搜索与滚动记忆，无模型始终排末尾 |
-| `js/device-presentation.js` / `js/device-models.js` | 设备可选呈现字段、兼容模型与安装约束，直接从 devices 记录生成内置几何 |
-| `js/device-runtime.js` / `js/device-placeholders.js` | 设备与智能家具的逐模型运行时映射及仅编辑显示的圆形设备标记 |
-| `js/entity-bindings.js` / `js/light-distribution.js` | 本层共享绑定、跨类型转移与撤销；线性灯光采样与回收 |
-| `js/plan-device-layout.js` / `css/plan-device-layout.css` | 平面编辑的共用占位投影、模型屏幕边界和短名称布局，选中优先、稳定避让及空间不足时收起文字 |
-| `js/device-inspector.js` / `js/device-label-fields.js` | 设备模型、安装与标签属性，家具复用标签控件，字段草稿与历史边界 |
-| `js/canvas-layers.js` / `js/canvas-layer-ui.js` / `js/freeze-layers.js` | 编辑顶栏「图层」：按类别显示与冻结、辅助标注密度、会话内按任务自动精简 |
-| `js/device-organization.js` / `js/device-organization-history.js` | 预览分类、显式合集与仅捕获编辑字段的事务 |
-| `js/device-drag.js` / `js/collection-position.js` | 模型安装面、无模型地面及已选合集标签平面的拖放与取消；合集标签可恢复成员中心，拖放不隐式合并 |
-| `js/device-collection-create.js` / `js/collection-canvas.js` / `js/collection-members.js` | 新建与编辑共用的成员草稿、画布点选及平面框选。右栏成员定位框按标注避让后的实际屏幕位置绘制，不操作相机。按最终归属计算转移和解散影响，确认后通过单次设备组织历史事务提交 |
-| `js/placement-space.js` / `js/selection-actions.js` | 可见画布区域投射、中心放置及轻量选中操作条 |
-| `js/selection-frame.js` / `js/selection-resize.js` | 无坐标轴的虚线选择框、旋转环与实时角度、边角缩放手势及模型/门窗/墙体尺寸约束 |
-| `js/entity-picker.js` | 设备、家具、本层场景和区域安防、环境与地暖共享的搜索式 HA 绑定选择器，复用原绑定事务 |
-| `js/editor-shell.js` / `js/editor-menu.js` / `css/editor-navigation.css` | 编辑顶栏、工作区导航、楼层管理和多楼层快捷条。重命名按当前楼层 ID 校验，以独立的名称历史更新元数据，不重建场景 |
-| `js/editor-favorites.js` | 宽屏编辑左栏的本层常用对象，复用实体选中和图层保护，不新增存档或缩略图渲染器 |
-| `js/editor-workbench.js` / `css/editor-workbench.css` / `css/spatial-view.css` | 右侧素材库与共用右栏「属性／本层设备／本层场景／全屋调色」与顶部小预览、居中设置及响应式布局 |
-| `js/editor-floor-devices.js` / `js/editor-device-locate.js` | 从 `currentDeviceRecords()` 读取本层已放置的设备与智能家具。与合集共用临时定位框，跟随实际标签或图标，缺少标注时回退到模型投影 |
-| `js/ui-presentation.js` / `css/ui-proposal-theme.css` | 基础界面、控件位置和实时楼层与设备摘要 |
-| `js/room-power.js` | 单层预览按区域 ID 和当前分类批量控制，沿用设备和智能家具的权限、能力判断和失败回滚 |
-| `js/room-deck.js` / `css/room-deck.css` / `css/spatial-view.css` | 单层 3D 预览的设备栏、标注显隐和偏轴取景；手动收展与户型同步，切层时卡片淡入淡出。设备、合集及展开成员标签使用 1px 细边框和半透明底色。见[夜景与区域控制](spatial-view.md) |
-| `js/scene-deck.js` / `js/floor-scene-logic.js` | 右侧双列场景栏、楼层筛选和 HA 场景／脚本执行；与「设备状态」共用请求状态 |
-| `js/floor-finish.js` | 按楼板轮廓生成预览底座，单层另生成接触阴影和底座投影；材质透明度同步到底座和投影 |
-| `js/model-palette.js` / `js/preview-palette.js` | 右栏「全屋调色」。布局顶层可选字段 `modelPalette` 保存墙体与底板的 HEX 色值和透明度百分比；全楼层共享，未配置时使用默认值。由 `js/scene.js` 同步编辑与预览材质 |
-| `js/device-glyphs.js` | 区域卡片、编辑占位和目录的共享线条图标 |
-| `js/device-cards.js` / `js/device-card-art.js` / `css/device-cards.css` | 展示态实体详情的原生对话框、状态插图和响应式控制布局。复用已有设备与家具控件，不新建 HA 连接 |
-| `js/preview-orbit.js` | 编辑和展示各自保留 3D 平移量，通过投影移动画面和旋转轴，世界空间中轴不变。平面和临时模型聚焦仍使用原相机平移 |
-| `js/label-motion.js` / `js/collection-layout.js` | 标签阻尼、目标位置分配与整组避让。动效在现有投影循环中更新，停止后休眠 |
-| `js/editor-selection.js` / `js/editor-categories.js` | 统一运行时选择上下文，以及家具与电器的目录分类 |
-| `js/editor-preview.js` / `js/editor-surfaces.js` | 平面编辑中的独立 3D 预览，以及跨画布触摸取消 |
-| `js/catalog-groups.js` / `js/furniture-catalog.js` | 四个目录共享的分组搜索、直接选款与各分类滚动位置恢复；家具、电器的尺寸和按需缩略图 |
-| `js/editor-drafts.js` | 输入草稿和行内错误恢复 |
-| `js/touch-controls.js` | 触摸或触控笔在有效松手时转发一次点击，拦截后续兼容点击；鼠标、键盘保留原生点击 |
-| `js/device-press.js` | 设备标签和左侧卡片共用短按与 500ms 长按判断。短按只通过 `click` 激活；长按打开详情或手势取消后，拦截本次松手产生的点击 |
-| `js/collection-panel.js` / `js/device-list.js` | 编辑态的合集属性、左侧「设备合集」及其「查找设备」入口与独立场景控制点列表 |
-| `js/layout-schema.js` | 客户端与服务端共享 v5 格式、对象标识、坐标和字段校验；文件导入要求至少一个楼层 |
-| `js/layout-transfer.js` | 全楼层 JSON 导入导出、替换确认与导入前备份恢复 |
-| `js/device-state.js` | 设备状态更新、删除及关联视图刷新 |
-| `js/devices-panel.js` / `js/ha-client.js` | 设备控制与连接设置 UI、HA WebSocket 协议及状态映射 |
-| `js/scenes.js` / `js/home-logic.js` | 灯光预设执行与状态更新、情景与过滤等纯逻辑 |
-| `js/floor-scene-tags.js` / `js/floor-scene-icons.js` / `css/floor-scene-tags.css` | 本层场景按区域排列双列图块，选中后行下编辑 |
-| `js/defaults.js` / `js/templates.js` | 家具目录及户型模板 |
-| `js/demo-home.js` | 虚构的「南风里」户型、家具、设备与本地场景，空库、重置和新增示例楼层共用 |
-| `js/plan-4f.js` | 虚构示例公寓；不含个人恢复数据 |
-| `js/storage.js` / `server.mjs` / `server/database.mjs` | 通过 Node HTTP 和内置 SQLite 将项目持久化到 `data/home.sqlite`；仅加载 v5 户型 |
+| `js/ui/mobile-ui.js` | 移动面板折叠、工具栏、控件可访问性与可视视口适配 |
+| `js/core/constants.js` / `js/core/state/state.js` / `js/ui/utils.js` | 常量、共享状态及 UI 工具 |
+| `js/renderer/scene/scene.js` / `js/renderer/camera/view.js` / `js/renderer/lighting/daylight.js` | Three.js 场景、平面与 3D 相机、日照 |
+| `js/renderer/lighting/light-balance.js` | 密集点光源的局部柔性压缩、通用渲染强度与统一渐变曲线，不修改设备状态 |
+| `js/renderer/lighting/light-occlusion.js` | 按楼层局部坐标缓存灯具到实墙的方向距离，地板、墙体和模型共用一张纹理数组，只衰减被墙挡住的点光源直射光 |
+| `js/renderer/scene/entities.js` / `js/furniture/furniture.js` | 墙体、家具、楼板几何及家具动画 |
+| `js/renderer/geometry/floor-geometry.js` / `js/furniture/furniture-geometry.js` | 编辑器与 AI 预览复用的纯几何；不注册实体、不生成 ID、不操作撤销栈 |
+| `js/renderer/geometry/model-parts.js` | 款式共用的几何构件和模板缓存。按材质合并静态零件；实例共享几何，但独立持有变换和发光材质 |
+| `js/white-*.js` / `js/furniture/furniture-geometry.js` | 基础白模按用途拆分，复用四种无纹理灰白材质；淋浴房和鱼缸额外使用半透明玻璃。窗帘帘片、卷帘帘布与下杆、落地扇扇叶单独装配以支持动画 |
+| `js/features/ai-modeling/ai-entry.js` / `js/features/ai-modeling/ai-wizard.js` / `js/features/ai-modeling/ai-studio.js` | 懒加载侧栏入口、上传与预览向导、分层任务恢复和新增楼层 |
+| `js/features/ai-modeling/ai-image.js` / `js/features/ai-modeling/ai-plan-crop.js` | 自动定位图纸、原文件裁切旋转、本地 PDF.js 按区域重绘 |
+| `js/features/ai-modeling/ai-plan-canvas.js` / `js/features/ai-modeling/ai-inspector.js` / `js/features/ai-modeling/ai-review.js` | 图纸叠加、问题定位、属性编辑和未匹配家具批量指定 |
+| `js/features/ai-modeling/ai-floor-plan.js` / `js/features/ai-modeling/ai-repair.js` / `js/features/ai-modeling/ai-wall-profile.js` / `js/features/ai-modeling/ai-preview.js` | 比例标定、墙线修复与校验、墙厚估算、模型尺寸换算和独立预览 |
+| `js/domain/furniture/furniture-facing.js` / `js/domain/furniture/furniture-orientation.js` / `js/editor/transform/furniture-facing-edit.js` | 正面轴与图示角度、保留占地的朝向推断和墙体相交检查；普通编辑器只在显式操作时转换选中对象，经 `editEntity` 记录历史 |
+| `js/features/ai-modeling/ai-api.js` / `server/ai/ai-service.mjs` / `server/ai/ai-geometry.mjs` | 相对路径网关、凭据与异步任务、数据校验和原子追加楼层 |
+| `js/furniture/furniture-controls.js` / `js/ui/labels/furniture-labels.js` | 模型 HA 控制与绑定后顶部标签；标签使用运行时模型 ID，不生成独立设备记录 |
+| `js/renderer/effects/binding-highlight.js` | 单层预览的「设备」入口为已绑定的窗帘和设备显示与点选一致的静态黄色高亮，点选时不重复叠加。只给模型可见表面着色，不参与拾取和存档，不持续触发重绘。与开关、在线状态、标签显隐无关，排除未绑定、仅电源指示或无模型的对象 |
+| `js/editor/editor.js` / `js/ui/context-menu.js` | 编辑工具、指针选择、变换与上下文菜单 |
+| `js/editor/editor-menu.js` / `js/editor/editor-layers.js` | 户型绘制与实体放置分类、编辑图层和选择资格 |
+| `js/features/floors/floor-order.js` / `js/features/floors/all-floor-devices.js` | 楼层按钮拖动排序、All 预览设备的楼层命名空间及高度投影 |
+| `js/features/floors/floor-callouts.js` | All 预览中投影楼板边缘，绘制 SVG 引线并排列楼层名按钮。点名称查看场景，点模型按实际命中的可见网格识别楼层 |
+| `js/domain/layout/draw-geom.js` / `js/editor/snapping/xform-snap.js` | 绘制几何与变换吸附计算 |
+| `js/core/history/undo.js` / `js/core/history/edit-history.js` | 撤销重做栈及楼层快照事务 |
+| `js/features/floors/floors.js` / `js/domain/layout/floor-data.js` | 楼层切换、序列化、保存调度及快照提交逻辑 |
+| `js/ui/labels/overlays.js` / `js/domain/areas/areas.js` / `js/renderer/scene/zones.js` | 编辑与预览共用设备标签、阻尼避让、统一区域面板、区域网格、常态填色与安防联动 |
+| `js/domain/bindings/zone-bindings.js` / `js/editor/inspector/zone-environment-panel.js` / `js/domain/areas/zone-environment.js` / `js/domain/areas/zone-heating.js` | 区域只读 HA 引用校验、属性选择器、环境读数和实际供暖状态。可选的 `zone.environment` 只保存 temperature、humidity、pm25、co2、floorHeating 对应的实体 ID；安防仍独占 `zone.entityId`。手动绑定按项优先，未绑定的项沿用区域自动匹配。|
+| `js/devices/device-catalog.js` | 灯光/传感器固定模型目录，独立搜索与滚动记忆，无模型始终排末尾 |
+| `js/domain/devices/device-presentation.js` / `js/devices/device-models.js` | 设备可选呈现字段、兼容模型与安装约束，直接从 devices 记录生成内置几何 |
+| `js/devices/device-runtime.js` / `js/editor/placement/device-placeholders.js` | 设备与智能家具的逐模型运行时映射及仅编辑显示的圆形设备标记 |
+| `js/devices/entity-bindings.js` / `js/renderer/lighting/light-distribution.js` | 本层共享绑定、跨类型转移与撤销；线性灯光采样与回收 |
+| `js/ui/labels/plan-device-layout.js` / `css/editor/plan-device-layout.css` | 平面编辑的共用占位投影、模型屏幕边界和短名称布局，选中优先、稳定避让及空间不足时收起文字 |
+| `js/editor/inspector/device-inspector.js` / `js/editor/inspector/device-label-fields.js` | 设备模型、安装与标签属性，家具复用标签控件，字段草稿与历史边界 |
+| `js/editor/canvas-layers.js` / `js/editor/canvas-layer-ui.js` / `js/editor/freeze-layers.js` | 编辑顶栏「图层」：按类别显示与冻结、辅助标注密度、会话内按任务自动精简 |
+| `js/domain/devices/device-organization.js` / `js/core/history/device-organization-history.js` | 预览分类、显式合集与仅捕获编辑字段的事务 |
+| `js/editor/transform/device-drag.js` / `js/editor/collections/collection-position.js` | 模型安装面、无模型地面及已选合集标签平面的拖放与取消；合集标签可恢复成员中心，拖放不隐式合并 |
+| `js/editor/collections/device-collection-create.js` / `js/editor/collections/collection-canvas.js` / `js/domain/collections/collection-members.js` | 新建与编辑共用的成员草稿、画布点选及平面框选。右栏成员定位框按标注避让后的实际屏幕位置绘制，不操作相机。按最终归属计算转移和解散影响，确认后通过单次设备组织历史事务提交 |
+| `js/editor/placement/placement-space.js` / `js/editor/selection/selection-actions.js` | 可见画布区域投射、中心放置及轻量选中操作条 |
+| `js/editor/selection/selection-frame.js` / `js/editor/transform/selection-resize.js` | 无坐标轴的虚线选择框、旋转环与实时角度、边角缩放手势及模型/门窗/墙体尺寸约束 |
+| `js/ui/entity-picker.js` | 设备、家具、本层场景和区域安防、环境与地暖共享的搜索式 HA 绑定选择器，复用原绑定事务 |
+| `js/editor/editor-shell.js` / `js/editor/editor-menu.js` / `css/editor/editor-navigation.css` | 编辑顶栏、工作区导航、楼层管理和多楼层快捷条。重命名按当前楼层 ID 校验，以独立的名称历史更新元数据，不重建场景 |
+| `js/editor/editor-favorites.js` | 宽屏编辑左栏的本层常用对象，复用实体选中和图层保护，不新增存档或缩略图渲染器 |
+| `js/editor/editor-workbench.js` / `css/editor/editor-workbench.css` / `css/preview/spatial-view.css` | 右侧素材库与共用右栏「属性／本层设备／本层场景／全屋调色」与顶部小预览、居中设置及响应式布局 |
+| `js/editor/inspector/editor-floor-devices.js` / `js/editor/inspector/editor-device-locate.js` | 从 `currentDeviceRecords()` 读取本层已放置的设备与智能家具。与合集共用临时定位框，跟随实际标签或图标，缺少标注时回退到模型投影 |
+| `js/ui/ui-presentation.js` / `css/base/ui-proposal-theme.css` | 基础界面、控件位置和实时楼层与设备摘要 |
+| `js/ui/cards/room-power.js` | 单层预览按区域 ID 和当前分类批量控制，沿用设备和智能家具的权限、能力判断和失败回滚 |
+| `js/ui/cards/room-deck.js` / `css/preview/room-deck.css` / `css/preview/spatial-view.css` | 单层 3D 预览的设备栏、标注显隐和偏轴取景；手动收展与户型同步，切层时卡片淡入淡出。设备、合集及展开成员标签使用 1px 细边框和半透明底色。见[夜景与区域控制](spatial-view.md) |
+| `js/features/scenes/scene-deck.js` / `js/features/scenes/floor-scene-logic.js` | 右侧双列场景栏、楼层筛选和 HA 场景／脚本执行；与「设备状态」共用请求状态 |
+| `js/renderer/materials/floor-finish.js` | 按楼板轮廓生成预览底座，单层另生成接触阴影和底座投影；材质透明度同步到底座和投影 |
+| `js/domain/layout/model-palette.js` / `js/renderer/materials/preview-palette.js` | 右栏「全屋调色」。布局顶层可选字段 `modelPalette` 保存墙体与底板的 HEX 色值和透明度百分比；全楼层共享，未配置时使用默认值。由 `js/renderer/scene/scene.js` 同步编辑与预览材质 |
+| `js/ui/controls/device-glyphs.js` | 区域卡片、编辑占位和目录的共享线条图标 |
+| `js/ui/cards/device-cards.js` / `js/ui/cards/device-card-art.js` / `css/cards/device-cards.css` | 展示态实体详情的原生对话框、状态插图和响应式控制布局。复用已有设备与家具控件，不新建 HA 连接 |
+| `js/renderer/camera/preview-orbit.js` | 编辑和展示各自保留 3D 平移量，通过投影移动画面和旋转轴，世界空间中轴不变。平面和临时模型聚焦仍使用原相机平移 |
+| `js/ui/labels/label-motion.js` / `js/domain/collections/collection-layout.js` | 标签阻尼、目标位置分配与整组避让。动效在现有投影循环中更新，停止后休眠 |
+| `js/editor/selection/editor-selection.js` / `js/editor/editor-categories.js` | 统一运行时选择上下文，以及家具与电器的目录分类 |
+| `js/editor/editor-preview.js` / `js/editor/editor-surfaces.js` | 平面编辑中的独立 3D 预览，以及跨画布触摸取消 |
+| `js/ui/controls/catalog-groups.js` / `js/furniture/furniture-catalog.js` | 四个目录共享的分组搜索、直接选款与各分类滚动位置恢复；家具、电器的尺寸和按需缩略图 |
+| `js/editor/editor-drafts.js` | 输入草稿和行内错误恢复 |
+| `js/renderer/camera/touch-controls.js` | 触摸或触控笔在有效松手时转发一次点击，拦截后续兼容点击；鼠标、键盘保留原生点击 |
+| `js/editor/selection/device-press.js` | 设备标签和左侧卡片共用短按与 500ms 长按判断。短按只通过 `click` 激活；长按打开详情或手势取消后，拦截本次松手产生的点击 |
+| `js/editor/collections/collection-panel.js` / `js/editor/inspector/device-list.js` | 编辑态的合集属性、左侧「设备合集」及其「查找设备」入口与独立场景控制点列表 |
+| `js/domain/layout/layout-schema.js` | 客户端与服务端共享 v5 格式、对象标识、坐标和字段校验；文件导入要求至少一个楼层 |
+| `js/features/layout/layout-transfer.js` | 全楼层 JSON 导入导出、替换确认与导入前备份恢复 |
+| `js/core/state/device-state.js` | 设备状态更新、删除及关联视图刷新 |
+| `js/devices/devices-panel.js` / `js/integrations/home-assistant/ha-client.js` | 设备控制与连接设置 UI、HA WebSocket 协议及状态映射 |
+| `js/features/scenes/scenes.js` / `js/domain/devices/home-logic.js` | 灯光预设执行与状态更新、情景与过滤等纯逻辑 |
+| `js/features/scenes/floor-scene-tags.js` / `js/features/scenes/floor-scene-icons.js` / `css/features/floor-scene-tags.css` | 本层场景按区域排列双列图块，选中后行下编辑 |
+| `js/domain/furniture/defaults.js` / `js/features/floors/templates.js` | 家具目录及户型模板 |
+| `js/features/floors/demo-home.js` | 虚构的「南风里」户型、家具、设备与本地场景，空库、重置和新增示例楼层共用 |
+| `js/features/floors/plan-4f.js` | 虚构示例公寓；不含个人恢复数据 |
+| `js/integrations/storage/storage.js` / `server.mjs` / `server/database/database.mjs` | 通过 Node HTTP 和内置 SQLite 将项目持久化到 `data/home.sqlite`；仅加载 v5 户型 |
 
 重构前的单体历史备份已在确认无运行时或测试引用后移除；当前实现以 `js/main.js` 及其导入模块为准，历史版本可通过 Git 查看。
 
@@ -94,7 +94,7 @@
 - 家具、电器、灯光、传感器目录不设分类下拉框。桌面和平板在右栏中按组展示两至三列缩略图，悬停或键盘聚焦看名称及尺寸；点击具体模型收起目录，在无遮挡画布中心新增一次并选中，也可用鼠标拖到指定位置。右侧自动显示属性，继续添加保留各目录搜索和滚动。家具造型与尺寸沿用 `type` 和 `scale`，设备沿用 `modelId` 和 `scale`。家具及无模型占位投射到地面，有模型设备投射到安装平面；无模型的高度单独保存在设备记录中，不改变布局版本。
 - 家具、电器、灯光、传感器目录分别有 15、12、4、4 个分组。`FURNITURE_GROUPS` 定义展示分组，款式的 `key` 选择几何，`group` 保留朝向和控制所需的基础类型。搜索直接展示匹配款，「无模型」控制点排在末尾且不计入款数。家具与前八组电器使用以 `White` 结尾的 `type`；其余四组电器、灯具与传感器使用以 `-white` 结尾的 `modelId`。
 - 对开窗帘和卷帘同属「窗帘」，均绑定 `cover`。卷帘固定顶部，按开度垂直收放。洗衣机、烘干机、洗烘分体机为独立静态白模，叠放款整体编辑。电器中的浴霸（顶装）、智能插座（墙装，默认高 0.3 m）绑定 `switch` 或 `input_boolean`；空气净化器（落地）、换气扇（顶装）绑定 `fan`，按实体能力显示风量控制。切换同类电器模型时跟随默认安装高度，保留有效的自定义高度。
-- 原始分组、旧造型和原木款 ID 在渲染时映射到同组白模，读取和保存不批量改写旧 ID、变换或绑定。AI 识别仍使用原分组词表。控制、动画和图层按分组识别；浏览器和 SQLite 服务共用 `js/device-presentation.js` 校验设备型号与类型，未知型号不作为别名接受。
+- 原始分组、旧造型和原木款 ID 在渲染时映射到同组白模，读取和保存不批量改写旧 ID、变换或绑定。AI 识别仍使用原分组词表。控制、动画和图层按分组识别；浏览器和 SQLite 服务共用 `js/domain/devices/device-presentation.js` 校验设备型号与类型，未知型号不作为别名接受。
 - 实体选择使用投影到主画布的薄荷绿虚线包围框，旧三维坐标轴保持分离和禁用。家具角点等比缩放并固定底面中心，边点沿与屏幕拖动方向最接近的模型轴拉伸并固定对侧；结构对象写回长度、厚度、洞口宽高等原有字段，保持门窗与所属墙体的尺寸约束。选框最小为 96×96px，非旋转模式显示四角和四边共八个控制点，使 44px 触控区域彼此分开；没有合法缩放轴的结构边点保持显示但禁用，墙和门底部仍固定，禁用点不穿透触发移动。最小选框仅影响操作界面，不改变物体尺寸或保存数据。框内部拦截穿透，按下和滚轮复用主画布输入路径，后续原生指针事件由画布捕获，保留多指导航；实体射线拾取前优先检查当前框的可见矩形，框内空白、镂空或重叠区域均操作当前实体。旋转继续通过操作条、属性或旋转模式完成。缩放由编辑器统一提交一条实体历史；多指、失焦、切工具/楼层/视图或取消时回滚未提交尺寸，不产生额外历史。
 - 平面编辑的右栏顶部「3D 预览」默认折叠，手动收展写入 SQLite 偏好 `editorPreviewExpanded`，不随布局导出。初次创建、切换楼层或点击重置视角时从上方 45° 展示整层；选中、取消选择、移动或修改对象尺寸只更新画面，不改变小窗镜头。手动旋转缩放后保留镜头，面板尺寸变化只更新投影比例。独立 renderer、相机、OrbitControls 复用主场景几何，通过现有循环按需刷新（最多 20fps、DPR 1、无阴影）。共享材质/环境与辅助对象可见性在绘制后恢复；独立 PMREM、位置标记和 GPU 缓存在退出编辑时释放。切到 3D、收起右栏、软键盘弹出或页面隐藏时暂停，不改偏好。`floor-scene-ready` 通知与场景就绪判断避免切层时渲染旧楼层。
 - 清空仅删除当前层的墙体、门窗、模型、设备、合集、区域及场景标签，保留楼层身份、层高、顺序与空白楼板范围；使用一条 `floorTransaction` 支持撤销/重做，不触及 HA 设置和其他楼层。“删除本层”经确认后移除楼层及其内容，切到显示顺序中相邻的楼层并自动保存；不支持撤销，仅剩一层、全楼层预览及切层期间禁用。恢复演示布局的实现保留，但不再出现在“更多”菜单中。
@@ -107,7 +107,7 @@
 - v5 布局仍按模型存储 entityId、尺寸和位置。场景、批量操作及预览按楼层和实体合并，未绑定模型保持独立。灯带沿局部 X 轴分配 1、3、5 或 7 个采样点，共享单条灯带的光强；额外光点全场最多 24 个，不限制普通灯数量。
 - 单层 3D 编辑、预览共用两处投影。设备、智能家具和所有合集的标签以当前层高为基准，未设层高时取默认墙高，已开启的自定义高度仍生效。引线指向模型包围盒顶部中心，无模型时指向实际安装点；展开合集按标签基准排布、按真实端点检查交叉。遇到贴近层高的模型、控件或其他标注，标签仅在屏幕上避让，不回写设备坐标或户型。
 - 编辑中的区域名称由 `zones.js` 生成淡灰色文字贴图，随区域网格贴地显示，不进入标签避让或射线拾取。`areaNameBox` 根据区域边界定位文字并限制尺寸，忽略历史标注偏移，不回写区域坐标。主画布隐藏区域或标签时同步隐藏文字。
-- `js/label-motion.js` 仅对避让偏移做阻尼过渡。转动视角时锚点立即跟随，停稳后平滑移动到新位置；拖动设备和系统要求减少动态效果时直接定位。预览「折线引标」只使用标签自身的折线和圆点，不生成额外引线。普通设备、合集及展开与收起中的成员均按当前显示位置更新折线，圆点保持在投影点上。
+- `js/ui/labels/label-motion.js` 仅对避让偏移做阻尼过渡。转动视角时锚点立即跟随，停稳后平滑移动到新位置；拖动设备和系统要求减少动态效果时直接定位。预览「折线引标」只使用标签自身的折线和圆点，不生成额外引线。普通设备、合集及展开与收起中的成员均按当前显示位置更新折线，圆点保持在投影点上。
 - 编辑 3D 使用整张标签作为选择目标，精简标注显示短名，选中或切换完整标注显示状态；合集显示名称、总设备数和开合方向。默认预览智能微标视觉圆盘 32px，按钮仍至少 48px。
 - 平面编辑使用独立的名称按钮层，将普通设备和智能家具的完整状态标签替换为 12px、最长 112px 的单行名称。无模型占位保留 48×48px 命中区，名称与占位共用投影；有模型按其屏幕边界布局。名称至少间隔 8px，先右、左、上、下尝试，优先沿用缓存方向，按选中对象优先和稳定 ID 排序，避开图标、设备模型、其它名称及编辑面板；无位置时只隐藏文字。名称可点按和键盘激活，遵守设备标签／名称设置和所属实体图层；合集沿用原成员显示关系，合集控制仍可展开，成员只显示短名称。切回 3D／预览恢复对应样式与投影，不写入布局。名称尺寸仅在内容或字体变化时测量，方向与几何缓存仅存在运行时。
 - `floors.js` 使用 `floor-data.js` 处理快照提交，并调用 `storage.js` 持久化；还协调场景实体和相机切换。启动只读 SQLite；仅空库显示示例，加载失败阻止编辑与自动保存。布局 PUT 串行发送，以最近确认的 revision 作为 If-Match；超时（5 秒）释放队列，未确认的修改只在页面内存中。409 后停止写入，提示导出后刷新。
@@ -118,7 +118,7 @@
 - 单层 3D 预览在设备栏展开时切层，过渡期间保留设备栏占位，避免设备记录重建时户型短暂居中。楼层在右侧上下滑动，左侧卡片先淡出再淡入。切换时禁用卡片，操作前核对楼层与场景就绪状态，避免误操作其他楼层的设备。
 - 右栏「本层场景」按区域分组，可折叠。双列图块用图标和文字显示绑定类型，选中后在该行下方编辑名称、区域及 HA 场景或脚本。拖动右上角手柄按目标左右半区插入，方向键和上移／下移按钮也可排序，只交换组内数据槽位。更改归属需使用区域选择框，不改变 HA 动作；删除区域和撤销会同步场景归属，复制楼层时映射到副本的区域。
 - 设备面板使用 `device-state.js` 更新设备及刷新关联视图；HA 协议处理在 `ha-client.js`，先订阅事件再取状态快照；合并初始化期间的变更和删除后才报告已连接。
-- 设备模型使用安装高度平面直接拖动，3D 编辑下无模型灯具通过上方标签的灯泡图标在标签高度平面拖动，保留安装高度。选中或拖动单灯时，`js/light-drop-guide.js` 将未避让的灯位连到地面。无模型灯具隐藏标签时用小点，平面或其他设备仍使用地面标记；移动不改变合集归属，也不因落在标签上自动合并。标签文字仅展示及选择关联对象，不再拖动设备。新增、模型变换、换模型、绑定、标签配置各自进入 deviceOrganization 历史；撤销快照仅保存可编辑字段，HA 状态从最新缓存刷新。既有智能家具沿用实体事务与 furniture 保存记录。
+- 设备模型使用安装高度平面直接拖动，3D 编辑下无模型灯具通过上方标签的灯泡图标在标签高度平面拖动，保留安装高度。选中或拖动单灯时，`js/devices/lighting/light-drop-guide.js` 将未避让的灯位连到地面。无模型灯具隐藏标签时用小点，平面或其他设备仍使用地面标记；移动不改变合集归属，也不因落在标签上自动合并。标签文字仅展示及选择关联对象，不再拖动设备。新增、模型变换、换模型、绑定、标签配置各自进入 deviceOrganization 历史；撤销快照仅保存可编辑字段，HA 状态从最新缓存刷新。既有智能家具沿用实体事务与 furniture 保存记录。
 - 楼层只保存 `zones[]`。绘制区域、闭合墙线、AI 建模共用多边形和标注坐标；编辑操作使用 `areaTransaction`，随墙体变化时合入楼层事务。SQLite、历史版本、备份和导入只接受 v5 `floors[]`，拒绝旧单层字段和 `rooms[]`。AI v1 识别标注单独由 `buildRecognizedZones` 根据闭合墙线生成区域，歧义时保留 `points: []` 待确认。
 - 设备可跟随位置或手动指定本层区域。手动引用 `zoneId`，`room` 只作显示，`roomAuto` 为真或没有 `zoneId` 时跟随位置，不根据名称推断归属。设备分区、区域自动安防、环境和地暖共用 `deviceArea`。删除区域时关联设备恢复按位置分配，撤销恢复原引用；整层复制会重映射引用并移除 HA 绑定。
 - `overlays.js` 与 `zones.js` 将状态投影到标签、面板和区域网格，相关显示判断复用 `home-logic.js`。
@@ -132,8 +132,8 @@
 - 区域常态填色用 `zones[].fillColor`、`fillTransparency` 保存，默认值 `#3A4A5C`、84% 透明度可省略。未手动绑定安防时，按本层设备的「所属区域」合并人体感应、燃气、水浸和烟雾信号；自动归属随位置变化，手动归属跟随区域 ID。燃气安全模型与详情卡共用浓度和报警角色，不把非零浓度直接当作触发。任一触发即标红；无触发但信号未知时安防预览标黄，全部解除后恢复原填色。仅在运行时计算，不改写布局绑定。
 - 区域手动绑定的 `binary_sensor` 或 `switch` 是独占来源，不需要放置设备。显式绑定实体关闭或失联时不回退到附近传感器，解绑后恢复自动判定。
 - All 隐藏设备与合集标签、设备引导线和溢出入口，保留各楼层灯光与发光反馈。楼层引线独立于设备标注，随视角更新。点击引线旁的楼层名只筛选该层场景，不改变 `activeFloorId` 和 `showAllFloors`。点击顶部楼层按钮或画布上的楼层模型才调用 `switchToFloor`；拖动不切层，点中设备也只进入对应楼层。灯光使用楼层限定的运行时 ID，保持原快照 ID 不变。HA 事件只更新显示副本，不把 All 设备写回当前楼层。
-- 多指标专用模型由 `js/metric-device.js` 统一定义：电费、燃气费、空气质量、燃气安全、温湿度一体与净水器在设备上保存可选 `metricBindings`（角色 → 实体 ID），绑定优先角色（净水器为电源开关）同时派生为经典 `entityId`，绑定编辑在 `js/metric-bindings-panel.js` 中按角色选择实体并进入 deviceOrganization 历史。账单类解析燃气实体的 `records/summary/arrears_amount/tier_pricing` 属性，默认展示当月记录；空气质量和燃气安全按代码中集中可调的阈值给出 优/良/注意/差 与 正常/注意/警报 评级，缺失实体或未知单位安全降级。净水器为通用模型：滤芯槽位 1–5 只渲染已绑定项，热罐温度/出热水/加热控制仅在绑定后出现，冲洗与加热走标准 `switch` 服务，不虚构能力。空气净化器（`air-purifier`）与新风/换气扇（`exhaust-fan`）为辅助指标规格（`auxiliary: true`）：保留经典 `fan` 实体 `entityId` 负责开关、风量、摇头/方向与名称状态，`metricBindings` 只绑定滤芯 1–3 的独立寿命传感器，编辑面板显示「滤芯绑定」，不派生或改写 `entityId`；HA 事件中辅助角色实体只刷新 `metricView`，绝不覆盖主 `fan` 实体状态、friendly_name、写版本或取消进行中的风扇写入。专用卡片在 `js/device-cards.js` 的 `.card-metric-body` 直接可见地渲染多区域内容（指标瓷砖、空气 CO₂/PM2.5 彩色阈值刻度与湿度 40–60% 舒适带、滤芯寿命条、电费月/年对比条、次级读数行、净水器开关按钮与燃气历史账单表），不再把主体读数塞进折叠「扩展属性」；风扇方向等扩展字段仍留在 `.card-extra`，辅助风扇主视觉与标签保持风扇开关/风量读数。运行时视图缓存在 `device.metricView`，与 HA 事件同步刷新，但快照、导出与 SQLite 永不保存该字段。摄像头为独立 `camera` 域设备（白模 + 快照卡片），卡片在运行时读取 `entity_picture` 并按 HA 地址解析，加载失败或无快照时显示占位；带签名的时间戳 URL 只存在于当前 `<img>`，不写入设备、布局或测试夹具，也不发起云台等不存在的能力调用。水浸为落地 `binary_sensor` 白模，按 `moisture` 类或模型给出「未检测到水／检测到漏水」。
-- 自定义传感器的可选图标保存为设备字段 `sensorIcon`（合法键白名单见 `js/glyph-paths.js` 的 `SENSOR_ICON_KEYS`，导入校验拒绝未知键）。`js/sensor-icon-panel.js` 在编辑模式提供可搜索、分组的图标选择器（空气/PM2.5/CO₂、水/水浸/净水、照度、噪音、电/功率/电池及温湿度、烟雾、燃气、人体、门磁等），选择与恢复默认均进入 deviceOrganization 撤销历史。`deviceGlyph` 的优先级为：用户选择 → 温湿度传感器/温湿度一体专用模型（`temperature-sensor` / `climate-sensor`）固定默认温湿度组合图标 `glyphs.sensor`（温度计 + 水滴）→ 其他传感器按 device_class/单位/名称的建议（`defaultSensorIconKey`）→ 电费/燃气/空气/水等模型默认 → 类型默认；所有消费点（标签、列表、设备栏、合集、占位图）共用该函数，保证各区显示一致；未显式选择的旧布局按同一优先级得到默认图标，不影响已持久化的 `sensorIcon`。
+- 多指标专用模型由 `js/domain/devices/metric-device.js` 统一定义：电费、燃气费、空气质量、燃气安全、温湿度一体与净水器在设备上保存可选 `metricBindings`（角色 → 实体 ID），绑定优先角色（净水器为电源开关）同时派生为经典 `entityId`，绑定编辑在 `js/editor/inspector/metric-bindings-panel.js` 中按角色选择实体并进入 deviceOrganization 历史。账单类解析燃气实体的 `records/summary/arrears_amount/tier_pricing` 属性，默认展示当月记录；空气质量和燃气安全按代码中集中可调的阈值给出 优/良/注意/差 与 正常/注意/警报 评级，缺失实体或未知单位安全降级。净水器为通用模型：滤芯槽位 1–5 只渲染已绑定项，热罐温度/出热水/加热控制仅在绑定后出现，冲洗与加热走标准 `switch` 服务，不虚构能力。空气净化器（`air-purifier`）与新风/换气扇（`exhaust-fan`）为辅助指标规格（`auxiliary: true`）：保留经典 `fan` 实体 `entityId` 负责开关、风量、摇头/方向与名称状态，`metricBindings` 只绑定滤芯 1–3 的独立寿命传感器，编辑面板显示「滤芯绑定」，不派生或改写 `entityId`；HA 事件中辅助角色实体只刷新 `metricView`，绝不覆盖主 `fan` 实体状态、friendly_name、写版本或取消进行中的风扇写入。专用卡片在 `js/ui/cards/device-cards.js` 的 `.card-metric-body` 直接可见地渲染多区域内容（指标瓷砖、空气 CO₂/PM2.5 彩色阈值刻度与湿度 40–60% 舒适带、滤芯寿命条、电费月/年对比条、次级读数行、净水器开关按钮与燃气历史账单表），不再把主体读数塞进折叠「扩展属性」；风扇方向等扩展字段仍留在 `.card-extra`，辅助风扇主视觉与标签保持风扇开关/风量读数。运行时视图缓存在 `device.metricView`，与 HA 事件同步刷新，但快照、导出与 SQLite 永不保存该字段。摄像头为独立 `camera` 域设备（白模 + 快照卡片），卡片在运行时读取 `entity_picture` 并按 HA 地址解析，加载失败或无快照时显示占位；带签名的时间戳 URL 只存在于当前 `<img>`，不写入设备、布局或测试夹具，也不发起云台等不存在的能力调用。水浸为落地 `binary_sensor` 白模，按 `moisture` 类或模型给出「未检测到水／检测到漏水」。
+- 自定义传感器的可选图标保存为设备字段 `sensorIcon`（合法键白名单见 `js/core/glyph-paths.js` 的 `SENSOR_ICON_KEYS`，导入校验拒绝未知键）。`js/editor/inspector/sensor-icon-panel.js` 在编辑模式提供可搜索、分组的图标选择器（空气/PM2.5/CO₂、水/水浸/净水、照度、噪音、电/功率/电池及温湿度、烟雾、燃气、人体、门磁等），选择与恢复默认均进入 deviceOrganization 撤销历史。`deviceGlyph` 的优先级为：用户选择 → 温湿度传感器/温湿度一体专用模型（`temperature-sensor` / `climate-sensor`）固定默认温湿度组合图标 `glyphs.sensor`（温度计 + 水滴）→ 其他传感器按 device_class/单位/名称的建议（`defaultSensorIconKey`）→ 电费/燃气/空气/水等模型默认 → 类型默认；所有消费点（标签、列表、设备栏、合集、占位图）共用该函数，保证各区显示一致；未显式选择的旧布局按同一优先级得到默认图标，不影响已持久化的 `sensorIcon`。
 
 ### 安装高度与开关型灯光
 
@@ -141,19 +141,19 @@
 - 电热水器的原型号 `electric-water-heater-white` 和旧别名 `electric-water-heater` 保持立式圆筒造型，横式扁桶使用独立型号 `horizontal-water-heater-white`，不会自动替换旧户型中的设备。
 - 燃气和电热水器仍保存为开关模型，可绑定普通开关（只启停）或 HA `water_heater`。点按打开详情；根据实体实际提供的开关、单目标温度、范围与步长显示控制。房间、合集和灯光预设在操作前排除本层热水器及共享同一实体的模型；不改变 HA 端用户自建场景或自动化。
 
-- 吊柜、蒸烤箱和洗碗机用 `furniture.y` 保存底部离地高度，`js/furniture-mount.js` 负责默认值、尺寸与层高限制。其他家具保留原来的模型原点。贴地/贴顶设备的缩放边界取自 `DEVICE_MODEL_Y_BOUNDS`，避免浮点误差把零间距误算为零高度。
+- 吊柜、蒸烤箱和洗碗机用 `furniture.y` 保存底部离地高度，`js/domain/furniture/furniture-mount.js` 负责默认值、尺寸与层高限制。其他家具保留原来的模型原点。贴地/贴顶设备的缩放边界取自 `DEVICE_MODEL_Y_BOUNDS`，避免浮点误差把零间距误算为零高度。
 - 灯具可绑定 `light.*` 或 `switch.*`。通断器仍按灯具显示和归组，开关状态对应渲染亮度 100/0，不提供调光、色温、颜色或灯效控制。合集和场景按实体去重，只向通断器发送不携带属性的开、关指令。普通开关与灯具共享同一实体时同步电源状态。
 
 ### 多指标绑定的隔离规则
 
-- 蒸烤箱和洗碗机保持 `furniture` 记录，用 `metricBindings` 按角色保存 HA 实体 ID。角色校验、实时读数和摘要由 `js/kitchen-bindings.js` 提供，工作状态、炉门、剩余时间和缺水提醒均不落盘。只有洗碗机的 `power` 能派生 `entityId`，必须是 `switch`。通电指示来源 `feedbackDeviceId` 只读，绝不回退为控制目标。两款厨电都不参加房间批量开关。
+- 蒸烤箱和洗碗机保持 `furniture` 记录，用 `metricBindings` 按角色保存 HA 实体 ID。角色校验、实时读数和摘要由 `js/domain/bindings/kitchen-bindings.js` 提供，工作状态、炉门、剩余时间和缺水提醒均不落盘。只有洗碗机的 `power` 能派生 `entityId`，必须是 `switch`。通电指示来源 `feedbackDeviceId` 只读，绝不回退为控制目标。两款厨电都不参加房间批量开关。
 - 净水器只有明确绑定的 `power` 可以用于普通开关、房间或合集批控。冲洗、加热各自检查对应开关的实时状态，不替代主电源。仅有读数或辅助开关时，联网标识仍跟随相应实体。
 - 角色绑定和普通绑定共用本层实体归属与共享、转移确认，撤销和重做同步恢复相关角色。普通复制和楼层复制移除所有 HA 角色；仅显式共享复制保留。更换到不同用途的模型时清理旧绑定和读数。
 - 对燃气类二元传感器，触发态优先于浓度；故障、无效单位或无法确认的状态不得判定正常。卡片仅作设备读数展示。
 
 ## 改功能时看哪里
 
-HA 插件模式下，`server/ha-bridge.mjs` 仅接受通过 Ingress 来源校验的同源 WebSocket。服务端使用 Supervisor 注入的令牌认证 Core，并通过 `auth/current_user` 确认插件身份；浏览器只接收状态和限定的请求结果。`homeassistant_api` 提供 Core 访问，`auth_api` 允许校验用户名密码；已有 Ingress 会话不需要再次提交密码或调用 `/auth` 来换取令牌。独立部署仍由浏览器直接连接 HA。
+HA 插件模式下，`server/home-assistant/ha-bridge.mjs` 仅接受通过 Ingress 来源校验的同源 WebSocket。服务端使用 Supervisor 注入的令牌认证 Core，并通过 `auth/current_user` 确认插件身份；浏览器只接收状态和限定的请求结果。`homeassistant_api` 提供 Core 访问，`auth_api` 允许校验用户名密码；已有 Ingress 会话不需要再次提交密码或调用 `/auth` 来换取令牌。独立部署仍由浏览器直接连接 HA。
 
 服务由 `npm start` 启动，运行在 Node.js 24+，使用内置 `node:http`、`node:sqlite` 和 `fetch`。`createHomeServer` 工厂供隔离测试使用，导入模块不会打开业务数据库。HTTP 静态白名单、密码/Ingress 认证和服务端代理保持相同接口；数据库仍保留完整 payload 与结构化楼层恢复字段。网络操作异步执行，数据库事务同步完成，事务内不等待网络。
 
@@ -161,16 +161,16 @@ AI 数据流为「本地裁切 → 校验并保存结构 → 可选家具识别 
 
 | 需求 | 首先查看 |
 | --- | --- |
-| 画墙、矩形、选择、吸附 | `js/editor.js`、`js/entities.js`、`js/draw-geom.js`、`js/xform-snap.js` |
-| 撤销、重做与编辑事务 | `js/editor.js`、`js/undo.js`、`js/edit-history.js` |
-| 多楼层与布局持久化 | `js/floors.js`、`js/floor-data.js`、`js/storage.js`、`server/database.mjs` |
-| AI 识别、校正与新增楼层 | `js/ai-wizard.js`、`js/ai-plan-crop.js`、`js/ai-review.js`、`js/ai-floor-plan.js`、`js/ai-repair.js`、`server/ai-service.mjs`、`server/ai-geometry.mjs` |
-| 平面与 3D 视图 | `js/view.js`、`js/scene.js` |
-| 设备目录与放置 | `js/device-catalog.js`、`js/device-drag.js`、`js/editor.js` |
-| 设备预览分类、合集与组织历史 | `js/device-organization.js`、`js/device-organization-history.js`、`js/collection-panel.js` |
-| 设备状态与 HA 连接 | `js/device-state.js`、`js/devices-panel.js`、`js/ha-client.js` |
-| 多指标模型（电费/燃气/空气/燃气安全/温湿度）与摄像头卡片 | `js/metric-device.js`、`js/metric-bindings-panel.js`、`js/device-cards.js` |
-| 本层场景管理 | `js/floor-scene-tags.js`、`js/entity-picker.js` |
-| 标签与区域 UI | `js/overlays.js`、`js/zones.js` |
-| 家具造型与动画 | `js/furniture-geometry.js`、`js/furniture.js` |
-| 移动面板与视口 | `js/mobile-ui.js`、`css/style.css` |
+| 画墙、矩形、选择、吸附 | `js/editor/editor.js`、`js/renderer/scene/entities.js`、`js/domain/layout/draw-geom.js`、`js/editor/snapping/xform-snap.js` |
+| 撤销、重做与编辑事务 | `js/editor/editor.js`、`js/core/history/undo.js`、`js/core/history/edit-history.js` |
+| 多楼层与布局持久化 | `js/features/floors/floors.js`、`js/domain/layout/floor-data.js`、`js/integrations/storage/storage.js`、`server/database/database.mjs` |
+| AI 识别、校正与新增楼层 | `js/features/ai-modeling/ai-wizard.js`、`js/features/ai-modeling/ai-plan-crop.js`、`js/features/ai-modeling/ai-review.js`、`js/features/ai-modeling/ai-floor-plan.js`、`js/features/ai-modeling/ai-repair.js`、`server/ai/ai-service.mjs`、`server/ai/ai-geometry.mjs` |
+| 平面与 3D 视图 | `js/renderer/camera/view.js`、`js/renderer/scene/scene.js` |
+| 设备目录与放置 | `js/devices/device-catalog.js`、`js/editor/transform/device-drag.js`、`js/editor/editor.js` |
+| 设备预览分类、合集与组织历史 | `js/domain/devices/device-organization.js`、`js/core/history/device-organization-history.js`、`js/editor/collections/collection-panel.js` |
+| 设备状态与 HA 连接 | `js/core/state/device-state.js`、`js/devices/devices-panel.js`、`js/integrations/home-assistant/ha-client.js` |
+| 多指标模型（电费/燃气/空气/燃气安全/温湿度）与摄像头卡片 | `js/domain/devices/metric-device.js`、`js/editor/inspector/metric-bindings-panel.js`、`js/ui/cards/device-cards.js` |
+| 本层场景管理 | `js/features/scenes/floor-scene-tags.js`、`js/ui/entity-picker.js` |
+| 标签与区域 UI | `js/ui/labels/overlays.js`、`js/renderer/scene/zones.js` |
+| 家具造型与动画 | `js/furniture/furniture-geometry.js`、`js/furniture/furniture.js` |
+| 移动面板与视口 | `js/ui/mobile-ui.js`、`css/base/style.css` |

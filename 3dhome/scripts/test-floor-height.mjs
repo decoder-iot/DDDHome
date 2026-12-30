@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { FLOOR_STORY_H, WALL_H } from '../js/constants.js';
-import { floorStackOffset, defaultWallHeight, prepareFloorHeightChange, floorFramingHeight, stackedFramingHeight, openingHeightConflicts } from '../js/floor-height.js';
-import { cloneFloorSnapshot, commitFloorIntoStore } from '../js/floor-data.js';
-import { resolveSavedLayout } from '../js/storage.js';
-import { createFloorTransaction, swapFloorTransaction } from '../js/edit-history.js';
-import { buildAllFloorDevices } from '../js/all-floor-devices.js';
+import { FLOOR_STORY_H, WALL_H } from '../js/core/constants.js';
+import { floorStackOffset, defaultWallHeight, prepareFloorHeightChange, floorFramingHeight, stackedFramingHeight, openingHeightConflicts } from '../js/domain/layout/floor-height.js';
+import { cloneFloorSnapshot, commitFloorIntoStore } from '../js/domain/layout/floor-data.js';
+import { resolveSavedLayout } from '../js/integrations/storage/storage.js';
+import { createFloorTransaction, swapFloorTransaction } from '../js/core/history/edit-history.js';
+import { buildAllFloorDevices } from '../js/features/floors/all-floor-devices.js';
 
 const original = { id: 'a', name: 'A', walls: [{ id: 'w1', height: 2.7 }, { id: 'w2', height: 2.4 }],
   furniture: [{ id: 'f1', y: 0.4 }], doors: [{ id: 'd1', name: '房门', height: 2.1 }],
