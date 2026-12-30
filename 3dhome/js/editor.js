@@ -7,7 +7,7 @@ import { applyDaylight } from "./daylight.js";
 import { pickStackedFloor } from './floor-callouts.js';
 import { addArea, areaCenter, assignDeviceArea, captureAreas, restoreAreas, containsPoint, hasBoundary, validAreaBoundary, dragAreaBoundary, setBoundary, closingAreaLoop } from './areas.js';
 import { pickZoneHandle, projectZoneHandles, highlightZoneHandle } from './zone-handles.js';
-import { toast, $, escapeHtml, snap as snapVal, showPanel, hidePanel, openExclusivePanel, showConfirm } from "./utils.js";
+import { toast, $, escapeHtml, snap as snapVal, normalizeAngleRad, showPanel, hidePanel, openExclusivePanel, showConfirm } from "./utils.js";
 import {
   GRID,
   WALL_H,
@@ -576,7 +576,7 @@ export function editEntity(obj, apply, options) {
 
 export function rotateSelectedQuarterTurn(obj = state.selected) {
   if (!['furniture', 'device'].includes(obj?.userData?.kind)) return false;
-  const changed = editEntity(obj, (target) => { target.rotation.y += Math.PI / 2; });
+  const changed = editEntity(obj, (target) => { target.rotation.y = normalizeAngleRad(target.rotation.y + Math.PI / 2); });
   if (changed) toast("已旋转 90°");
   return changed;
 }
@@ -1934,7 +1934,7 @@ export function refreshEditPanel() {
       return;
     }
     const deg = Number(e.target.value);
-    state.selected.rotation.y = (deg * Math.PI) / 180;
+    state.selected.rotation.y = normalizeAngleRad((deg * Math.PI) / 180);
     attachGizmoIfNeeded();
   });
 

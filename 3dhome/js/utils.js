@@ -14,6 +14,14 @@ export function snap(v, grid = 0.1) {
   return Math.round(v / grid) * grid;
 }
 
+/** Wrap an angle in radians into [0, 2π), snapping near-2π float residue to 0. */
+export function normalizeAngleRad(angle) {
+  if (!Number.isFinite(angle)) return angle;
+  const tau = Math.PI * 2;
+  const wrapped = ((angle % tau) + tau) % tau;
+  return tau - wrapped < 1e-9 ? 0 : wrapped;
+}
+
 // ---------------------------------------------------------------------------
 // Toast notification system (queued, typed, animated)
 // ---------------------------------------------------------------------------
