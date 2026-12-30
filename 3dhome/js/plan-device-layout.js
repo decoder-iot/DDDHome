@@ -9,7 +9,6 @@ import { getDeviceDragPreview } from './device-drag.js';
 import { labelSettings, DEVICE_TYPE_NAMES } from './device-presentation.js';
 import { canvasLayerVisible, canEditKind, isCanvasItemVisible } from './canvas-layers.js';
 import { forwardSelectionPress } from './selection-frame.js';
-import { startCollectionSelection } from './device-collection-create.js';
 import { stepLabelMotion } from './label-motion.js';
 import { LABEL_GROUND } from './label-placement.js';
 
@@ -107,7 +106,7 @@ function createName({ id, kind, sourceId }) {
   const select = event => {
     if (element.hidden || host.hidden || !isPlanDeviceLayout() || state.currentTool !== 'select'
         || !canEditKind(kind) || document.body.classList.contains('collection-picking')) return;
-    if (kind === 'device' && event.shiftKey) return startCollectionSelection(sourceId);
+    if (kind === 'device' && event.shiftKey) return hooks.startCollectionSelection(sourceId);
     if (kind === 'device') hooks.open?.(sourceId);
     else hooks.select?.(entities.get(sourceId));
     state.selectionSource = 'label';

@@ -85,6 +85,12 @@ test('从单台加入已有合集、Shift 多选新建、筛选全选与切层�
   await page.click('#collection-member-apply');
   assert.equal((await read()).devices.find(d => d.id === 'c').collectionId, 'pair');
   await page.click('#btn-undo');
+  await page.click('#btn-view-plan');
+  await page.locator('.plan-device-name[data-id=c]').click();
+  await page.locator('.plan-device-name[data-id=f]').click({ modifiers: ['Shift'] });
+  assert.ok(await member('c').isChecked() && await member('f').isChecked(), 'plan labels use the same collection action');
+  await page.click('#collection-member-cancel');
+  await page.click('#btn-view-3d');
   await bulb('c').click();
   await bulb('f').click({ modifiers: ['Shift'] });
   assert.ok(await member('c').isChecked() && await member('f').isChecked());

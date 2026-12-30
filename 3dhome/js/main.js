@@ -39,6 +39,7 @@ import {
 import { setViewMode, fitCameraToLayout, reframePreview, apply3dOrbitSettings, syncViewUi, tickViewTween, interruptViewTransition } from "./view.js";
 import {
   rebuildDeviceLabels,
+  updateAllLabels,
   syncAreaList,
   projectLabels,
   currentLabelItems,
@@ -85,7 +86,8 @@ import { applyDaylight, DEFAULT_DAYLIGHT_TIME } from "./daylight.js";
 import { DEVICE_LAYERS, previewLayerId } from './device-organization.js';
 import { initCollectionPanel, openCollectionPanel, closeCollectionPanel } from './collection-panel.js';
 import { initCollectionCard } from './collection-card.js';
-import { initCollectionMemberEditor, openCollectionMemberEditor } from './device-collection-create.js';
+import { initCollectionMemberEditor, openCollectionMemberEditor, startCollectionSelection } from './device-collection-create.js';
+import { registerDeviceLabels } from './device-state.js';
 import { projectCollectionCanvas } from './collection-canvas.js';
 import { projectEditorDeviceLocator } from './editor-device-locate.js';
 import { initLayoutTransfer } from './layout-transfer.js';
@@ -135,6 +137,7 @@ import { initHomeHub } from './home-hub.js';
 // Cross-module hooks
 // ---------------------------------------------------------------------------
 
+registerDeviceLabels({ rebuild: rebuildDeviceLabels, update: updateAllLabels });
 registerZoneHooks({ getEntityState: id => ha.ready && ha.status === 'connected' ? ha.getState(id) : undefined });
 ha.onState((entityId, remote, _previous, meta) => {
   // Inactive floors must retain each event too: a later unavailable/deleted
@@ -514,7 +517,7 @@ initDevicesPanel();
 registerOverlayHooks({ showCollectionCard: initCollectionCard({ ha, formatLabel, canControl, collectionControlStatus, controlCollection }) });
 initLayoutTransfer();
 initCollectionPanel({ deselect, setTool });
-initCollectionMemberEditor({ deselect, setTool, openCollectionPanel, openPanel });
+initCollectionMemberEditor({ deselect, setTool, openCollectionPanel, openPanel, revealEditorInspector });
 initDeviceDrag({
   onPreview: () => { projectLabels(); projectPlanDeviceNames(); requestRender(); },
   createDevice: createDeviceFromTemplate,
@@ -537,7 +540,7 @@ initFurnitureLabels({ describe: furnitureLabelInfo, open: openFurnitureControls,
 initDevicePlaceholders({ open: openPanel, select: selectEntity, dragFurniture: beginPlaceholderEntityDrag,
   deviceInfo: formatLabel, furnitureInfo: furnitureLabelInfo });
 initPlanDeviceNames({ deviceLabels: currentLabelItems, furnitureInfo: furnitureLabelInfo, memberLeader: placePlanMemberLeader,
-  open: openPanel, select: selectEntity });
+  open: openPanel, select: selectEntity, startCollectionSelection });
 registerFurnitureControlHooks({ open: openFurnitureControls, syncBinding: onBindingChanged });
 initDeviceCatalog({
   onPointerDrag: beginCatalogDrag,

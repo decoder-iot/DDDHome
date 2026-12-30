@@ -10,7 +10,6 @@ import { DEVICE_TYPE_NAMES, labelSettings } from './device-presentation.js';
 import { deviceGlyph } from './device-glyphs.js';
 import { visibleEditingRect } from './placement-space.js';
 import { requestRender } from './scene.js';
-import { revealEditorInspector } from './editor-workbench.js';
 import { startCollectionCanvas, stopCollectionCanvas, refreshCollectionCanvas,
   setCollectionBoxMode } from './collection-canvas.js';
 
@@ -107,7 +106,7 @@ export function openCollectionMemberEditor({ id = null, seedId, removeId, focusS
   if (state.currentTool !== 'select') hooks.setTool('select');
   document.dispatchEvent(new Event('editor-library-close'));
   if (!id || seed) hooks.deselect();
-  revealEditorInspector();
+  hooks.revealEditorInspector();
   const floorId = state.activeFloorId;
   const controller = new AbortController(), { signal } = controller;
   active = controller;

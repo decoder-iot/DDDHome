@@ -1,14 +1,16 @@
 /** Central device mutations and their visual/persistence side effects. */
 import { state } from "./state.js";
-import { rebuildDeviceLabels, updateAllLabels } from "./overlays.js";
 import { rebuildZoneMeshes } from "./zones.js";
 import { computeQuickStats } from "./home-logic.js";
 import { DEVICE_TYPE_NAMES } from "./device-presentation.js";
 import { scheduleAutoSave } from "./floors.js";
 
+let labels;
+export function registerDeviceLabels(callbacks) { labels = callbacks; }
+
 export function refreshDeviceViews({ rebuildLabels = false, save = false } = {}) {
-  if (rebuildLabels) rebuildDeviceLabels();
-  else updateAllLabels();
+  if (rebuildLabels) labels.rebuild();
+  else labels.update();
   rebuildZoneMeshes();
 
   const { lightsOn, deviceCount } = computeQuickStats(state.devices);
