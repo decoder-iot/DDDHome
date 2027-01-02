@@ -95,8 +95,16 @@ test('shared switch lights bind in the editor and handle power, failure, scenes 
   await power.click();
   assert.deepEqual(await calls(), [['switch', 'turn_on', relay, {}]]);
   assert.deepEqual(await read(), [true, true, true]);
-  await page.waitForFunction(() => ['desk', 'strip'].every(id => qa.scene.home.children.some(
-    light => light.isPointLight && light.userData.sourceId === id && light.intensity > 0)));
+  await page.waitForFunction(async () => {
+    const { deviceLights } = await import('/js/renderer/scene/scene.js');
+    const { lineSources } = await import('/js/renderer/lighting/light-lines.js');
+    return ['desk', 'strip'].every(id => {
+      const pl = deviceLights.get(id);
+      if (pl) return pl.isPointLight && pl.intensity > 0;
+      const line = lineSources.get(id);
+      return !!line && line.current > 0;
+    });
+  });
   await page.evaluate(() => { qa.reject = true; });
   await power.click();
   await page.waitForFunction(() => document.querySelector('#toggle-power').checked && qa.dev('desk').on);

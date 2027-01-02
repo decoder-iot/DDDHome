@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { floorState } from '../../core/state/floor-state.js';
 import { home, deviceLights, requestRender } from '../scene/scene.js';
 import { requestFrame } from '../scene/frame-loop.js';
-import { lightSource, deviceLightHeight } from '../../domain/devices/light-source.js';
+import { lightProfile, lightOriginY } from '../../domain/devices/light-profile.js';
 import { DEVICE_LIGHT_INTENSITY, DEVICE_LIGHT_DISTANCE, balancedLightTargets, fadeLightIntensity } from './light-balance.js';
-import { distributeDeviceLights, disposeDeviceLight } from './light-distribution.js';
+import { upsertLineSource, removeLineSource, lineSources, activeLineSources, writeLineUniforms, pruneLineSources } from './light-lines.js';
 import { renderedLightRgb } from '../../domain/devices/light-color.js';
+import { modelDisplay } from '../../domain/devices/device-presentation.js';
 
 let lightMarkersDirty = true;
 let lightsFading = false;
@@ -18,6 +19,12 @@ lightMarkers.name = 'device-light-feedback';
 lightMarkers.userData.canvasKind = 'device';
 lightMarkers.frustumCulled = false;
 home.add(lightMarkers);
+
+/** Dispose one point light (strips no longer own any PointLight objects). */
+export function disposeDeviceLight(light) {
+  light.removeFromParent();
+  light.dispose();
+}
 
 function kelvinToColor(k) {
   const t = k / 100;
@@ -51,23 +58,60 @@ function markLightFeedbackDirty() {
   lightMarkersDirty = true;
 }
 
+function pointLightFor(dev, floorId, sourceId) {
+  let pl = deviceLights.get(dev.id);
+  if (!pl) {
+    // All-floor labels use qualified IDs; keep the same light through the handoff.
+    for (const [key, existing] of deviceLights) {
+      if (existing.userData.floorId === floorId && existing.userData.sourceId === sourceId) {
+        pl = existing;
+        deviceLights.delete(key);
+        deviceLights.set(dev.id, pl);
+        break;
+      }
+    }
+  }
+  if (!pl) {
+    pl = new THREE.PointLight(0xfff0d0, 0, DEVICE_LIGHT_DISTANCE, 2);
+    pl.castShadow = false;
+    pl.visible = false;
+    home.add(pl);
+    deviceLights.set(dev.id, pl);
+  }
+  return pl;
+}
+
+const rawIntensityOf = source => source.level * DEVICE_LIGHT_INTENSITY * (source.power ?? 1);
+
 export function tickDeviceLights(dt, readDevices) {
   if (home.children.some(child => child.userData?.isStackedFloor)) {
     for (const dev of readDevices()) {
+      const y = lightOriginY(dev);
       const light = deviceLights.get(dev.id);
-      const y = deviceLightHeight(dev);
       if (light && (light.position.x !== dev.x || light.position.y !== y || light.position.z !== dev.z)) {
         light.position.set(dev.x, y, dev.z);
+        lightMarkersDirty = true;
+      }
+      const line = lineSources.get(dev.id);
+      if (line && (line.x !== dev.x || line.y !== y || line.z !== dev.z)) {
+        line.x = dev.x; line.y = y; line.z = dev.z;
         lightMarkersDirty = true;
       }
     }
   }
   if (lightMarkersDirty) {
-    lightPoints = distributeDeviceLights(deviceLights.values());
-    const targets = balancedLightTargets(lightPoints.map(light => ({
+    lightPoints = [...deviceLights.values()];
+    // One balance entry per logical source: a point lamp or a whole strip.
+    const sources = [];
+    for (const light of lightPoints) sources.push({
       id: light.id, x: light.position.x, y: light.position.y, z: light.position.z,
-      floorId: light.userData.floorId, intensity: (light.userData.rawIntensity || 0) / (light.userData.sampleCount || 1),
-    })));
+      floorId: light.userData.floorId, intensity: light.userData.rawIntensity || 0,
+    });
+    for (const line of activeLineSources()) sources.push({
+      id: line.key, x: line.x, y: line.y, z: line.z,
+      floorId: line.floorId, intensity: line.rawIntensity || 0,
+    });
+    const targets = balancedLightTargets(sources);
     for (const light of lightPoints) {
       const target = targets.get(light.id) || 0;
       if (light.userData.targetIntensity !== target) {
@@ -76,7 +120,19 @@ export function tickDeviceLights(dt, readDevices) {
         light.userData.targetIntensity = target;
       }
     }
-    const lit = readDevices().filter(dev => dev.modelId && dev.type === 'light' && dev.on && dev.brightness > 0);
+    for (const line of lineSources.values()) {
+      const target = targets.get(line.key) || 0;
+      if (line.target !== target) {
+        line.fadeFrom = line.current;
+        line.fadeElapsed = 0;
+        line.target = target;
+      }
+    }
+    writeLineUniforms();
+    // Fixture markers follow the mesh; a hidden fitting keeps its light but
+    // must not leave a stray dot behind in the 3D view.
+    const lit = readDevices().filter(dev => dev.modelId && modelDisplay(dev).showsMesh
+      && dev.type === 'light' && dev.on && dev.brightness > 0);
     if (!lightMarkerGeometry.getAttribute('position') || lightMarkerGeometry.getAttribute('position').count < lit.length) {
       lightMarkerGeometry.dispose();
       const capacity = Math.max(16, lit.length * 2);
@@ -110,47 +166,59 @@ export function tickDeviceLights(dt, readDevices) {
     light.visible = next > 0;
     lightsFading ||= next !== target;
   }
+  for (const line of lineSources.values()) {
+    const target = Math.max(0, line.target || 0);
+    line.fadeElapsed = (line.fadeElapsed || 0) + Math.max(0, dt);
+    const next = fadeLightIntensity(line.fadeFrom || 0, target, line.fadeElapsed);
+    changed ||= next !== line.current;
+    line.current = next;
+    lightsFading ||= next !== target;
+  }
+  if (changed) writeLineUniforms();
   if (lightsFading) requestFrame();
+  else pruneLineSources();
   return changed;
 }
 
 export function syncDeviceLight(dev) {
-  const source = lightSource(dev);
+  const source = lightProfile(dev);
   if (!source) {
     const existing = deviceLights.get(dev.id);
     if (existing) {
       existing.userData.rawIntensity = 0;
       markLightFeedbackDirty();
     }
+    const line = lineSources.get(dev.id);
+    if (line) {
+      line.rawIntensity = 0;
+      markLightFeedbackDirty();
+      requestRender();
+    }
     return;
   }
-  let pl = deviceLights.get(dev.id);
-  // All-floor labels use qualified IDs; keep the same light through the handoff.
-  if (!pl) {
-    for (const [key, existing] of deviceLights) {
-      if (existing.userData.floorId === (dev.floorId || floorState.activeFloorId)
-          && existing.userData.sourceId === (dev.sourceId || dev.id)) {
-        pl = existing;
-        deviceLights.delete(key);
-        deviceLights.set(dev.id, pl);
-        break;
-      }
+  const floorId = dev.floorId || floorState.activeFloorId;
+  const sourceId = dev.sourceId || dev.id;
+  if (source.shape !== 'point') {
+    // Strips are shader-integrated (light-lines.js); drop any stale PointLight.
+    const existing = deviceLights.get(dev.id);
+    if (existing) {
+      disposeDeviceLight(existing);
+      deviceLights.delete(dev.id);
     }
+    upsertLineSource({ key: dev.id, profile: source, color: deviceLightColor(dev),
+      rawIntensity: rawIntensityOf(source), floorId, sourceId });
+    markLightFeedbackDirty();
+    requestRender();
+    return;
   }
-  if (!pl) {
-    pl = new THREE.PointLight(0xfff0d0, 0, DEVICE_LIGHT_DISTANCE, 2);
-    pl.castShadow = false;
-    pl.visible = false;
-    home.add(pl);
-    deviceLights.set(dev.id, pl);
-  }
-  pl.position.set(source.x, source.y, source.z);
+  removeLineSource(dev.id);
+  const pl = pointLightFor(dev, floorId, sourceId);
+  pl.position.set(source.origin.x, source.origin.y, source.origin.z);
   pl.color.copy(deviceLightColor(dev));
-  pl.userData.stripLength = source.length;
-  pl.userData.stripYaw = source.yaw;
-  pl.userData.floorId = dev.floorId || floorState.activeFloorId;
-  pl.userData.sourceId = dev.sourceId || dev.id;
-  pl.userData.rawIntensity = source.level * DEVICE_LIGHT_INTENSITY;
+  pl.userData.beam = source.beam;
+  pl.userData.floorId = floorId;
+  pl.userData.sourceId = sourceId;
+  pl.userData.rawIntensity = rawIntensityOf(source);
   markLightFeedbackDirty();
   requestRender();
 }
@@ -166,6 +234,12 @@ export function syncDeviceLights(lightDevices) {
     if (!lightIds.has(id)) {
       disposeDeviceLight(pl);
       deviceLights.delete(id);
+      markLightFeedbackDirty();
+    }
+  }
+  for (const id of [...lineSources.keys()]) {
+    if (!lightIds.has(id)) {
+      removeLineSource(id);
       markLightFeedbackDirty();
     }
   }

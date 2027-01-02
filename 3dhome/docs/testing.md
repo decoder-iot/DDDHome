@@ -43,7 +43,7 @@
 
 - `npm run test:metrics` 覆盖专用设备读数、燃气二元报警优先级与单位校验、跨月账单、图标和净水器主电源隔离。`npm run test:cards` 同时验证角色共享与转移、撤销重做、无主电源时的独立加热和冲洗、拒绝重试、断线恢复、摄像头快照恢复，以及复制设备或楼层后保存重载不再控制原设备。均使用虚构实体，不代表真实 HA 硬件验收。
 
-- `node --test scripts/test-shared-bindings.mjs`：隔离 SQLite 与模拟 HA，覆盖同层共享、转移、冻结、复制、撤销重做、持久化、逐模型拾取、标签与批量控制去重、失败回滚、灯带分布与清理。运行 `node scripts/test-shared-bindings.mjs --screenshots` 可输出 `tmp/shared-lights/` 对照图。
+- `node --test scripts/test-shared-bindings.mjs`：隔离 SQLite 与模拟 HA，覆盖同层共享、转移、冻结、复制、撤销重做、持久化、逐模型拾取、标签与批量控制去重、失败回滚、线光源槽与 `uLine*` uniform 清理与回收。运行 `node scripts/test-shared-bindings.mjs --screenshots` 可输出 `tmp/shared-lights/` 对照图。
 
 日常编辑与控制可运行 `npm run test:workflows`。它用随机本机端口、临时 SQLite 和隔离 Chromium 检查非法尺寸、新建无外墙楼层、闭合墙线、家具旋转与撤销重做、添加灯具、取消清空、保存后确认浏览器存储为空、刷新后从 SQLite 恢复。随后验证打开详情不会误开灯、快捷调光、切换楼层和传感器标签避让。此流程不会连接真实 HA。
 
