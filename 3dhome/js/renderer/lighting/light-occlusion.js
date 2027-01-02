@@ -159,6 +159,7 @@ const transmission = /* glsl */ `
   uniform vec3 uLineBeamDir[${LINE_SLOTS}];
   uniform float uLineBeamCos[${LINE_SLOTS}];
   uniform float uLineBeamOuter[${LINE_SLOTS}];
+  uniform float uLineBeamSweep[${LINE_SLOTS}];
   uniform int uLineLayer[${LINE_SLOTS}];
   float wallTransmission(vec3 delta, float range, int layer) {
     float radius = length(delta.xz);
@@ -248,6 +249,7 @@ const lineLoop = /* glsl */ `
       vec3 lineRadiance = uLineColor[ lineIndex ] * lineWeight;
       float lineBeamCut = uLineBeamCos[ lineIndex ];
       float lineBeamLo = uLineBeamOuter[ lineIndex ];
+      float lineBeamSweep = uLineBeamSweep[ lineIndex ];
       vec3 lineBeamDir = normalize( uLineBeamDir[ lineIndex ] );
       int lineLayer = uLineLayer[ lineIndex ];
       for ( int sampleIndex = 0; sampleIndex < ${LINE_SEGMENTS}; sampleIndex ++ ) {
@@ -263,7 +265,22 @@ const lineLoop = /* glsl */ `
         vec3 deltaWorld = -toSampleView * mat3( viewMatrix );
         float cut = wallTransmission( deltaWorld, ${LINE_RANGE.toFixed(1)}, lineLayer );
         if ( lineBeamCut > -1.5 ) {
-          float beamDot = dot( deltaWorld / sampleDistance, lineBeamDir );
+          vec3 sampleBeamDir = lineBeamDir;
+          // Loop sweep (rect / ring only): tilt this sample's cone axis from
+          // the face normal toward the loop centre (+) or away from it (-),
+          // using the band's inward normal in the fixture's local XZ plane.
+          if ( abs( lineBeamSweep ) > 0.0001 && uLineShape[ lineIndex ].x > 0.5 ) {
+            vec2 ahead = lineLocalAt( lineIndex, sampleT + 0.004 );
+            vec2 tangent = ahead - sampleLocal;
+            float tlen = length( tangent );
+            if ( tlen > 0.00001 ) {
+              vec2 inward = vec2( -tangent.y, tangent.x ) / tlen;
+              if ( dot( inward, -sampleLocal ) < 0.0 ) inward = -inward;
+              vec3 worldInward = uLineAxisX[ lineIndex ] * inward.x + uLineAxisZ[ lineIndex ] * inward.y;
+              sampleBeamDir = normalize( lineBeamDir * cos( lineBeamSweep ) + worldInward * sin( lineBeamSweep ) );
+            }
+          }
+          float beamDot = dot( deltaWorld / sampleDistance, sampleBeamDir );
           cut *= mix( 0.03, 1.0, smoothstep( lineBeamLo, lineBeamCut, beamDot ) );
         }
         if ( cut <= 0.0001 ) continue;

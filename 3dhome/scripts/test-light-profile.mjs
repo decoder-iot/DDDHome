@@ -115,6 +115,18 @@ test('beam resolves from preset and device overrides, and modelHidden is not par
   near(hemisphere.beam.cos, 0, 'hemisphere inner edge');
   near(hemisphere.beam.outer, Math.cos(98 * Math.PI / 180), 'hemisphere soft edge');
 
+  // Loop sweep tilts each sample's cone axis: + inwards, - outwards; only loops use it.
+  const loop = { ...base, modelId: 'loop-light-strip-white', scale: { x: 2, y: 1, z: 2 } };
+  const inward = lightProfile({ ...loop, light: { beam: { angle: 60, sweep: 30 } } });
+  near(inward.beam.sweep, 30 * Math.PI / 180, 'inward sweep in radians');
+  near(inward.beam.dir[1], -1, 'base dir stays on the face normal');
+  near(inward.beam.cos, lightProfile({ ...loop, light: { beam: { angle: 60 } } }).beam.cos, 'sweep leaves the cone width alone');
+  near(lightProfile({ ...loop, light: { beam: { angle: 60, sweep: -45 } } }).beam.sweep, -45 * Math.PI / 180, 'outward sweep');
+  near(lightProfile({ ...loop, light: { beam: { angle: 60, sweep: 200 } } }).beam.sweep, 85 * Math.PI / 180, 'sweep clamps to 85 degrees');
+  assert.equal(lightProfile({ ...base, modelId: 'light-strip-white', light: { beam: { angle: 60, sweep: 30 } } }).beam.sweep, 0, 'straight strips ignore sweep');
+  assert.equal(lightProfile({ ...base, light: { beam: { angle: 60, sweep: 30 } } }).beam.sweep, 0, 'point lamps ignore sweep');
+  near(lightProfile({ ...loop, light: { beam: { angle: 60 } } }).beam.sweep, 0, 'missing sweep stays on the face normal');
+
   const hidden = { ...base, modelHidden: true };
   assert.deepEqual(lightProfile(hidden), lightProfile(base));
   assert.equal(lightProfile({ ...base, type: 'switch' }), null);
@@ -204,6 +216,10 @@ test('validateLightOverrides rejects junk and accepts sparse overrides', () => {
     light: { beam: { pitch: -45, angle: 90 } } }));
   assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'light-strip-white',
     light: { shape: 'ring', size: { r: 1.2 }, offsetY: -.3, yaw: .2, beam: { angle: 180 } } }));
+  assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'loop-light-strip-white',
+    light: { beam: { angle: 60, sweep: -45 } } }));
+  assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'loop-light-strip-white',
+    light: { beam: { angle: 60, sweep: 85 } } }));
   assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'downlight-white' }));
   assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'loop-light-strip-white',
     rotX: Math.PI / 2, rotZ: Math.PI / 2, rotY: 1 }));
@@ -213,6 +229,8 @@ test('validateLightOverrides rejects junk and accepts sparse overrides', () => {
     [{ size: { w: 0 } }, /光源尺寸必须为正数/], [{ size: { x: 1 } }, /光源尺寸必须为正数/],
     [{ beam: {} }, /光束角/], [{ beam: { pitch: -40 } }, /光束角/],
     [{ beam: { angle: 0 } }, /光束角/], [{ beam: { angle: 181 } }, /光束角/],
+    [{ beam: { angle: 60, sweep: 86 } }, /光束收放/], [{ beam: { angle: 60, sweep: -86 } }, /光束收放/],
+    [{ beam: { angle: 60, sweep: 'x' } }, /光束收放/],
     [{ radius: -1 }, /圆角半径/], [{ radius: 'x' }, /圆角半径/], [{ openSide: 'up' }, /取消一边/],
     [{ offsetY: 9 }, /光源高度偏移/], [{ yaw: 'x' }, /光源转角/],
   ]) assert.throws(() => validateDevicePresentation({ type: 'light', modelId: 'downlight-white', light }), pattern);

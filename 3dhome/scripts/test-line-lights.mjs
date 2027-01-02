@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   LINE_SLOTS, LINE_SEGMENTS, lineUniforms, lineSources, lineShapeOf, linePointAt, lineWorldPoint,
   activeLineSources, upsertLineSource, removeLineSource, clearLineSources, pruneLineSources, writeLineUniforms,
+  lineBeamDirAt,
 } from '../js/renderer/lighting/light-lines.js';
 import { lightProfile } from '../js/domain/devices/light-profile.js';
 import { poseBasis } from '../js/domain/pose.js';
@@ -158,6 +159,45 @@ test('3D pose basis matches three.js YXZ and maps strip samples into world space
   clearLineSources();
   assert.deepEqual(lineUniforms.uLineAxisX.value[0].toArray(), [1, 0, 0]);
   assert.deepEqual(lineUniforms.uLineAxisZ.value[0].toArray(), [0, 0, 1]);
+});
+
+test('loop beam sweep tilts each sample toward (+) or away (-) from the loop axis', () => {
+  clearLineSources();
+  const ringProfile = makeProfile({ shape: 'ring', size: { r: 1 }, origin: { x: 0, y: 2, z: 0 },
+    basis: poseBasis(0, 0, 0), beam: { dir: [0, -1, 0], cos: .5, outer: .3, sweep: Math.PI / 4 } });
+  const half = Math.SQRT1_2;
+  const at0 = lineBeamDirAt(ringProfile, 0);
+  near(at0[0], -half, 'ring sample at +X tilts inward (-X)', 1e-3); near(at0[1], -half, 'stays down', 1e-3); near(at0[2], 0, 'no z', .02);
+  const atQuarter = lineBeamDirAt(ringProfile, .25);
+  near(atQuarter[0], 0, 'quarter sample x', .02); near(atQuarter[2], -half, 'sample at +Z tilts inward (-Z)', 1e-3);
+  const outward = { ...ringProfile, beam: { ...ringProfile.beam, sweep: -Math.PI / 6 } };
+  const out0 = lineBeamDirAt(outward, 0);
+  near(out0[0], .5, 'outward sweep tilts toward +X', 1e-3); near(out0[1], -Math.sqrt(3) / 2, 'outward keeps the downward cone', 1e-3);
+  // Rect: the front edge midpoint tilts toward +Z (the interior), not sideways.
+  const rectProfile = makeProfile({ shape: 'rect', size: { w: 2, d: 1 }, origin: { x: 0, y: 2, z: 0 },
+    basis: poseBasis(0, 0, 0), beam: { dir: [0, -1, 0], cos: .5, outer: .3, sweep: Math.PI / 6 } });
+  const hw = 1 - .03, hd = .5 - .03, perimeter = 4 * (hw + hd);
+  const front = lineBeamDirAt(rectProfile, hw * .5 / perimeter);
+  near(front[0], 0, 'front edge stays centered'); near(front[1], -Math.sqrt(3) / 2, 'front tilts down', 1e-3); near(front[2], .5, 'front tilts inward (+Z)', 1e-3);
+  // Sweep 0, a straight strip and a beam-less profile all keep the face normal.
+  assert.deepEqual(lineBeamDirAt({ ...ringProfile, beam: { dir: [0, -1, 0], cos: .5, outer: .3, sweep: 0 } }, 0), [0, -1, 0]);
+  assert.deepEqual(lineBeamDirAt(makeProfile({ beam: { dir: [0, -1, 0], cos: .5, outer: .3, sweep: 1 } }), 0), [0, -1, 0]);
+  assert.equal(lineBeamDirAt(makeProfile(), 0), null);
+  // Tilt follows the fixture pose: a wall-facing ring sweeps within its own plane.
+  const wallRing = { ...ringProfile, basis: poseBasis(Math.PI / 2, 0, 0), beam: { dir: [0, 0, -1], cos: .5, outer: .3, sweep: Math.PI / 4 } };
+  const wall0 = lineBeamDirAt(wallRing, 0);
+  near(wall0[0], -half, 'wall ring tilts inward along -X', .02); near(wall0[2], -half, 'wall ring keeps its -Z face normal', .02);
+  // The uniform carries the signed radians and clears with the source block.
+  const dev = { id: 'sw', type: 'light', modelId: 'loop-light-strip-white', x: 0, y: 2.6, z: 0,
+    scale: { x: 2, y: 1, z: 2 }, light: { beam: { angle: 60, sweep: -30 } } };
+  const src = upsertLineSource({ key: 'sw', profile: lightProfile(dev), color: white(), rawIntensity: 6, floorId: 'f', sourceId: 'sw' });
+  src.current = 6;
+  writeLineUniforms();
+  near(lineUniforms.uLineBeamSweep.value[0], -30 * Math.PI / 180, 'uniform carries sweep radians', 1e-6);
+  src.current = 0; src.target = 0; src.rawIntensity = 0;
+  writeLineUniforms();
+  near(lineUniforms.uLineBeamSweep.value[0], 0, 'inactive slot resets sweep');
+  clearLineSources();
 });
 
 test('rounded and open rect bands reach the shader via uLineExtra', () => {

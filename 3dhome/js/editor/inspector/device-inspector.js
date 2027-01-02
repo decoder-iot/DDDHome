@@ -17,7 +17,7 @@ const enabled = () => canEditKind('device') && !!current();
 const canRestoreHeight = device => deviceModel(device.modelId) && device.scale?.y < .1 &&
   deviceScaleYLimit(device.modelId, device.y, state.floorHeight ?? WALL_H) >= 1;
 let labels, fields, model, rotationField;
-let beamField, beamAngle, beamReset, beamOff, beamHint;
+let beamField, beamAngle, beamReset, beamOff, beamHint, beamSweepField, beamSweep;
 let loopField, loopRadius, loopRadiusRange, loopOpen, loopHint;
 let poseField, poseYaw, posePitch, poseRoll, poseHint;
 export function initDeviceInspector(advanced, onModelChange) {
@@ -31,6 +31,11 @@ export function initDeviceInspector(advanced, onModelChange) {
     <div class="field device-beam-field" id="device-beam-field">
       <label for="device-beam-angle">光束角（°）</label>
       <input id="device-beam-angle" type="number" min="1" max="180" step="1">
+      <div class="field device-beam-sweep-field" id="device-beam-sweep-field" hidden>
+        <label for="device-beam-sweep">光束收放（°）</label>
+        <input id="device-beam-sweep" type="number" min="-85" max="85" step="1" placeholder="0">
+        <p class="field-hint">正值内收：各点光束向灯带轴线聚拢（重点照明）；负值外放：沿轴线方向散开；0 沿发光面法线</p>
+      </div>
       <p class="field-hint" id="device-beam-hint"></p>
       <div class="device-beam-actions">
         <button type="button" class="btn" id="device-beam-reset" hidden>恢复模型默认</button>
@@ -84,7 +89,10 @@ export function initDeviceInspector(advanced, onModelChange) {
   beamReset = $('device-beam-reset');
   beamOff = $('device-beam-off');
   beamHint = $('device-beam-hint');
+  beamSweepField = $('device-beam-sweep-field');
+  beamSweep = $('device-beam-sweep');
   beamAngle.addEventListener('change', commitBeam);
+  beamSweep.addEventListener('change', commitBeamSweep);
   beamReset.addEventListener('click', resetBeam);
   beamOff.addEventListener('click', () => setBeamOverride(null));
   loopField = $('device-loop-field');
@@ -202,7 +210,9 @@ function syncRotationField(device, reset = false) {
   syncEditorField($('device-rotation'), displayAngleDeg(device.rotY ?? 0), `${state.activeFloorId}:${device.id}`, reset);
 }
 // Explicit dev.light.beam overrides the preset; null means omnidirectional.
-// Only the cone width is stored: the axis follows the fixture's face normal.
+// Only the cone width and the loop sweep are stored: the axis follows the
+// fixture's face normal, with sweep tilting loop samples toward/away from the
+// loop axis.
 function effectiveBeam(device) {
   const override = device.light && 'beam' in device.light ? device.light.beam : undefined;
   const preset = deviceModel(device.modelId)?.light?.beam ?? null;
@@ -220,6 +230,7 @@ function setBeamOverride(beam) {
   // The override may clear or re-fill an empty box; drop the draft flag so
   // syncEditorField rebuilds the value instead of keeping stale text.
   commitEditorField(beamAngle);
+  commitEditorField(beamSweep);
   syncDeviceInspector();
 }
 function commitBeam() {
@@ -229,8 +240,27 @@ function commitBeam() {
   if (!angleText) { commitEditorField(beamAngle); syncDeviceInspector(); return; }
   const angle = Number(angleText);
   if (!Number.isFinite(angle) || angle <= 0 || angle > 180) { showFieldError(beamAngle, '光束角必须为 1～180 度'); return; }
-  setBeamOverride({ angle });
+  const next = { angle };
+  const sweep = effectiveBeam(device).effective?.sweep;
+  if (Number.isFinite(sweep) && sweep !== 0) next.sweep = sweep;
+  setBeamOverride(next);
   commitEditorField(beamAngle);
+}
+function commitBeamSweep() {
+  const device = current();
+  if (!enabled() || device?.type !== 'light') return;
+  const beam = effectiveBeam(device).effective;
+  if (!beam || !Number.isFinite(beam.angle)) return;
+  const text = beamSweep.value.trim();
+  let sweep = 0;
+  if (text) {
+    sweep = Number(text);
+    if (!Number.isFinite(sweep) || sweep < -85 || sweep > 85) { showFieldError(beamSweep, '光束收放必须为 -85～85 度'); return; }
+  }
+  const next = { angle: beam.angle };
+  if (sweep !== 0) next.sweep = sweep;
+  setBeamOverride(next);
+  commitEditorField(beamSweep);
 }
 function resetBeam() {
   const device = current();
@@ -340,10 +370,22 @@ export function syncDeviceInspector(reset = false) {
     beamReset.hidden = override === undefined;
     beamOff.hidden = effective === null;
     const narrowLine = !!profile && profile.shape !== 'point' && effective && effective.angle < 30;
+    const isLoopShape = profile?.shape === 'rect' || profile?.shape === 'ring';
     beamHint.textContent = (override === null ? '自定义：全向发光'
       : override ? '自定义光束（沿发光面法线出光，光束角为全锥角）'
         : preset ? '模型默认光束（可修改）' : '默认全向发光；输入光束角可沿发光面法线加方向光')
+      + (isLoopShape ? '；可设光束收放：正值向轴线内收（重点照明），负值外放' : '')
       + (narrowLine ? '；线光在 30° 以下易见采样分段，建议 ≥30°' : '');
+    // Loop sources (rect / ring) add a signed sweep: + tilts each sample's
+    // cone axis toward the loop axis, - tilts it outward. Only meaningful once
+    // a cone exists, so the row stays hidden while the source is omnidirectional.
+    const showSweep = isLoopShape && !!effective;
+    beamSweepField.hidden = !showSweep;
+    if (showSweep) {
+      const sweepDeg = Math.round((profile.beam?.sweep || 0) * 180 / Math.PI * 100) / 100;
+      syncEditorField(beamSweep, sweepDeg, owner, reset);
+      beamSweep.placeholder = '0';
+    }
   }
   const isLoop = isLight && presetModel?.id === 'loop-light-strip-white';
   loopField.hidden = !isLoop;
