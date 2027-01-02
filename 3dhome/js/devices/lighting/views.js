@@ -11,6 +11,9 @@ export const views = {
   'light-strip': {
     thumbnail: '<g transform="rotate(-15 48 32)"><rect x="18" y="21" width="60" height="7" rx="3" fill="#d5dfe7"/><rect x="9" y="25" width="78" height="14" rx="7" fill="#e2e8ee"/><rect x="7" y="30" width="82" height="11" rx="5.5"/></g>',
   },
+  'loop-light-strip': {
+    thumbnail: '<rect x="14" y="12" width="68" height="40" rx="6" fill="none" stroke="#d5dfe7" stroke-width="10"/><rect x="14" y="12" width="68" height="40" rx="6" fill="none" stroke="#e2e8ee" stroke-width="7"/><rect x="14" y="12" width="68" height="40" rx="6" fill="none" stroke="#f8fafc" stroke-width="4"/>',
+  },
   'table-lamp': {
     thumbnail: '<ellipse cx="48" cy="56" rx="18" ry="4" fill="#c3d0dc"/><path d="M36 53a12 3 0 0 1 24 0v2H36z"/><rect x="46" y="27" width="4" height="26" rx="2"/><path d="M32 28 39 10h18l7 18z" fill="#e2e8ee"/><ellipse cx="48" cy="28" rx="16" ry="3.4" fill="#f8fafc"/><path d="M32 28a16 3.4 0 0 0 32 0" fill="none"/>',
     art: `

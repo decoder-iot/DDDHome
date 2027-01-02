@@ -7,12 +7,13 @@ import { chromium } from 'playwright';
 import { Box3, Vector3 } from 'three';
 import { FURNITURE_CATALOG, FURNITURE_GROUPS, FURNITURE_DEVICE_DOMAINS, WHITE_FURNITURE,
   furnitureBaseType, furnitureName, furnitureModel } from '../js/domain/furniture/defaults.js';
-import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, compatibleDeviceModels, deviceModel, templateHeight } from '../js/domain/devices/device-presentation.js';
+import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, compatibleDeviceModels, deviceModel, deviceModelSelectGroups, templateHeight } from '../js/domain/devices/device-presentation.js';
 import { modelWorkspace } from '../js/editor/editor-categories.js';
 import { furnitureEditorLayer } from '../js/editor/editor-layers.js';
 import { buildFurnitureParts, setCurtainGeometry } from '../js/furniture/furniture-geometry.js';
 import { cachedModel } from '../js/renderer/geometry/model-parts.js';
 import { whiteDevices } from '../js/devices/registry.js';
+import { deviceViews } from '../js/devices/views.js';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 const near = (a, b, id) => assert.ok(Math.abs(a - b) < .001, id + ': ' + a + ' ≈ ' + b);
@@ -118,11 +119,14 @@ const metricModels = { 'electricity-meter': 1.5, 'gas-meter': 1.5, 'air-quality-
   'gas-safety-sensor': 1.5, 'climate-sensor': 1.5 };
 
 test('white devices match real mount bounds and have isolated light emitters', () => {
-  assert.equal(DEVICE_MODELS.length, 24);
+  assert.equal(DEVICE_MODELS.length, 25);
   assert.equal(deviceModel('horizontal-water-heater').groupName, '横式电热水器');
+  assert.equal(deviceModel('loop-light-strip-white').groupName, '矩形/圆形灯带');
+  // Stage 6 removed the pure-light presets: every model now has a white shell.
   assert.deepEqual(new Set(DEVICE_MODELS.map(v => v.id)), new Set(whiteDevices.keys()));
+  assert.equal(DEVICE_MODELS.filter(v => v.mesh === false).length, 0);
   for (const model of DEVICE_MODELS) {
-    const { id, groupId, groupName, name, type, mount, category, lightDrop, lightY } = model;
+    const { id, groupId, groupName, name, type, mount, category, lightDrop, light } = model;
     assert.equal(deviceModel(groupId), model, 'legacy device IDs resolve to white models');
     assert.equal(id, groupId + '-white');
     assert.equal(name, '基础白模' + groupName);
@@ -152,7 +156,12 @@ test('white devices match real mount bounds and have isolated light emitters', (
     near(box.min.y, min, id);
     near(box.max.y, max, id);
     if (mount === 'ceiling') near(box.max.y, 0, id);
-    if (type === 'light') near(lightDrop, lightY != null ? -lightY : mount === 'ceiling' ? .025 - min : .025 - max, id);
+    if (type === 'light') {
+      // The preset owns the emissive origin; lightDrop stays its derived alias.
+      near(lightDrop, light.origin.drop, id);
+      if (groupId === 'table-lamp') near(lightDrop, -.28, id);
+      else near(light.origin.drop, mount === 'ceiling' ? .025 - min : .025 - max, id);
+    }
     near(templateHeight({ modelId: id }, 2.4), appliance?.height ?? wallHeight ?? 2.35, id);
   }
 });
@@ -200,7 +209,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       const original = await snapshot(), expected = [];
       assert.deepEqual(original.map(item => item.model), ['sofa', 'sofaOak']);
       const capture = await page.evaluateHandle(async () => (await import('/js/features/floors/floors.js')).captureCurrentFloorData);
-      for (const [workspace, count] of Object.entries({ furnish: 15, appliances: 19, lighting: 5, sensors: 10 })) {
+      for (const [workspace, count] of Object.entries({ furnish: 15, appliances: 19, lighting: 6, sensors: 10 })) {
         const available = models.filter(m => m.workspace === workspace);
         const choices = available.filter(m => !hasTouch || sample.includes(m.id));
         // The appliance catalog contains both furniture and device-model rows.
@@ -227,7 +236,8 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
             assert.equal(await list.locator('.catalog-empty').count(), 1, workspace);
           }
           await search.fill('白模');
-          assert.equal(await page.locator(panel + ' [data-catalog-group]').count(), count);
+          const shells = workspace === 'lighting' ? available.filter(m => m.name.includes('白模')).length : count;
+          assert.equal(await page.locator(panel + ' [data-catalog-group]').count(), shells);
           await search.fill(name);
           const row = panel + ' [data-catalog-group=' + group + '] [data-' + (device ? 'model-id' : 'furniture-type') + '=' + id + ']';
           await page.locator(row).scrollIntoViewIfNeeded();
@@ -254,9 +264,12 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
               capture().devices.find(item => item.modelId === id), { capture, id });
             assert.equal(placedDevice.type, deviceModel(id).type, id);
             near(placedDevice.y, templateHeight({ modelId: id }, 2.4), id);
-            const available = compatibleDeviceModels(placedDevice).map(m => [m.id, m.name]);
+            const grouped = deviceModelSelectGroups(placedDevice);
+            const availableOptions = [...grouped.flatMap(g => g.models.map(m => [m.id, m.name])), ['', '无模型']];
             assert.deepEqual(await select.locator('option').evaluateAll(list => list.map(opt => [opt.value, opt.text])),
-              [...available, ['', '无模型']], id);
+              availableOptions, id);
+            assert.deepEqual(await select.locator('optgroup').evaluateAll(list => list.map(g => g.label)),
+              grouped.map(g => g.label).filter(Boolean), id);
             if (group === 'smart-plug' || group === 'air-purifier') {
               const alternate = group === 'smart-plug' ? 'bath-heater-white' : 'exhaust-fan-white';
               for (const target of [alternate, id]) {
@@ -283,7 +296,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
           }
         }
       }
-      assert.equal(expected.length, hasTouch ? sample.length : 82);
+      assert.equal(expected.length, hasTouch ? sample.length : models.length);
       assert.ok(expected.includes('horizontal-water-heater-white'));
       const placed = await snapshot();
       assert.deepEqual(placed.slice(0, original.length), original);
@@ -307,7 +320,9 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
           return root?.children.length && root.userData.modelId;
         });
       });
-      assert.deepEqual(mounted, expected.filter(id => whiteDevices.has(id)));
+      // Mesh-less presets mount an empty invisible root; fixtures mount geometry.
+      const deviceIds = new Set(DEVICE_MODELS.map(model => model.id));
+      assert.deepEqual(mounted, expected.filter(id => deviceIds.has(id)).map(id => whiteDevices.has(id) ? id : 0));
       const openModel = type => page.evaluate(async type => {
         const { entities } = await import('/js/renderer/scene/scene.js');
         const { openFurnitureControls } = await import('/js/furniture/furniture-controls.js');

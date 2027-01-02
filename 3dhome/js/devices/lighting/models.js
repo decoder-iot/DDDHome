@@ -1,4 +1,5 @@
-import { group, turned, cyl, rod, slab, white, pearl, mist, inset } from '../../renderer/geometry/white-parts.js';
+import * as THREE from 'three';
+import { group, mesh, turned, cyl, rod, slab, white, pearl, mist, inset } from '../../renderer/geometry/white-parts.js';
 
 // Ceiling fittings hang down from y=0. Their diffusers get independent
 // materials when the shared template is instantiated.
@@ -51,6 +52,134 @@ function strip() {
   return root;
 }
 
+// One continuous rectangular ribbon, like a picture frame: the outer edge is
+// w × d metres and the 6 cm glow band sits inside it. Corners can be rounded
+// (radius up to half the shorter side, where a square frame becomes a circle
+// and a rectangle a stadium loop) and one side can be omitted for a
+// three-side wall-hugging run. Coordinates below are local X (width) and Y
+// (plan depth, mapped to world Z by the X rotation), in metres.
+const LOOP_BODY = { band: .048, height: .033, top: 0 };
+const LOOP_GLOW = { band: .06, height: .021, top: -.032 };
+const LOOP_CORNER_STEPS = 10;
+
+function arcPoints(cx, cy, r, from, to, steps = LOOP_CORNER_STEPS) {
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = from + (to - from) * i / steps;
+    pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+  }
+  return pts;
+}
+
+// Closed rounded rectangle outline; counter-clockwise unless `ccw` is false.
+function roundedRectPoints(hw, hd, radius, ccw = true) {
+  const r = Math.max(0, Math.min(radius, hw, hd));
+  const seq = [
+    ...arcPoints(hw - r, -hd + r, r, -Math.PI / 2, 0),
+    ...arcPoints(hw - r, hd - r, r, 0, Math.PI / 2),
+    ...arcPoints(-hw + r, hd - r, r, Math.PI / 2, Math.PI),
+    ...arcPoints(-hw + r, -hd + r, r, Math.PI, 1.5 * Math.PI),
+  ];
+  const pts = [];
+  for (const [x, y] of seq) {
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(last[0] - x, last[1] - y) > 1e-6) pts.push([x, y]);
+  }
+  return ccw ? pts : pts.reverse();
+}
+
+// Open three-side run with the gap on the front (-Y) side: from (+hw, -hd)
+// along the right side, around the back corners, to (-hw, -hd).
+function openThreeSidePoints(hw, hd, r) {
+  const pts = [];
+  const add = (x, y) => {
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(last[0] - x, last[1] - y) > 1e-6) pts.push([x, y]);
+  };
+  add(hw, -hd);
+  add(hw, hd - r);
+  for (const [x, y] of arcPoints(hw - r, hd - r, r, 0, Math.PI / 2)) add(x, y);
+  for (const [x, y] of arcPoints(-hw + r, hd - r, r, Math.PI / 2, Math.PI)) add(x, y);
+  add(-hw, -hd);
+  return pts;
+}
+
+// Band polygon with one omitted side (front/right/back/left). Built for a
+// front gap, swapping half extents and rotating for the other sides so the
+// final frame keeps its w × d orientation.
+function openBandPoints(hw, hd, radius, band, open) {
+  const swap = open === 'right' || open === 'left';
+  const ax = swap ? hd : hw, ay = swap ? hw : hd;
+  const r = Math.max(0, Math.min(radius, ax, ay));
+  const axIn = Math.max(.0005, ax - band), ayIn = Math.max(.0005, ay - band);
+  const rIn = Math.max(0, Math.min(r - band, axIn, ayIn));
+  const outer = openThreeSidePoints(ax, ay, r);
+  const inner = openThreeSidePoints(axIn, ayIn, rIn).reverse();
+  const pts = [...outer, ...inner];
+  const theta = { front: 0, right: Math.PI / 2, back: Math.PI, left: -Math.PI / 2 }[open] || 0;
+  if (!theta) return pts;
+  const c = Math.cos(theta), s = Math.sin(theta);
+  return pts.map(([x, y]) => [x * c - y * s, x * s + y * c]);
+}
+
+function loopBandGeometry(w, d, band, height, top, radius, open) {
+  const hw = Math.max(.01, w / 2), hd = Math.max(.01, d / 2);
+  const shape = new THREE.Shape();
+  const line = (path, pts) => pts.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y));
+  if (open && open !== 'none') {
+    line(shape, openBandPoints(hw, hd, radius, band, open));
+    shape.closePath();
+  } else {
+    line(shape, roundedRectPoints(hw, hd, radius, true));
+    shape.closePath();
+    const hwIn = Math.max(.0005, hw - band), hdIn = Math.max(.0005, hd - band);
+    const hole = new THREE.Path();
+    line(hole, roundedRectPoints(hwIn, hdIn, Math.max(0, Math.min(radius - band, hwIn, hdIn)), false));
+    hole.closePath();
+    shape.holes.push(hole);
+  }
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, steps: 1 });
+  geometry.rotateX(Math.PI / 2);
+  geometry.translate(0, top, 0);
+  return geometry;
+}
+
+function loopStrip() {
+  const root = group();
+  const body = mesh(root, loopBandGeometry(1, 1, LOOP_BODY.band, LOOP_BODY.height, LOOP_BODY.top, 0, 'none'), pearl);
+  body.userData.loopPart = 'body';
+  const glow = mesh(root, loopBandGeometry(1, 1, LOOP_GLOW.band, LOOP_GLOW.height, LOOP_GLOW.top, 0, 'none'), white);
+  glow.userData.loopPart = 'glow';
+  diffuser(glow);
+  return root;
+}
+
+// Root scale carries the outer frame size (device.scale.x / z in metres).
+// Geometry is built at world size and mapped back into the unit frame so the
+// 6 cm band stays constant on every side, corners stay true arcs and the
+// optional radius / omitted side follow the same path as the line-light shader.
+export function updateLoopStrip(root) {
+  if (root?.userData?.modelId !== 'loop-light-strip-white') return;
+  const sx = Math.max(.1, root.scale.x || 1);
+  const sy = Math.max(.001, root.scale.y || 1);
+  const sz = Math.max(.1, root.scale.z || 1);
+  const rounding = root.userData.loopRounding;
+  const radius = Math.max(0, Math.min(rounding?.radius ?? 0, Math.min(sx, sz) / 2));
+  const open = rounding?.open ?? 'none';
+  const key = `${sx.toFixed(4)}:${sy.toFixed(4)}:${sz.toFixed(4)}:${radius.toFixed(4)}:${open}`;
+  if (root.userData.loopKey === key) return;
+  root.userData.loopKey = key;
+  for (const part of root.children) {
+    const spec = part.userData.loopPart === 'glow' ? LOOP_GLOW : part.userData.loopPart === 'body' ? LOOP_BODY : null;
+    if (!spec) continue;
+    const geometry = loopBandGeometry(sx, sz, spec.band, spec.height, spec.top, radius, open);
+    geometry.scale(1 / sx, 1 / sy, 1 / sz);
+    if (!part.geometry.userData.shared) part.geometry.dispose();
+    part.geometry = geometry;
+  }
+  root.updateMatrixWorld(true);
+}
+
 // Table lamp for desks and cabinets. Origin is the base plane so the same
 // shell works on a floor, tabletop or cabinet at any custom installation
 // height; the shade diffuser is the live light emitter.
@@ -71,5 +200,6 @@ export const models = {
   'downlight': downlight,
   'pendant-light': pendant,
   'light-strip': strip,
+  'loop-light-strip': loopStrip,
   'table-lamp': tableLamp,
 };

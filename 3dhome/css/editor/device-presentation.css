@@ -60,6 +60,9 @@
 }
 .device-label-fields { padding: 8px 0; margin: 12px 0; border: 0; border-top: 1px solid #ffffff18; }
 .device-label-fields legend { padding: 0 8px 0 0; font-size: 14px; color: #d8dddf; }
+.device-label-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+.device-label-grid .device-label-setting { gap: 8px; }
+.device-label-grid .device-label-setting[hidden] { display: none; }
 .device-metric-fields { padding: 8px 0 4px; margin: 12px 0; border: 0; border-top: 1px solid #ffffff18; }
 .device-metric-fields legend { padding: 0 8px 0 0; font-size: 14px; color: #d8dddf; }
 .device-metric-fields > .field-hint { margin: 0 0 10px; }
@@ -75,6 +78,15 @@ body.device-dragging .device-placeholder { pointer-events: none !important; }
 .canvas-layer-devices { min-height: 44px; min-width: 44px; border: 0; background: #ffffff09; cursor: pointer; margin-top: 12px; width: 100%; color: var(--accent); text-align: left; padding: 10px; }
 .device-label-setting { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .device-presentation-fields .field { margin-bottom: 12px; }
+.device-beam-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; row-gap: 4px; }
+.device-beam-field .field-hint { margin: 6px 0 0; }
+.device-beam-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.device-beam-actions [hidden] { display: none; }
+.device-loop-field[hidden] { display: none; }
+.device-loop-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: 8px; margin-bottom: 6px; }
+.device-loop-row label { margin: 0; }
+.device-loop-field input[type=range] { width: 100%; margin: 0 0 8px; accent-color: var(--accent); }
+.device-loop-field .field-hint { margin: 6px 0 0; }
 .device-layer-notice { color: var(--accent); margin: 8px 0; font-size: 13px; }
 
 /* The selected light's plumb line is a guide, never a second hit target. */

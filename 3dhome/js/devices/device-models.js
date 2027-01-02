@@ -8,6 +8,7 @@ import { deviceArea, followsPosition } from '../domain/areas/areas.js';
 import { renderedLightRgb } from '../domain/devices/light-color.js';
 import { cachedModel } from '../renderer/geometry/model-parts.js';
 import { whiteDevices } from './registry.js';
+import { updateLoopStrip } from './lighting/models.js';
 import { WALL_H } from '../core/constants.js';
 
 const models = new Map();
@@ -16,8 +17,9 @@ const point = new THREE.Vector3(), box = new THREE.Box3();
 
 /** Origin is the installation point, so ceiling models extend downwards. */
 export function buildDeviceModel(modelId) {
-  const build = whiteDevices.get(deviceModel(modelId)?.id);
-  return build ? cachedModel(build) : new THREE.Group();
+  const id = deviceModel(modelId)?.id;
+  const build = whiteDevices.get(id);
+  return build ? cachedModel(build, { unbatched: id === 'loop-light-strip-white' }) : new THREE.Group();
 }
 
 export function disposeDeviceModel(root) {
@@ -34,6 +36,11 @@ export function updateDeviceModel(root, device) {
   root.position.set(device.x, device.y ?? 1.2, device.z);
   root.rotation.y = device.rotY || 0;
   root.scale.set(device.scale?.x || 1, device.scale?.y || 1, device.scale?.z || 1);
+  root.userData.loopRounding = device.type === 'light' && device.light ? {
+    radius: Number.isFinite(device.light.radius) ? device.light.radius : 0,
+    open: device.light.openSide ?? 'none',
+  } : null;
+  updateLoopStrip(root);
   root.userData.name = device.name; root.userData.entityId = device.entityId; root.userData.type = device.type;
   root.userData.label = device.label;
   root.userData.layerId = device.layerId;
@@ -85,6 +92,7 @@ export function constrainDeviceModel(root, floorHeight = layoutState.floorHeight
   root.position.y = THREE.MathUtils.clamp(root.position.y, 0, floorHeight);
   const maxScale = deviceScaleYLimit(root.userData.modelId, root.position.y, floorHeight);
   root.scale.y = Math.min(root.scale.y, Math.max(.001, maxScale));
+  updateLoopStrip(root);
   root.updateMatrixWorld(true);
 }
 export function getDeviceModel(id) { return models.get(id) || null; }

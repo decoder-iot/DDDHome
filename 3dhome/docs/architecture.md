@@ -17,7 +17,7 @@
 | `js/renderer/scene/entities.js` / `js/furniture/furniture.js` | 墙体、家具、楼板几何及家具动画 |
 | `js/renderer/geometry/floor-geometry.js` / `js/furniture/furniture-geometry.js` | 编辑器与 AI 预览复用的纯几何；不注册实体、不生成 ID、不操作撤销栈 |
 | `js/renderer/geometry/model-parts.js` | 款式共用的几何构件和模板缓存。按材质合并静态零件；实例共享几何，但独立持有变换和发光材质 |
-| `js/furniture/models/white-*.js` / `js/furniture/furniture-geometry.js` | 基础白模按用途拆分，复用四种无纹理灰白材质；淋浴房和鱼缸额外使用半透明玻璃。窗帘帘片、卷帘帘布与下杆、落地扇扇叶单独装配以支持动画 |
+| `js/furniture/models/white-*.js` / `js/furniture/furniture-geometry.js` | 基础白模按用途拆分，复用四种无纹理灰白材质；淋浴房和鱼缸额外使用半透明玻璃。窗帘帘片、卷帘帘布与下杆、落地扇扇叶单独装配以支持动画；矩形/圆形灯带的带体按 `light.radius` / `light.openSide` 在运行时重建，不参与合批 |
 | `js/features/ai-modeling/ai-entry.js` / `js/features/ai-modeling/ai-wizard.js` / `js/features/ai-modeling/ai-studio.js` | 懒加载侧栏入口、上传与预览向导、分层任务恢复和新增楼层 |
 | `js/features/ai-modeling/ai-image.js` / `js/features/ai-modeling/ai-plan-crop.js` | 自动定位图纸、原文件裁切旋转、本地 PDF.js 按区域重绘 |
 | `js/features/ai-modeling/ai-plan-canvas.js` / `js/features/ai-modeling/ai-inspector.js` / `js/features/ai-modeling/ai-review.js` | 图纸叠加、问题定位、属性编辑和未匹配家具批量指定 |

@@ -17,7 +17,7 @@ test('legacy lightSource wrapper keeps its historical seven-field shape', () => 
 
 test('every light model exposes a preset with form, shape, origin, power and beam', () => {
   const lights = DEVICE_MODELS.filter(model => model.type === 'light');
-  assert.equal(lights.length, 5);
+  assert.equal(lights.length, 6);
   for (const model of lights) {
     const preset = lightPreset(model.id);
     assert.ok(Object.isFrozen(preset), model.id);
@@ -57,19 +57,19 @@ test('profile carries shape, size, yaw, power and level without reading visibili
   const profile = lightProfile(strip);
   assert.ok(Object.isFrozen(profile) && Object.isFrozen(profile.origin) && Object.isFrozen(profile.size));
   assert.deepEqual({ ...profile }, {
-    id: 'd1', form: 'none', shape: 'line',
+    id: 'd1', form: 'strip', shape: 'line',
     origin: { x: 1, y: 2.5 - .078, z: -1 }, size: { length: 4 }, rounding: null, yaw: .7, beam: null, power: 1, level: .4,
   });
   assert.equal(lightProfile({ ...strip, on: false }).level, 0);
   assert.equal(lightProfile({ ...strip, brightness: 0 }).level, 0);
 
-  const loop = { ...strip, light: { shape: 'rect' }, scale: { x: 7.5, y: 5.4, z: 5.4 } };
+  const loop = { ...strip, modelId: 'loop-light-strip-white', scale: { x: 7.5, y: 5.4, z: 5.4 } };
   assert.equal(lightProfile(loop).shape, 'rect');
   assert.deepEqual({ ...lightProfile(loop).size }, { w: 7.5, d: 5.4 });
   assert.deepEqual({ ...lightProfile(loop).rounding }, { radius: 0, open: 'none' });
 
   const point = lightProfile({ ...strip, modelId: 'ceiling-light-white' });
-  assert.equal(point.form, 'none');
+  assert.equal(point.form, 'ceiling');
   assert.equal(point.shape, 'point');
   assert.equal(point.size, null);
   assert.equal(point.rounding, null);
@@ -78,8 +78,8 @@ test('profile carries shape, size, yaw, power and level without reading visibili
 test('beam resolves from preset and device overrides, and modelHidden is not part of the profile', () => {
   const base = { id: 'w', type: 'light', modelId: 'ceiling-light-white', x: 0, y: 2.6, z: 0, on: true, brightness: 100 };
   assert.equal(lightProfile(base).beam, null);
-  // A downward 60-degree cone declared as a device override.
-  const downlight = { ...base, light: { beam: { pitch: -90, angle: 60 } } };
+  // The downlight preset carries a downward 60-degree cone.
+  const downlight = { ...base, modelId: 'downlight-white' };
   const presetBeam = lightProfile(downlight).beam;
   near(presetBeam.dir[1], -1, 'downlight points straight down');
   near(presetBeam.cos, Math.cos(30 * Math.PI / 180), 'beam angle is the full cone');
@@ -112,10 +112,10 @@ test('beam resolves from preset and device overrides, and modelHidden is not par
 });
 
 test('rect band rounding clamps the corner radius and carries the omitted side', () => {
-  const loop = { id: 'l', type: 'light', modelId: 'light-strip-white', x: 0, y: 2.6, z: 0,
-    scale: { x: 2.4, y: 1, z: 1.6 }, light: { shape: 'rect' } };
+  const loop = { id: 'l', type: 'light', modelId: 'loop-light-strip-white', x: 0, y: 2.6, z: 0,
+    scale: { x: 2.4, y: 1, z: 1.6 } };
   const plain = lightProfile(loop);
-  assert.equal(plain.form, 'none');
+  assert.equal(plain.form, 'strip');
   assert.equal(plain.shape, 'rect');
   assert.ok(Object.isFrozen(plain.origin) && Object.isFrozen(plain.size) && Object.isFrozen(plain.rounding));
   assert.deepEqual({ ...plain.size }, { w: 2.4, d: 1.6 });
@@ -123,19 +123,19 @@ test('rect band rounding clamps the corner radius and carries the omitted side',
   near(plain.origin.y, 2.6 - .078, 'loop fixture drop');
 
   // Radius is capped at half the shorter side: a square frame then becomes a circle.
-  const rounded = lightProfile({ ...loop, light: { shape: 'rect', radius: 9, openSide: 'back' } });
+  const rounded = lightProfile({ ...loop, light: { radius: 9, openSide: 'back' } });
   assert.deepEqual({ ...rounded.rounding }, { radius: .8, open: 'back' });
-  const square = lightProfile({ ...loop, scale: { x: 1, y: 1, z: 1 }, light: { shape: 'rect', radius: 5 } });
+  const square = lightProfile({ ...loop, scale: { x: 1, y: 1, z: 1 }, light: { radius: 5 } });
   assert.deepEqual({ ...square.rounding }, { radius: .5, open: 'none' });
   // Junk falls back instead of breaking the render.
-  const junk = lightProfile({ ...loop, light: { shape: 'rect', radius: -.4, openSide: 'diagonal' } });
+  const junk = lightProfile({ ...loop, light: { radius: -.4, openSide: 'diagonal' } });
   assert.deepEqual({ ...junk.rounding }, { radius: 0, open: 'none' });
   // Non-rect shapes and a rect override on another model both behave.
-  assert.equal(lightProfile({ ...loop, light: undefined }).rounding, null);
-  assert.deepEqual({ ...lightProfile({ ...loop, light: { shape: 'rect', radius: .3 } }).rounding },
+  assert.equal(lightProfile({ ...loop, modelId: 'light-strip-white' }).rounding, null);
+  assert.deepEqual({ ...lightProfile({ ...loop, modelId: 'light-strip-white', light: { shape: 'rect', radius: .3 } }).rounding },
     { radius: .3, open: 'none' });
   near(lightSource({ ...loop, scale: { x: 2, y: 1, z: 1 } }).length, 6, 'rect perimeter');
-  near(lightProfile({ ...loop, modelId: 'downlight-white', light: undefined }).origin.y, 2.6 - .08, 'downlight drop still applies');
+  near(lightProfile({ ...loop, modelId: 'downlight-white' }).origin.y, 2.6 - .08, 'downlight preset drop still applies');
 });
 
 test('device-level dev.light overrides shape, size, yaw, lift and beam', () => {
@@ -161,7 +161,7 @@ test('device-level dev.light overrides shape, size, yaw, lift and beam', () => {
 });
 
 test('validateLightOverrides rejects junk and accepts sparse overrides', () => {
-  assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'light-strip-white',
+  assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'loop-light-strip-white',
     light: { radius: .4, openSide: 'back', beam: { pitch: -45, angle: 90 } } }));
   assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'light-strip-white',
     light: { shape: 'ring', size: { r: 1.2 }, offsetY: -.3, yaw: .2, beam: { pitch: -45, angle: 180 } } }));
