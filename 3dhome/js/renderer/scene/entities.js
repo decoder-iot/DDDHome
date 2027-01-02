@@ -524,7 +524,7 @@ export function createRectangleWalls(x1, z1, x2, z2, { recordUndo = true } = {})
 }
 
 export function createFurniture(type, x, z, rotY = 0, opts = {}) {
-  const group = buildFurnitureParts(type);
+  const group = buildFurnitureParts(type, opts);
   group.rotation.y = rotY;
   if (opts.scale) {
     const s = opts.scale;
@@ -544,6 +544,8 @@ export function createFurniture(type, x, z, rotY = 0, opts = {}) {
     ...furnitureBindingFields(opts, type),
     label: opts.label ? { ...opts.label } : undefined,
     modelHidden: !!opts.modelHidden,
+    ...(opts.rounding != null ? { rounding: Math.max(0, Math.min(1, Number(opts.rounding) || 0)) } : {}),
+    ...(opts.oval ? { oval: true } : {}),
   };
   group.visible = !group.userData.modelHidden;
   const domain = FURNITURE_DEVICE_DOMAINS[type]?.[0];

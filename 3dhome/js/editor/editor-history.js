@@ -138,7 +138,7 @@ export function installEditorHistory({
       obj.scale.set(v.scale.x, v.scale.y, v.scale.z);
       const preserveLiveState = !!current.entityId && current.entityId === v.entityId;
       positionOpenings(v.openings);
-      for (const key of ["name", "width", "height", "thickness", "length", "openAngle", "sillHeight", "wallId", "entityId", "feedbackDeviceId", "openness", "running", "fanSpeed", "label", "modelHidden"]) {
+      for (const key of ["name", "width", "height", "thickness", "length", "openAngle", "sillHeight", "wallId", "entityId", "feedbackDeviceId", "openness", "running", "fanSpeed", "label", "modelHidden", "rounding", "oval"]) {
         if (preserveLiveState && ['openness', 'running', 'fanSpeed'].includes(key)) continue;
         obj.userData[key] = v[key];
       }

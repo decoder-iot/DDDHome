@@ -107,6 +107,8 @@ export function captureCurrentFloorData() {
         openness: u.openness,
         running: !!u.running,
         fanSpeed: u.fanSpeed,
+        ...(u.rounding != null ? { rounding: u.rounding } : {}),
+        ...(u.oval ? { oval: true } : {}),
       });
     } else if (u.kind === "door") {
       doors.push({
@@ -380,6 +382,7 @@ export function applyFloorSnapshot(floor, { clearHistory = true, preserveLights 
       label: f.label, modelHidden: f.modelHidden,
       openness: f.openness,
       running: f.running,
+      rounding: f.rounding, oval: f.oval,
       fanSpeed: f.fanSpeed,
     });
   }
@@ -523,6 +526,7 @@ function buildStackedLift(floor, index) {
       label: furn.label, modelHidden: furn.modelHidden,
       openness: furn.openness,
       running: furn.running,
+      rounding: furn.rounding, oval: furn.oval,
       fanSpeed: furn.fanSpeed,
     });
     model.userData.sourceId = furn.id;

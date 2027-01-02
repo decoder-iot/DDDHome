@@ -136,6 +136,7 @@ export function createSelectionCommands({
           ...(shareBinding ? furnitureBindingFields(u) : {}),
           label: labelSettings(u.label), modelHidden: !!u.modelHidden,
           openness: u.openness, running: u.running, fanSpeed: u.fanSpeed,
+          rounding: u.rounding, oval: u.oval,
         }
       );
       if (clone.userData.entityId || clone.userData.metricBindings) syncFurnitureBinding(clone);
@@ -182,6 +183,7 @@ export function createSelectionCommands({
           scale: { x: state.selected.scale.x, y: state.selected.scale.y, z: state.selected.scale.z },
           entityId: null, label: labelSettings(u.label), modelHidden: !!u.modelHidden,
           openness: u.openness, running: u.running, fanSpeed: u.fanSpeed,
+          rounding: u.rounding, oval: u.oval,
         }
       );
       ids.push(clone.userData.id);

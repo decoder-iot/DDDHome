@@ -39,7 +39,7 @@ export function setFurnitureCatalogWorkspace(next) {
 const sizes = new Map();
 function sizeLabel(item, model) {
   if (!sizes.has(item)) {
-    const { x, z, y } = new THREE.Box3().setFromObject(model || buildFurnitureParts(item.type)).getSize(new THREE.Vector3());
+    const { x, z, y } = new THREE.Box3().setFromObject(model || buildFurnitureParts(item.type, { rounding: 0 })).getSize(new THREE.Vector3());
     sizes.set(item, [x, z, y].map(value => Math.round(value * 100)).join(' × ') + ' cm');
   }
   return sizes.get(item);
@@ -84,7 +84,7 @@ function createThumbnails(panel) {
             renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
             renderer.setSize(256, 160);
           }
-          const model = buildFurnitureParts(item.type);
+          const model = buildFurnitureParts(item.type, { rounding: 0 });
           sizeLabel(item, model);
           if (['wardrobe', 'sideboard', 'curtain', 'rollerBlind', 'rack', 'tapestry'].includes(item.group)) {
             model.rotation.y = -Math.PI / 2;

@@ -8,8 +8,26 @@ const mounts = new Map([
   ['steamOven', { bottom: .9, height: .45 }],
   ['dishwasher', { bottom: 0, height: .82 }],
   // Tapestry hangs flat on a wall: bottom at 1 m, 1.3 m tall, 2.3 cm off the wall.
-  ['tapestry', { bottom: 1, height: 1.3 }],
+  // Width/depth are the model's local dimensions at scale 1.
+  ['tapestry', { bottom: 1, height: 1.3, width: 1.78, depth: .023, sizeInputs: true }],
 ]);
+
+/** Models whose width, height and depth can be entered numerically in the inspector. */
+export function furnitureSizeSpec(type) {
+  const spec = mounts.get(furnitureModel(type)?.key);
+  return spec?.sizeInputs ? spec : null;
+}
+
+// Woven sheets have numeric size inputs and a corner-rounding / ellipse option.
+// `mounted` tells the inspector which local axis carries the sheet's height.
+const shapes = new Map([
+  ['rug', { width: 1.78, height: 1.3, depth: .023, mounted: false }],
+  ['tapestry', { width: 1.78, height: 1.3, depth: .023, mounted: true }],
+]);
+
+export function furnitureShapeSpec(type) {
+  return shapes.get(furnitureModel(type)?.key) ?? null;
+}
 
 export function furnitureMount(type, floorHeight = WALL_H, scaleY = 1, y) {
   const spec = mounts.get(furnitureModel(type)?.key);

@@ -1,4 +1,4 @@
-import { group, face, box, cyl, slab, white, pearl, mist, inset } from '../../renderer/geometry/white-parts.js';
+import { group, face, box, cyl, slab, ovalPanel, white, pearl, mist, inset } from '../../renderer/geometry/white-parts.js';
 
 const sides = [-1, 1];
 
@@ -188,24 +188,41 @@ function bench() {
   return root;
 }
 
-function rug() {
-  const root = group();
-  slab(root, mist, 1.78, .014, 1.3, 0, .007, 0, .38, .004);
-  slab(root, white, 1.724, .008, 1.244, 0, .016, 0, .352, .003);
-  slab(root, pearl, 1.614, .008, 1.134, 0, .019, 0, .297, .003);
+const WEAVE_LAYERS = [
+  { w: 1.78, h: 1.3, d: .014, offset: .007, bevel: .004, material: mist, legacyRadius: .38 },
+  { w: 1.724, h: 1.244, d: .008, offset: .016, bevel: .003, material: white, legacyRadius: .352 },
+  { w: 1.614, h: 1.134, d: .008, offset: .019, bevel: .003, material: pearl, legacyRadius: .297 },
+];
+
+// Same three concentric woven layers for rug (flat, Z=depth) and tapestry
+// (upright, Y=height with bottom at local Y=0, Z=depth off the wall).
+// `rounding` (0..1) scales the corner radius from a sharp rectangle to a full
+// circle (square) or stadium (rectangle); `oval` replaces it with an ellipse.
+// Layouts saved before the shape option carry no rounding: rugs keep their
+// original rounded corners, new placements store rounding: 0 explicitly.
+function wovenSheet(root, opts, upright) {
+  const rounding = opts?.rounding == null ? null : Math.max(0, Math.min(1, Number(opts.rounding) || 0));
+  const oval = !!opts?.oval;
+  for (const layer of WEAVE_LAYERS) {
+    const radius = rounding == null
+      ? (upright ? 0 : layer.legacyRadius)
+      : rounding * Math.min(layer.w, layer.h) / 2;
+    const x = 0, y = upright ? .65 : layer.offset, z = upright ? layer.offset : 0;
+    if (oval) {
+      const part = ovalPanel(root, layer.material, layer.w, layer.h, layer.d, x, y, z, layer.bevel);
+      if (!upright) part.geometry.rotateX(-Math.PI / 2);
+    } else if (upright) {
+      face(root, layer.material, layer.w, layer.h, layer.d, x, y, z, radius, layer.bevel);
+    } else {
+      slab(root, layer.material, layer.w, layer.d, layer.h, x, y, z, radius, layer.bevel);
+    }
+  }
   return root;
 }
 
-// Same three concentric woven layers as rug(), stood upright: X = width,
-// Y = height (bottom at local Y=0, so position.y is the bottom's height),
-// Z = depth off the wall.
-function tapestry() {
-  const root = group();
-  face(root, mist, 1.78, 1.3, .014, 0, .65, .007, 0, .004);
-  face(root, white, 1.724, 1.244, .008, 0, .65, .016, 0, .003);
-  face(root, pearl, 1.614, 1.134, .008, 0, .65, .019, 0, .003);
-  return root;
-}
+function rug(opts) { return wovenSheet(group(), opts, false); }
+
+function tapestry(opts) { return wovenSheet(group(), opts, true); }
 
 export const whiteLiving = {
   sofa, coffeeTable, loungeChair, diningSet, bed, singleBed: () => bed(true),
