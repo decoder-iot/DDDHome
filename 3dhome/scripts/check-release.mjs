@@ -117,7 +117,7 @@ assert.match(config, /^auth_api: true$/m);
 assert.ok(app('server/home-assistant/ha-bridge.mjs'));
 assert.ok(!/^(?:ports|host_network|image):/m.test(config), 'build locally and expose only through Ingress');
 const repository = read('repository.yaml');
-assert.match(repository, /^url: https:\/\/github\.com\/yuanxin32323\/DDDHome$/m);
+assert.match(repository, /^url: https:\/\/github\.com\/(?:yuanxin32323|decoder-iot)\/DDDHome$/m);
 assert.ok(repository.includes(config.match(/^url: .+$/m)[0]), 'add-on and repository URLs agree');
 const compose = app('compose.yaml');
 assert.ok(compose.includes('127.0.0.1:28256:28256') && compose.includes('3dhome-data:/data'));
