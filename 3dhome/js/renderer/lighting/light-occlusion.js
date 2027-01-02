@@ -152,6 +152,8 @@ const transmission = /* glsl */ `
   uniform vec4 uLineShape[${LINE_SLOTS}];
   uniform vec4 uLineExtra[${LINE_SLOTS}];
   uniform vec3 uLineOrigin[${LINE_SLOTS}];
+  uniform vec3 uLineAxisX[${LINE_SLOTS}];
+  uniform vec3 uLineAxisZ[${LINE_SLOTS}];
   uniform vec3 uLineColor[${LINE_SLOTS}];
   uniform float uLinePower[${LINE_SLOTS}];
   uniform vec3 uLineBeamDir[${LINE_SLOTS}];
@@ -212,33 +214,28 @@ const transmission = /* glsl */ `
     float a = 3.1415926 + (rc > 0.0 ? u / rc : 0.0);
     return vec2(-hw + rc + rc * cos(a), -hd + rc + rc * sin(a));
   }
-  // World-space point on a strip at t in [0, 1): line spans local X, rect
-  // walks the rounded band centreline (optionally with an omitted side), ring
-  // follows a circle (or ellipse when the shape's b > 0); centered on origin.
-  vec3 linePointAt(int i, float t) {
+  // Fixture-local XZ offset of a strip sample at t in [0, 1).
+  vec2 lineLocalAt(int i, float t) {
     vec4 s = uLineShape[i];
     vec4 e = uLineExtra[i];
-    float lx;
-    float lz;
     if (s.x < 0.5) {
-      lx = (t - 0.5) * s.y;
-      lz = 0.0;
+      return vec2((t - 0.5) * s.y, 0.0);
     } else if (s.x < 1.5) {
       float hw = max(0.01, s.y * 0.5 - 0.03);
       float hd = max(0.01, s.z * 0.5 - 0.03);
       float rc = clamp(e.x, 0.0, min(hw, hd));
-      vec2 p = lineRectPoint(hw, hd, rc, int(e.y + 0.5), t);
-      lx = p.x;
-      lz = p.y;
-    } else {
-      float angle = 6.2831853 * t;
-      float rz = s.z > 0.0 ? s.z : s.y;
-      lx = cos(angle) * s.y;
-      lz = sin(angle) * rz;
+      return lineRectPoint(hw, hd, rc, int(e.y + 0.5), t);
     }
-    float c = cos(s.w);
-    float sn = sin(s.w);
-    return uLineOrigin[i] + vec3(c * lx + sn * lz, 0.0, -sn * lx + c * lz);
+    float angle = 6.2831853 * t;
+    float rz = s.z > 0.0 ? s.z : s.y;
+    return vec2(cos(angle) * s.y, sin(angle) * rz);
+  }
+  // World-space point on a strip at t in [0, 1): local XZ offsets are mapped
+  // with the fixture's 3D pose axes (uLineAxisX/uLineAxisZ), so vertical wall
+  // strips and tilted runs sample the exact same centreline as the CPU mirror.
+  vec3 linePointAt(int i, float t) {
+    vec2 p = lineLocalAt(i, t);
+    return uLineOrigin[i] + uLineAxisX[i] * p.x + uLineAxisZ[i] * p.y;
   }
 `;
 const pointInfo = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
@@ -254,7 +251,9 @@ const lineLoop = /* glsl */ `
       vec3 lineBeamDir = normalize( uLineBeamDir[ lineIndex ] );
       int lineLayer = uLineLayer[ lineIndex ];
       for ( int sampleIndex = 0; sampleIndex < ${LINE_SEGMENTS}; sampleIndex ++ ) {
-        vec3 sampleWorld = linePointAt( lineIndex, ( float( sampleIndex ) + 0.5 ) / ${LINE_SEGMENTS}.0 );
+        float sampleT = ( float( sampleIndex ) + 0.5 ) / ${LINE_SEGMENTS}.0;
+        vec2 sampleLocal = lineLocalAt( lineIndex, sampleT );
+        vec3 sampleWorld = uLineOrigin[ lineIndex ] + uLineAxisX[ lineIndex ] * sampleLocal.x + uLineAxisZ[ lineIndex ] * sampleLocal.y;
         vec3 sampleView = ( viewMatrix * vec4( sampleWorld, 1.0 ) ).xyz;
         vec3 toSampleView = sampleView - geometryPosition;
         float sampleDistance = length( toSampleView );

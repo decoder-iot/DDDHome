@@ -396,8 +396,9 @@ test('device inspector rotates a model without rewriting its position or scale',
   });
   const before=await read();
   assert.deepEqual(before.scale,scale);
-  await p.locator('#device-rotation').fill('45');
-  await p.locator('#device-rotation').press('Tab');
+  // Strips expose the 3-D pose block (yaw / tilt / roll) instead of the legacy yaw field.
+  await p.locator('#device-pose-yaw').fill('45');
+  await p.locator('#device-pose-yaw').press('Tab');
   const after={...before,rotY:Math.PI/4,modelAngle:Math.PI/4};
   assert.deepEqual(await read(),after);
   await click(p,'#btn-undo');

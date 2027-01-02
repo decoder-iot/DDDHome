@@ -157,6 +157,7 @@ test('shared lights and smart furniture on an isolated floor', async t => {
     const slot = key => {
       const index = active.findIndex(s => s.key === key);
       return index < 0 ? null : { origin: u.uLineOrigin.value[index].toArray(), shape: u.uLineShape.value[index].toArray(),
+        axisX: u.uLineAxisX.value[index].toArray(), axisZ: u.uLineAxisZ.value[index].toArray(),
         power: u.uLinePower.value[index] };
     };
     return { count: u.uLineCount.value, a: slot('a'), b: slot('b'),
@@ -169,7 +170,7 @@ test('shared lights and smart furniture on an isolated floor', async t => {
   assert.ok(Math.abs(layout.a.origin[0]) < .001 && Math.abs(layout.b.origin[0] - 2.5) < .001);
   assert.ok(Math.abs(layout.a.origin[1] - (2.3 - .078)) < .001, 'strip emits below its mount');
   assert.ok(Math.abs(layout.a.shape[1] - 5) < .001 && Math.abs(layout.b.shape[1] - 3) < .001, 'sizes follow scale.x');
-  assert.ok(Math.abs(layout.b.shape[3] - Math.PI / 2) < .001, 'slot carries yaw');
+  assert.ok(Math.abs(layout.b.axisX[2] + 1) < .001 && Math.abs(layout.b.axisZ[0] - 1) < .001, 'slot carries yaw as axis basis');
   assert.equal(layout.labels, 1);
   assert.ok(Math.abs(layout.total - 9.6) < .001);
   if (process.argv.includes('--screenshots')) await page.screenshot({ path: 'tmp/shared-lights/preview.png' });

@@ -68,11 +68,18 @@ export function labelSettings(value) {
 }
 export function normalizeDevicePresentation(device) {
   const model = deviceModel(device.modelId);
-  // Reading an existing layout must not migrate its saved ID.
-  return { ...device, modelId: deviceModelCompatible(device, model) ? device.modelId : null,
+  // Reading an existing layout must not migrate its saved ID. Optional 3D tilt
+  // angles stay omitted when zero/junk so existing layouts do not gain keys.
+  const normalized = { ...device, modelId: deviceModelCompatible(device, model) ? device.modelId : null,
     rotY: Number.isFinite(device.rotY) ? device.rotY : 0,
     scale: Object.fromEntries(['x', 'y', 'z'].map(axis => [axis, Number.isFinite(device.scale?.[axis]) && device.scale[axis] > 0 ? device.scale[axis] : 1])),
     label: labelSettings(device.label) };
+  for (const axis of ['rotX', 'rotZ']) {
+    if (axis in normalized && !Number.isFinite(normalized[axis])) delete normalized[axis];
+  }
+  // `light` is the sparse override object; an explicit null means "no overrides".
+  if (normalized.light === null) delete normalized.light;
+  return normalized;
 }
 export function templateHeight(template, floorHeight) {
   const height = Number.isFinite(floorHeight) ? floorHeight : WALL_H;
@@ -116,6 +123,8 @@ export function validateDevicePresentation(item) {
     if (!deviceModelCompatible(item, model)) throw new RangeError('设备模型与类型不兼容');
   }
   if (item.rotY !== undefined && !Number.isFinite(item.rotY)) throw new RangeError('设备旋转必须为有效数字');
+  if (item.rotX !== undefined && !Number.isFinite(item.rotX)) throw new RangeError('设备前后倾必须为有效数字');
+  if (item.rotZ !== undefined && !Number.isFinite(item.rotZ)) throw new RangeError('设备左右倾必须为有效数字');
   if (item.metricBindings !== undefined) {
     // Optional per-role entity map for multi-metric models (electricity, gas,
     // air quality). Unknown roles are ignored at runtime, so a model switch
@@ -144,7 +153,7 @@ export function validateDevicePresentation(item) {
     for (const key of ['visible', 'showName', 'showState', 'useModelHeight']) if (item.label[key] !== undefined && typeof item.label[key] !== 'boolean') throw new RangeError('标签开关必须为布尔值');
     if (item.label.offsetY !== undefined && (!Number.isFinite(item.label.offsetY) || item.label.offsetY < 0 || item.label.offsetY > 5)) throw new RangeError('标签间距必须为 0～5 米');
   }
-  if (item.light !== undefined) validateLightOverrides(item.light);
+  if (item.light != null) validateLightOverrides(item.light);
 }
 
 // Sparse optional overrides for a lamp's source contract (stage 3). Derived
@@ -161,11 +170,13 @@ export function validateLightOverrides(light) {
       if (!LIGHT_SIZE_KEYS.has(key) || !Number.isFinite(value) || value <= 0) throw new RangeError('光源尺寸必须为正数');
     }
   }
+  // Beam aim comes from the fixture's 3D pose and emitting-face normal; only
+  // the cone width is stored. A legacy `pitch` key from lab saves is ignored.
   if (light.beam !== undefined && light.beam !== null) {
-    const { pitch, angle } = light.beam;
     if (!light.beam || typeof light.beam !== 'object' || Array.isArray(light.beam)
-        || !Number.isFinite(pitch) || pitch < -90 || pitch > 90) throw new RangeError('光束俯仰必须为 -90～90 度');
-    if (!Number.isFinite(angle) || angle <= 0 || angle > 180) throw new RangeError('光束角必须为 1～180 度');
+        || !Number.isFinite(light.beam.angle) || light.beam.angle <= 0 || light.beam.angle > 180) {
+      throw new RangeError('光束角必须为 1～180 度');
+    }
   }
   if (light.radius !== undefined && (!Number.isFinite(light.radius) || light.radius < 0)) throw new RangeError('圆角半径必须为非负数');
   if (light.openSide !== undefined && !LOOP_OPEN_SIDES.includes(light.openSide)) throw new RangeError('取消一边设置无效');

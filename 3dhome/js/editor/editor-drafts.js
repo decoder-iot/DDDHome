@@ -48,8 +48,9 @@ export function showFieldError(input, message, restoreValue = fields.get(input)?
     restore.textContent = '还原';
     restore.addEventListener('click', () => {
       input.value = fields.get(input)?.saved ?? restoreValue ?? input.defaultValue;
+      // Do not move focus back to a number input here: on touch devices the
+      // tap's synthesized mousedown lands on the spinner and nudges the value.
       commitEditorField(input);
-      input.focus();
     });
     error.append(text, restore);
     input.after(error);

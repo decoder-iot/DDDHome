@@ -3,7 +3,7 @@ import test from 'node:test';
 import { lightProfile, lightOriginY, lightPreset } from '../js/domain/devices/light-profile.js';
 import { lightSource } from '../js/domain/devices/light-source.js';
 import { DEVICE_MODELS, deviceModel } from '../js/domain/devices/registry.js';
-import { validateDevicePresentation } from '../js/domain/devices/device-presentation.js';
+import { validateDevicePresentation, normalizeDevicePresentation, deviceInstallationRange } from '../js/domain/devices/device-presentation.js';
 
 const near = (a, b, id) => assert.ok(Math.abs(a - b) < 1e-9, id + ': ' + a + ' ≈ ' + b);
 
@@ -28,6 +28,8 @@ test('every light model exposes a preset with form, shape, origin, power and bea
     assert.equal(model.lightDrop, preset.origin.drop, model.id);
     assert.equal(model.mesh, true, model.id);
     assert.ok(Number.isFinite(preset.origin.drop), model.id);
+    assert.deepEqual([...preset.face], [0, -1, 0], model.id + ' emits down by default');
+    assert.ok(Object.isFrozen(preset.face), model.id);
   }
   assert.equal(lightPreset(null), null);
 });
@@ -56,10 +58,16 @@ test('profile carries shape, size, yaw, power and level without reading visibili
     scale: { x: 4, y: 1, z: 1 }, rotY: .7, on: true, brightness: 40 };
   const profile = lightProfile(strip);
   assert.ok(Object.isFrozen(profile) && Object.isFrozen(profile.origin) && Object.isFrozen(profile.size));
-  assert.deepEqual({ ...profile }, {
+  assert.ok(Object.isFrozen(profile.basis) && Object.isFrozen(profile.basis.x));
+  const { basis, ...rest } = profile;
+  assert.deepEqual(rest, {
     id: 'd1', form: 'strip', shape: 'line',
-    origin: { x: 1, y: 2.5 - .078, z: -1 }, size: { length: 4 }, rounding: null, yaw: .7, beam: null, power: 1, level: .4,
+    origin: { x: 1, y: 2.5 - .078, z: -1 }, size: { length: 4 }, rounding: null, yaw: .7,
+    beam: null, power: 1, level: .4,
   });
+  near(basis.x[0], Math.cos(.7), 'basis x x'); near(basis.x[2], -Math.sin(.7), 'basis x z');
+  near(basis.z[0], Math.sin(.7), 'basis z x'); near(basis.z[2], Math.cos(.7), 'basis z z');
+  near(basis.x[1], 0, 'basis x y'); near(basis.z[1], 0, 'basis z y'); near(basis.y[1], 1, 'basis y y');
   assert.equal(lightProfile({ ...strip, on: false }).level, 0);
   assert.equal(lightProfile({ ...strip, brightness: 0 }).level, 0);
 
@@ -85,23 +93,25 @@ test('beam resolves from preset and device overrides, and modelHidden is not par
   near(presetBeam.cos, Math.cos(30 * Math.PI / 180), 'beam angle is the full cone');
   near(presetBeam.outer, Math.cos((30 + 8) * Math.PI / 180), 'soft edge sits 8 degrees outside the cone');
   assert.equal(lightProfile({ ...downlight, light: { beam: null } }).beam, null, 'explicit null turns the cone off');
-  const beam = lightProfile({ ...base, rotY: Math.PI / 2, beam: { pitch: -30, angle: 60 } });
-  const rad = -30 * Math.PI / 180;
-  near(beam.beam.dir[0], -Math.cos(rad), 'beam x rotated by yaw');
-  near(beam.beam.dir[1], Math.sin(rad), 'beam y');
-  near(beam.beam.dir[2], 0, 'beam z');
+  // Beam aim follows the fixture pose and its emitting-face normal (default down).
+  const beam = lightProfile({ ...base, rotY: Math.PI / 2, light: { beam: { angle: 60 } } });
+  near(beam.beam.dir[0], 0, 'beam x'); near(beam.beam.dir[1], -1, 'beam y'); near(beam.beam.dir[2], 0, 'beam z');
   near(beam.beam.cos, Math.cos(30 * Math.PI / 180), 'beam cos');
   near(beam.beam.outer, Math.cos((30 + 8) * Math.PI / 180), 'outer cos');
   assert.ok(Object.isFrozen(beam.beam) && Object.isFrozen(beam.beam.dir));
   // dev.light.beam wins over the legacy top-level dev.beam and the preset.
-  const override = lightProfile({ ...downlight, light: { beam: { pitch: -20, angle: 40 } } });
-  near(override.beam.dir[1], Math.sin(-20 * Math.PI / 180), 'override pitch');
+  const override = lightProfile({ ...downlight, light: { beam: { angle: 40 } } });
+  near(override.beam.cos, Math.cos(20 * Math.PI / 180), 'override angle');
+  // A legacy pitch key is ignored: the beam stays on the face normal.
+  const legacy = lightProfile({ ...base, rotY: Math.PI / 2, light: { beam: { pitch: -30, angle: 60 } } });
+  near(legacy.beam.dir[1], -1, 'legacy pitch no longer tilts the beam');
+  near(legacy.beam.dir[0], 0, 'legacy pitch leaves no yaw-side tilt');
   // Wide cones are honoured: 120 degrees is a 60-degree half angle, not clamped at 89.
-  const wide = lightProfile({ ...base, light: { beam: { pitch: -90, angle: 120 } } });
+  const wide = lightProfile({ ...base, light: { beam: { angle: 120 } } });
   near(wide.beam.cos, Math.cos(60 * Math.PI / 180), 'wide cone half angle');
   near(wide.beam.outer, Math.cos(68 * Math.PI / 180), 'wide cone outer');
   // The ceiling (no preset beam) still accepts an override; 180 degrees is a hemisphere.
-  const hemisphere = lightProfile({ ...base, light: { beam: { pitch: -90, angle: 180 } } });
+  const hemisphere = lightProfile({ ...base, light: { beam: { angle: 180 } } });
   near(hemisphere.beam.cos, 0, 'hemisphere inner edge');
   near(hemisphere.beam.outer, Math.cos(98 * Math.PI / 180), 'hemisphere soft edge');
 
@@ -142,7 +152,7 @@ test('device-level dev.light overrides shape, size, yaw, lift and beam', () => {
   const strip = { id: 's', type: 'light', modelId: 'light-strip-white', x: 1, y: 2.5, z: -1,
     scale: { x: 4, y: 1, z: 1 }, rotY: .5 };
   const overridden = lightProfile({ ...strip, light: {
-    shape: 'rect', size: { w: 2, d: 1.5 }, offsetY: -.1, yaw: .25, beam: { pitch: -20, angle: 50 },
+    shape: 'rect', size: { w: 2, d: 1.5 }, offsetY: -.1, yaw: .25, beam: { angle: 50 },
   } });
   assert.equal(overridden.shape, 'rect');
   assert.deepEqual({ ...overridden.size }, { w: 2, d: 1.5 });
@@ -160,19 +170,56 @@ test('device-level dev.light overrides shape, size, yaw, lift and beam', () => {
   assert.equal(lightProfile({ ...strip, light: { shape: 'blob' } }).shape, 'line');
 });
 
+test('3D pose rotates the fixture basis, beam axis and emissive origin', () => {
+  const strip = { id: 's', type: 'light', modelId: 'light-strip-white', x: 1, y: 2, z: 3,
+    scale: { x: 2, y: 1, z: 1 }, rotZ: Math.PI / 2 };
+  const upright = lightProfile(strip);
+  // Rz(+90°): local X (strip length) points up, local Y points -X.
+  near(upright.basis.x[0], 0, 'ax x'); near(upright.basis.x[1], 1, 'ax y'); near(upright.basis.x[2], 0, 'ax z');
+  near(upright.basis.y[0], -1, 'ay x'); near(upright.basis.y[1], 0, 'ay y'); near(upright.basis.y[2], 0, 'ay z');
+  near(upright.basis.z[2], 1, 'az stays on Z');
+  // The 0.078 drop rotates from local -Y onto world +X.
+  near(upright.origin.x, 1 + .078, 'origin x follows roll');
+  near(upright.origin.y, 2, 'origin y stays');
+  near(upright.origin.z, 3, 'origin z stays');
+  // A ring stood up against a wall: rotX = +90° puts its face normal on -Z.
+  const loop = { ...strip, modelId: 'loop-light-strip-white', rotZ: 0, rotX: Math.PI / 2,
+    scale: { x: 2, y: 1, z: 1 }, light: { beam: { angle: 50 } } };
+  const wall = lightProfile(loop);
+  near(wall.basis.z[1], -1, 'local Z rotates down');
+  near(wall.basis.y[2], 1, 'local Y rotates forward');
+  near(wall.origin.z, 3 - .078, 'drop rotates toward -Z');
+  near(wall.beam.dir[0], 0, 'beam x'); near(wall.beam.dir[1], 0, 'beam y'); near(wall.beam.dir[2], -1, 'face points -Z');
+  // Euler order YXZ: yaw spins the already tilted face around the world vertical.
+  const both = lightProfile({ ...loop, rotY: Math.PI / 2 });
+  near(both.beam.dir[0], -1, 'yaw turns tilted face to -X');
+  near(both.beam.dir[1], 0, 'still level'); near(both.beam.dir[2], 0, 'no z left');
+});
+
 test('validateLightOverrides rejects junk and accepts sparse overrides', () => {
   assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'loop-light-strip-white',
-    light: { radius: .4, openSide: 'back', beam: { pitch: -45, angle: 90 } } }));
+    light: { radius: .4, openSide: 'back', beam: { angle: 90 } } }));
+  // Saves from the lab stage with a legacy pitch still validate (pitch is ignored).
+  assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'downlight-white',
+    light: { beam: { pitch: -45, angle: 90 } } }));
   assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'light-strip-white',
-    light: { shape: 'ring', size: { r: 1.2 }, offsetY: -.3, yaw: .2, beam: { pitch: -45, angle: 180 } } }));
+    light: { shape: 'ring', size: { r: 1.2 }, offsetY: -.3, yaw: .2, beam: { angle: 180 } } }));
   assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'downlight-white' }));
+  assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'loop-light-strip-white',
+    rotX: Math.PI / 2, rotZ: Math.PI / 2, rotY: 1 }));
   for (const [light, pattern] of [
-    [null, /光源覆盖设置无效/], [[], /光源覆盖设置无效/], [{ nope: 1 }, /光源覆盖字段无效/],
+    [[], /光源覆盖设置无效/], [{ nope: 1 }, /光源覆盖字段无效/],
     [{ shape: 'blob' }, /光源形态无效/], [{ size: 3 }, /光源尺寸覆盖无效/],
     [{ size: { w: 0 } }, /光源尺寸必须为正数/], [{ size: { x: 1 } }, /光源尺寸必须为正数/],
-    [{ beam: { pitch: 120, angle: 40 } }, /光束俯仰/], [{ beam: { pitch: -10, angle: 0 } }, /光束角/],
-    [{ beam: { pitch: -10, angle: 181 } }, /光束角/],
+    [{ beam: {} }, /光束角/], [{ beam: { pitch: -40 } }, /光束角/],
+    [{ beam: { angle: 0 } }, /光束角/], [{ beam: { angle: 181 } }, /光束角/],
     [{ radius: -1 }, /圆角半径/], [{ radius: 'x' }, /圆角半径/], [{ openSide: 'up' }, /取消一边/],
     [{ offsetY: 9 }, /光源高度偏移/], [{ yaw: 'x' }, /光源转角/],
   ]) assert.throws(() => validateDevicePresentation({ type: 'light', modelId: 'downlight-white', light }), pattern);
+  for (const [patch, pattern] of [[{ rotX: 'x' }, /前后倾/], [{ rotZ: NaN }, /左右倾/]]) {
+    assert.throws(() => validateDevicePresentation({ type: 'light', modelId: 'loop-light-strip-white', ...patch }), pattern);
+  }
+  // A null override object means "no overrides" (legacy lab saves) and is kept readable.
+  assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'light-strip-white', light: null }));
+  assert.ok(!('light' in normalizeDevicePresentation({ type: 'light', modelId: 'light-strip-white', light: null })));
 });

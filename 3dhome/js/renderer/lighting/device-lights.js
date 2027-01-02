@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { floorState } from '../../core/state/floor-state.js';
 import { home, deviceLights, requestRender } from '../scene/scene.js';
 import { requestFrame } from '../scene/frame-loop.js';
-import { lightProfile, lightOriginY } from '../../domain/devices/light-profile.js';
+import { lightProfile, lightOrigin } from '../../domain/devices/light-profile.js';
 import { DEVICE_LIGHT_INTENSITY, DEVICE_LIGHT_DISTANCE, balancedLightTargets, fadeLightIntensity } from './light-balance.js';
 import { upsertLineSource, removeLineSource, lineSources, activeLineSources, writeLineUniforms, pruneLineSources } from './light-lines.js';
 import { renderedLightRgb } from '../../domain/devices/light-color.js';
@@ -86,15 +86,15 @@ const rawIntensityOf = source => source.level * DEVICE_LIGHT_INTENSITY * (source
 export function tickDeviceLights(dt, readDevices) {
   if (home.children.some(child => child.userData?.isStackedFloor)) {
     for (const dev of readDevices()) {
-      const y = lightOriginY(dev);
+      const origin = lightOrigin(dev);
       const light = deviceLights.get(dev.id);
-      if (light && (light.position.x !== dev.x || light.position.y !== y || light.position.z !== dev.z)) {
-        light.position.set(dev.x, y, dev.z);
+      if (light && (light.position.x !== origin.x || light.position.y !== origin.y || light.position.z !== origin.z)) {
+        light.position.set(origin.x, origin.y, origin.z);
         lightMarkersDirty = true;
       }
       const line = lineSources.get(dev.id);
-      if (line && (line.x !== dev.x || line.y !== y || line.z !== dev.z)) {
-        line.x = dev.x; line.y = y; line.z = dev.z;
+      if (line && (line.x !== origin.x || line.y !== origin.y || line.z !== origin.z)) {
+        line.x = origin.x; line.y = origin.y; line.z = origin.z;
         lightMarkersDirty = true;
       }
     }
