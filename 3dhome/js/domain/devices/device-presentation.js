@@ -2,6 +2,7 @@ import { WALL_H } from '../../core/constants.js';
 import { SENSOR_ICON_KEYS } from '../../core/glyph-paths.js';
 
 import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceModel } from './registry.js';
+import { LIGHT_SHAPES, LOOP_OPEN_SIDES } from './light-profile.js';
 export { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceModel, isWaterHeater } from './registry.js';
 
 // Remove arithmetic noise (e.g. 2.4 - .275 * 1.8) without rounding a
@@ -30,7 +31,36 @@ export function deviceModelCompatible(device, model) {
   return !!model && (model.type === device.type ||
     (model.category === 'sensors' && ['sensor', 'binary_sensor'].includes(device.type)));
 }
+/** Pure fixture facts: whether a model has geometry and whether it is hidden. */
+export function hasFixtureMesh(modelId) {
+  const model = deviceModel(modelId);
+  return !!model && model.mesh !== false;
+}
+
+/**
+ * Fixture visibility is independent of light physics: lightProfile never reads
+ * modelHidden, so hiding a fixture changes only what the editor draws.
+ */
+export function modelDisplay(dev) {
+  const hasMesh = hasFixtureMesh(dev?.modelId);
+  const hidden = dev?.modelHidden === true;
+  return Object.freeze({
+    hasMesh, hidden,
+    showsMesh: hasMesh && !hidden,
+    placeholder: !hasMesh || hidden,
+  });
+}
+
 export function compatibleDeviceModels(device) { return DEVICE_MODELS.filter(model => deviceModelCompatible(device, model)); }
+/** Shape-based groups for the inspector's model dropdown (lights only). */
+export function deviceModelSelectGroups(device) {
+  const models = compatibleDeviceModels(device);
+  if (device?.type !== 'light') return [{ label: null, models }];
+  const bucket = model => model.lightShape === 'point' ? 'point' : 'strip';
+  return [['point', '灯具（点光源）'], ['strip', '灯带（线 / 矩形 / 圆形）']]
+    .map(([key, label]) => ({ label, models: models.filter(model => bucket(model) === key) }))
+    .filter(group => group.models.length);
+}
 export function labelSettings(value) {
   return { visible: value?.visible !== false, showName: value?.showName !== false, showState: value?.showState !== false,
     offsetY: Number.isFinite(value?.offsetY) ? Math.max(0, Math.min(5, value.offsetY)) : .3,
@@ -114,4 +144,31 @@ export function validateDevicePresentation(item) {
     for (const key of ['visible', 'showName', 'showState', 'useModelHeight']) if (item.label[key] !== undefined && typeof item.label[key] !== 'boolean') throw new RangeError('标签开关必须为布尔值');
     if (item.label.offsetY !== undefined && (!Number.isFinite(item.label.offsetY) || item.label.offsetY < 0 || item.label.offsetY > 5)) throw new RangeError('标签间距必须为 0～5 米');
   }
+  if (item.light !== undefined) validateLightOverrides(item.light);
+}
+
+// Sparse optional overrides for a lamp's source contract (stage 3). Derived
+// values never live here: only the fields the user overrides are stored.
+const LIGHT_OVERRIDE_KEYS = new Set(['shape', 'size', 'beam', 'offsetY', 'yaw', 'radius', 'openSide']);
+const LIGHT_SIZE_KEYS = new Set(['length', 'w', 'd', 'r']);
+export function validateLightOverrides(light) {
+  if (!light || typeof light !== 'object' || Array.isArray(light)) throw new RangeError('光源覆盖设置无效');
+  for (const key of Object.keys(light)) if (!LIGHT_OVERRIDE_KEYS.has(key)) throw new RangeError('光源覆盖字段无效');
+  if (light.shape !== undefined && !LIGHT_SHAPES.includes(light.shape)) throw new RangeError('光源形态无效');
+  if (light.size !== undefined) {
+    if (!light.size || typeof light.size !== 'object' || Array.isArray(light.size)) throw new RangeError('光源尺寸覆盖无效');
+    for (const [key, value] of Object.entries(light.size)) {
+      if (!LIGHT_SIZE_KEYS.has(key) || !Number.isFinite(value) || value <= 0) throw new RangeError('光源尺寸必须为正数');
+    }
+  }
+  if (light.beam !== undefined && light.beam !== null) {
+    const { pitch, angle } = light.beam;
+    if (!light.beam || typeof light.beam !== 'object' || Array.isArray(light.beam)
+        || !Number.isFinite(pitch) || pitch < -90 || pitch > 90) throw new RangeError('光束俯仰必须为 -90～90 度');
+    if (!Number.isFinite(angle) || angle <= 0 || angle > 180) throw new RangeError('光束角必须为 1～180 度');
+  }
+  if (light.radius !== undefined && (!Number.isFinite(light.radius) || light.radius < 0)) throw new RangeError('圆角半径必须为非负数');
+  if (light.openSide !== undefined && !LOOP_OPEN_SIDES.includes(light.openSide)) throw new RangeError('取消一边设置无效');
+  if (light.offsetY !== undefined && (!Number.isFinite(light.offsetY) || light.offsetY < -5 || light.offsetY > 5)) throw new RangeError('光源高度偏移必须为 -5～5 米');
+  if (light.yaw !== undefined && !Number.isFinite(light.yaw)) throw new RangeError('光源转角必须为有效数字');
 }

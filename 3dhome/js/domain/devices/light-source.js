@@ -1,18 +1,19 @@
-import { deviceModel } from './registry.js';
+// Compatibility wrappers over light-profile.js. New code should consume
+// lightProfile(dev) directly; lightSource() keeps its historical 7-field shape
+// for existing callers and tests.
+import { lightProfile } from './light-profile.js';
 
-// Lighting belongs to the logical device; the optional mesh only supplies defaults.
-export function deviceLightHeight(dev) {
-  const offset = dev.floorOffset || 0;
-  const below = deviceModel(dev.modelId)?.lightDrop;
-  return below ? Math.max(offset + .02, (dev.y ?? 1.2) - below * (dev.scale?.y || 1))
-    : Math.max(2.1, ((dev.y ?? 1.2) - offset) + .35) + offset;
-}
+export { lightOriginY as deviceLightHeight, lightProfile } from './light-profile.js';
 
 export function lightSource(dev) {
-  if (dev.type !== 'light') return null;
-  const model = deviceModel(dev.modelId);
-  const shape = model?.lightShape ?? 'point';
-  return { shape, x: dev.x, y: deviceLightHeight(dev), z: dev.z,
-    length: shape === 'line' ? Math.abs(dev.scale?.x || 1) : 0,
-    yaw: dev.rotY || 0, level: dev.on && dev.brightness > 0 ? dev.brightness / 100 : 0 };
+  const profile = lightProfile(dev);
+  if (!profile) return null;
+  return {
+    shape: profile.shape,
+    x: profile.origin.x, y: profile.origin.y, z: profile.origin.z,
+    yaw: profile.yaw,
+    length: profile.size?.length ?? (profile.shape === 'rect' ? 2 * (profile.size.w + profile.size.d)
+      : profile.shape === 'ring' ? 2 * Math.PI * profile.size.r : 0),
+    level: profile.level,
+  };
 }

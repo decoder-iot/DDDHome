@@ -6,7 +6,7 @@ import { isFloorSceneReady } from '../../features/floors/floors.js';
 import { currentDeviceRecords } from '../../devices/device-runtime.js';
 import { getDeviceModel } from '../../devices/device-models.js';
 import { getDeviceDragPreview } from '../../editor/transform/device-drag.js';
-import { labelSettings, DEVICE_TYPE_NAMES } from '../../domain/devices/device-presentation.js';
+import { labelSettings, DEVICE_TYPE_NAMES, modelDisplay } from '../../domain/devices/device-presentation.js';
 import { canvasLayerVisible, canEditKind, isCanvasItemVisible } from '../../editor/canvas-layers.js';
 import { forwardSelectionPress } from '../../editor/selection/selection-frame.js';
 import { stepLabelMotion } from './label-motion.js';
@@ -40,7 +40,7 @@ function project(x, y, z, rect) {
  * Models contribute their actual screen footprint; markers stay at ground X/Z. */
 export function deviceOverlayGeometry(record, rect) {
   if (!rect.width || !rect.height) return null;
-  const placeholder = record.kind === 'device' ? !record.modelId : record.modelHidden;
+  const placeholder = record.kind === 'device' ? modelDisplay(record).placeholder : record.modelHidden;
   if (placeholder) {
     const preview = record.kind === 'device' && getDeviceDragPreview({ kind: 'device', id: record.sourceId });
     const center = markerPositions.get(record.id)?.visual || project(preview?.x ?? record.x, LABEL_GROUND, preview?.z ?? record.z, rect);
