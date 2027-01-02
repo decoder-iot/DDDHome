@@ -5,6 +5,7 @@ import { furnitureEditorLayer } from '../../editor/editor-layers.js';
 import { matchesPreviewLayer } from '../../domain/devices/device-organization.js';
 import { furnitureDeviceType } from '../../domain/furniture/defaults.js';
 import { kitchenDisplayKey } from '../../domain/bindings/kitchen-bindings.js';
+import { laundryDisplayKey } from '../../domain/bindings/laundry-bindings.js';
 import { labelSettings } from '../../domain/devices/device-presentation.js';
 import { canvasLayerVisible, canEditKind, isKindVisible, matchesDeviceFilter } from '../../editor/canvas-layers.js';
 import { defaultWallHeight } from '../../domain/layout/floor-height.js';
@@ -74,7 +75,7 @@ export function projectFurnitureLabels(rect = wrap.getBoundingClientRect(), devi
       if (!state.editMode && !matchesPreviewLayer(furnitureEditorLayer(obj.userData.type), state.currentMode)) continue;
       if (!matchesDeviceFilter(obj)) continue;
       const settings = labelSettings(obj.userData.label);
-      const displayKey = !state.editMode && kitchenDisplayKey(obj.userData);
+      const displayKey = !state.editMode && (kitchenDisplayKey(obj.userData) || laundryDisplayKey(obj.userData));
       if (displayKey && shown.has(displayKey)) continue;
       if (!settings.visible || (!settings.showName && !settings.showState)) continue;
       const info = hooks.describe?.(obj);

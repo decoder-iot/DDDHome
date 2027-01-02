@@ -2,6 +2,7 @@ import { state } from '../core/state/state.js';
 import { entities } from '../renderer/scene/scene.js';
 import { furnitureDeviceType } from '../domain/furniture/defaults.js';
 import { kitchenBindingsOf, kitchenDisplayKey, kitchenSpec } from '../domain/bindings/kitchen-bindings.js';
+import { laundryBindingsOf, laundryDisplayKey, laundrySpec } from '../domain/bindings/laundry-bindings.js';
 import { defaultDeviceLayer } from '../domain/devices/device-organization.js';
 import { labelSettings } from '../domain/devices/device-presentation.js';
 import { deviceArea } from '../domain/areas/areas.js';
@@ -18,9 +19,13 @@ export function furnitureDeviceRecord(object) {
   if (!type) return null;
   const position = object.position || object;
   const kitchen = kitchenSpec(type);
+  const laundry = laundrySpec(type);
+  const roleIds = kitchen ? Object.values(kitchenBindingsOf(data))
+    : laundry ? Object.values(laundryBindingsOf(data)) : null;
   return { kind: 'furniture', id: `model:${data.id}`, sourceId: data.id, name: data.name, type,
-    ...(kitchen && { roleEntityIds: Object.values(kitchenBindingsOf(data)), applianceName: kitchen.name,
-      displayKey: kitchenDisplayKey(data) }),
+    ...(roleIds && { roleEntityIds: roleIds, applianceName: (kitchen || laundry).name,
+      displayKey: kitchen ? kitchenDisplayKey(data) : laundryDisplayKey(data) }),
+    ...(laundry && typeof data.batchControl === 'boolean' ? { batchControl: data.batchControl } : {}),
     ...roomFields(position, object.userData ? state.zones : []),
     x: position.x, y: position.y || 0, z: position.z, entityId: data.entityId || null,
     label: labelSettings(data.label), modelHidden: !!data.modelHidden, layerId: defaultDeviceLayer(type), object };

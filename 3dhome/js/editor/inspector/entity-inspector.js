@@ -6,6 +6,8 @@ import { setWallLength, rebuildOpeningsFor, refreshOpeningMarker } from '../../r
 import { attachEntityPicker } from '../../ui/entity-picker.js';
 import { kitchenPowerId, kitchenSpec } from '../../domain/bindings/kitchen-bindings.js';
 import { createKitchenBindingsPanel } from './kitchen-bindings-panel.js';
+import { laundrySpec } from '../../domain/bindings/laundry-bindings.js';
+import { createLaundryBindingsPanel } from './laundry-bindings-panel.js';
 import { syncEditorField, commitEditorField, showFieldError } from '../editor-drafts.js';
 import { furnitureModel, supportsPowerFeedback, FURNITURE_DEVICE_DOMAINS as furnitureDomains } from '../../domain/furniture/defaults.js';
 import { parseFiniteInput } from '../../core/history/edit-history.js';
@@ -93,6 +95,7 @@ export function createEntityInspector({
 
     const u = state.selected.userData;
     const kitchen = u.kind === 'furniture' && kitchenSpec(u.type);
+    const laundry = u.kind === 'furniture' && laundrySpec(u.type);
     const directPower = kitchen && kitchenPowerId(u);
     title.textContent = u.name || (u.kind === "wall" ? "墙体" : u.kind === "door" ? "门" : u.kind === "window" ? "窗户" : "家具");
     if (typeEl) typeEl.textContent = u.kind === "wall" ? "墙体" : u.kind === "door" ? "门" : u.kind === "window" ? "窗户" : `3D 模型 · ${furnitureGroupName(u.type)}`;
@@ -144,7 +147,7 @@ export function createEntityInspector({
           ${canOrient(furnitureModel(u.type)?.group) ? '<button type="button" id="ep-auto-facing">自动校正</button>' : ''}
           <button type="button" id="ep-flip-facing">翻转 180°</button></div>`;
       }
-      if (furnitureDomains[u.type] && !kitchen) {
+      if (furnitureDomains[u.type] && !kitchen && !laundry) {
         extra += `
         <div class="field"><label for="ep-entity">绑定 HA ${furnitureDomains[u.type].join(' / ')}</label>
           <select id="ep-entity"><option value="">— 未绑定 —</option></select>
@@ -174,6 +177,10 @@ export function createEntityInspector({
     $('ep-flip-facing')?.addEventListener('click', () => adjustSelectedFacing(true));
     if (kitchen) {
       body.insertBefore(createKitchenBindingsPanel(state.selected, kitchen, ha), $('ep-feedback-device')?.closest('.field') || null);
+    }
+    if (laundry) {
+      body.insertBefore(createLaundryBindingsPanel(state.selected, laundry, ha),
+        body.querySelector('.field')?.nextSibling || null);
     }
     if (u.kind === 'furniture' && furnitureDomains[u.type]?.length) {
       const object = state.selected;

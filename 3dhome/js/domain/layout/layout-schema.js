@@ -3,6 +3,7 @@ import { validateModelPalette } from './model-palette.js';
 import { validateDevicePresentation } from '../devices/device-presentation.js';
 import { validPowerFeedback } from '../furniture/defaults.js';
 import { validateKitchenBindings } from '../bindings/kitchen-bindings.js';
+import { validateLaundryBindings } from '../bindings/laundry-bindings.js';
 import { validateZoneEnvironment } from '../bindings/zone-bindings.js';
 
 export const LAYOUT_VERSION = 5;
@@ -47,6 +48,7 @@ function validateEntities(items, field, ids, location) {
     if (field === 'devices' || field === 'furniture') validateDevicePresentation(item);
     if (field === 'furniture') {
       validateKitchenBindings(item);
+      validateLaundryBindings(item);
       if (!validPowerFeedback(item)) invalid(`${path}.feedbackDeviceId 电源指示来源无效`);
     }
     if (field === 'deviceCollections' && 'useAnchorHeight' in item && typeof item.useAnchorHeight !== 'boolean') {

@@ -4,21 +4,35 @@
  */
 import { zoneEnvironmentFields } from '../bindings/zone-bindings.js';
 import { kitchenBindingsOf, kitchenPowerId, kitchenSpec } from '../bindings/kitchen-bindings.js';
+import { laundryBindingsOf, laundrySpec } from '../bindings/laundry-bindings.js';
 import { WALL_T } from '../../core/constants.js';
 
 // The classic binding for a kitchen appliance is derived, never a second
 // route to a switch. Do not retain empty maps after unbinding the last role.
 export function furnitureBindingFields(data, type = data.type) {
+  if (laundrySpec(type)) {
+    const bindings = laundryBindingsOf({ type, metricBindings: data.metricBindings });
+    return {
+      entityId: data.entityId || null,
+      ...(Object.keys(bindings).length ? { metricBindings: bindings } : {}),
+      ...(typeof data.batchControl === 'boolean' ? { batchControl: data.batchControl } : {}),
+    };
+  }
   if (!kitchenSpec(type)) return { entityId: data.entityId || null };
   const source = { type, metricBindings: data.metricBindings };
   const metricBindings = kitchenBindingsOf(source);
   return { entityId: kitchenPowerId(source), ...(Object.keys(metricBindings).length ? { metricBindings } : {}) };
 }
 
-function cloneFurnitureSnapshot({ metricView: _metrics, kitchenView: _readings, ...item }) {
+function cloneFurnitureSnapshot({ metricView: _metrics, kitchenView: _readings, laundryView: _laundry, ...item }) {
   if (kitchenSpec(item.type)) {
     const fields = furnitureBindingFields(item);
     delete item.metricBindings;
+    Object.assign(item, fields);
+  } else if (laundrySpec(item.type)) {
+    const fields = furnitureBindingFields(item);
+    delete item.metricBindings;
+    delete item.batchControl;
     Object.assign(item, fields);
   }
   if (item.scale && typeof item.scale === 'object') item.scale = { ...item.scale };

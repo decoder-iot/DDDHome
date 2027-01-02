@@ -9,6 +9,7 @@ import { deviceCapabilities, extraService } from '../domain/devices/device-capab
 import { climateActivity, HVAC_MODE_NAMES } from '../domain/devices/device-presentation.js';
 import { deviceAreaName } from '../domain/areas/areas.js';
 import { kitchenSpec, kitchenView } from '../domain/bindings/kitchen-bindings.js';
+import { laundrySpec, laundryView } from '../domain/bindings/laundry-bindings.js';
 import { createKitchenCard } from '../ui/cards/kitchen-card.js';
 import { setSelectionScan, clearSelectionScan, getSelectionScanState } from '../editor/selection/selection-scan.js';
 
@@ -27,7 +28,7 @@ export function furnitureDomains(type) {
 export const getFurnitureDomains = furnitureDomains;
 
 export function onBindingChanged(obj) {
-  if (!kitchenSpec(obj.userData.type)) record(obj);
+  if (!kitchenSpec(obj.userData.type) && !laundrySpec(obj.userData.type)) record(obj);
   refreshFurnitureControls();
   requestRender();
 }
@@ -35,6 +36,8 @@ export function onBindingChanged(obj) {
 export function furnitureLabelInfo(obj) {
   const kitchen = kitchenView(obj.userData, ha);
   if (kitchen) return { name: obj.userData.name || kitchen.spec.name, value: kitchen.summary, on: kitchen.on };
+  const laundry = laundryView(obj.userData, ha);
+  if (laundry) return { name: obj.userData.name || laundry.spec.name, value: laundry.summary, on: laundry.on };
   const type = furnitureDomains(obj.userData.type)[0];
   if (!type) return null;
   const entity = ha?.getState(obj.userData.entityId);
@@ -78,7 +81,7 @@ function modelValue(obj) {
 function available(obj) {
   // Kitchen power is a dedicated, explicit card action, never a room task
   // or an implicit local/HA control through the classic furniture inputs.
-  if (kitchenSpec(obj.userData.type)) return false;
+  if (kitchenSpec(obj.userData.type) || laundrySpec(obj.userData.type)) return false;
   if (!attached(obj)) return false;
   const id = obj.userData.entityId;
   if (!id) return furnitureDomains(obj.userData.type)[0] !== 'climate';
@@ -318,7 +321,7 @@ function render() {
 
 export function refreshFurnitureControls() {
   for (const obj of entities.values()) {
-    if (!furnitureDomains(obj.userData.type).length || kitchenSpec(obj.userData.type)) continue;
+    if (!furnitureDomains(obj.userData.type).length || kitchenSpec(obj.userData.type) || laundrySpec(obj.userData.type)) continue;
     const entry = record(obj);
     if (entry.entityId && available(obj)) syncEntity(obj, ha.getState(entry.entityId));
     else if (!entry.entityId) { entry.value = modelValue(obj); entry.confirmed = { ...entry.value }; }
@@ -335,6 +338,7 @@ export function openFurnitureControls(obj) {
   if (state.editMode) return false;
   if (!attached(obj) || !furnitureDomains(obj.userData.type).length || !ha) return false;
   if (kitchenSpec(obj.userData.type) && !isFloorSceneReady()) return false;
+  if (laundrySpec(obj.userData.type)) return false;
   selected = obj;
   refreshFurnitureControls();
   openExclusivePanel('furniture-control-panel');
@@ -402,7 +406,8 @@ export function initFurnitureControls({ ha: client }) {
   panel.addEventListener('focusout', () => requestAnimationFrame(render));
   ha.onState((id, entity, _old, meta) => {
     for (const obj of entities.values()) {
-      if (!obj.userData.entityId || !furnitureDomains(obj.userData.type).length || kitchenSpec(obj.userData.type)) continue;
+      if (!obj.userData.entityId || !furnitureDomains(obj.userData.type).length || kitchenSpec(obj.userData.type)
+        || laundrySpec(obj.userData.type)) continue;
       if (meta?.full || id === obj.userData.entityId) syncEntity(obj, meta?.full ? ha.getState(obj.userData.entityId) : entity, true);
     }
     render();

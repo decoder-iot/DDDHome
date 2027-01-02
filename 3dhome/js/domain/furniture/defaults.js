@@ -112,6 +112,9 @@ export function validPowerFeedback({ type, feedbackDeviceId }) {
 export const FURNITURE_DEVICE_DOMAINS = {
   steamOven: ['sensor', 'binary_sensor'],
   dishwasher: ['switch', 'sensor', 'binary_sensor'],
+  washer: ['switch', 'input_boolean', 'select', 'sensor', 'binary_sensor', 'lock'],
+  dryer: ['switch', 'input_boolean', 'select', 'sensor', 'binary_sensor', 'lock'],
+  washerDryer: ['switch', 'input_boolean', 'select', 'sensor', 'binary_sensor', 'lock'],
   curtain: ['cover'],
   rollerBlind: ['cover'],
   fan: ['fan'],
@@ -126,5 +129,6 @@ for (const type of [...models.keys(), ...aliases.keys()]) {
 // switch. Use its presentation type for the editor filter and preview tab.
 export function furnitureDeviceType(type) {
   const group = furnitureBaseType(type);
-  return group === 'steamOven' || group === 'dishwasher' ? group : FURNITURE_DEVICE_DOMAINS[type]?.[0];
+  return ['steamOven', 'dishwasher', 'washer', 'dryer', 'washerDryer'].includes(group)
+    ? group : FURNITURE_DEVICE_DOMAINS[type]?.[0];
 }

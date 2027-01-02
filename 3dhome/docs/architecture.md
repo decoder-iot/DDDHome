@@ -181,7 +181,7 @@
 
 - 蒸烤箱和洗碗机保持 `furniture` 记录，用 `metricBindings` 按角色保存 HA 实体 ID。角色校验、实时读数和摘要由 `js/domain/bindings/kitchen-bindings.js` 提供，工作状态、炉门、剩余时间和缺水提醒均不落盘。只有洗碗机的 `power` 能派生 `entityId`，必须是 `switch`。通电指示来源 `feedbackDeviceId` 只读，绝不回退为控制目标。两款厨电都不参加房间批量开关。
 - 净水器只有明确绑定的 `power` 可以用于普通开关、房间或合集批控。冲洗、加热各自检查对应开关的实时状态，不替代主电源。仅有读数或辅助开关时，联网标识仍跟随相应实体。
-- 洗衣机、烘干机、洗烘分体机保持 `furniture` 记录，用 `metricBindings` 的 `upper.*` / `lower.*` 点分角色键保存 HA 实体 ID；角色规格（每筒 20 项，含电源、启停、状态、进度、剩余时间、故障、程序、温度、转速、漂洗、智投、烘干强度、童锁、筒门、本地累计水电与云补读）、域校验、双筒只读视图与来源排序由 `js/domain/bindings/laundry-bindings.js` 提供，禁止跨筒重复绑定同一实体。三款型号均声明 `batchControl: false`，记录级可选 `batchControl` 默认关闭；仅显式为 `true` 且绑定 `switch` / `input_boolean` 电源时，`upper.power` / `lower.power` 才参与房间、合集与场景批控；禁用记录的已绑定电源先进入整层 `protectedIds`，再按实体去重，防止同层独立开关卡片绕过保护。视图仅运行时计算，不改写旧存档，也不做运行时来源探测。
+- 洗衣机、烘干机、洗烘分体机保持 `furniture` 记录，用 `metricBindings` 的 `upper.*` / `lower.*` 点分角色键保存 HA 实体 ID；角色规格（每筒 20 项，含电源、启停、状态、进度、剩余时间、故障、程序、温度、转速、漂洗、智投、烘干强度、童锁、筒门、本地累计水电与云补读）、域校验、双筒只读视图与来源排序由 `js/domain/bindings/laundry-bindings.js` 提供，禁止跨筒重复绑定同一实体。三款型号均声明 `batchControl: false`，记录级可选 `batchControl` 默认关闭；仅显式为 `true` 且绑定 `switch` / `input_boolean` 电源时，`upper.power` / `lower.power` 才参与房间、合集与场景批控；禁用记录的已绑定电源先进入整层 `protectedIds`，再按实体去重，防止同层独立开关卡片绕过保护。视图仅运行时计算，不改写旧存档，也不做运行时来源探测。编辑模式属性面板通过 `js/editor/inspector/laundry-bindings-panel.js` 按上/下筒分组提供 40 项角色选择器、来源标签与本地优先排序，并提供默认关闭的记录级批控开关；点分键经 `validateDevicePresentation` 与 `validateLayout` 校验，替换厨电的单实体路由；`metricBindings` 与 `batchControl` 在 `furnitureBindingFields`、编辑历史、撤销重做、复制共享、楼层快照与场景对象之间完整透传，不派生经典 `entityId`。
 - 角色绑定和普通绑定共用本层实体归属与共享、转移确认，撤销和重做同步恢复相关角色。普通复制和楼层复制移除所有 HA 角色；仅显式共享复制保留。更换到不同用途的模型时清理旧绑定和读数。
 - 对燃气类二元传感器，触发态优先于浓度；故障、无效单位或无法确认的状态不得判定正常。卡片仅作设备读数展示。
 

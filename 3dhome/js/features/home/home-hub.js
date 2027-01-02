@@ -10,6 +10,7 @@ import { zoneReadings } from '../../domain/areas/zone-environment.js';
 import { isDeviceBindingCompatible } from '../../domain/devices/device-capabilities.js';
 import { hasHaBinding } from '../../domain/devices/metric-device.js';
 import { kitchenView } from '../../domain/bindings/kitchen-bindings.js';
+import { laundryView } from '../../domain/bindings/laundry-bindings.js';
 import { getDeviceModel } from '../../devices/device-models.js';
 
 function node(tag, text, cls) {
@@ -132,11 +133,11 @@ export function initHomeHub({ ha, sceneRunner: runner, isFloorSceneReady, canCon
       // A missing primary doesn't invalidate another live metric or auxiliary
       // switch. Generic power permission is intentionally stricter.
       const meter = dev.metricView && !dev.metricView.spec.auxiliary ? dev.metricView : null;
-      const kitchen = dev.roleEntityIds && kitchenView(dev.object.userData, ha);
-      const invalid = bound && (kitchen ? ha.ready && !dev.roleEntityIds.some(id => ha.getState(id))
+      const roles = dev.roleEntityIds && (kitchenView(dev.object.userData, ha) || laundryView(dev.object.userData, ha));
+      const invalid = bound && (roles ? ha.ready && !dev.roleEntityIds.some(id => ha.getState(id))
         : meter ? ha.ready && !meter.knownCount
         : !isDeviceBindingCompatible(dev) || (ha.ready && !remote));
-      const offline = bound && (kitchen ? !kitchen.online
+      const offline = bound && (roles ? !roles.online
         : meter ? !ha.ready || ha.status !== 'connected' || dev.haUnavailable : !canControl(dev));
       const energy = ['energy','power'].includes(measure?.[0]);
       if (![true, !offline && info.on && dev.type !== 'sensor', offline, !bound, low, invalid, energy][filter.selectedIndex]) continue;

@@ -4,6 +4,7 @@ import { SENSOR_ICON_KEYS } from '../../core/glyph-paths.js';
 import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceModel } from './registry.js';
 import { LIGHT_SHAPES, LOOP_OPEN_SIDES } from './light-profile.js';
 import { poseBasis } from '../pose.js';
+import { laundrySpec, validateLaundryBindings } from '../bindings/laundry-bindings.js';
 export { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceModel, isWaterHeater } from './registry.js';
 
 // Remove arithmetic noise (e.g. 2.4 - .275 * 1.8) without rounding a
@@ -157,7 +158,9 @@ export function validateDevicePresentation(item) {
   if (item.rotY !== undefined && !Number.isFinite(item.rotY)) throw new RangeError('设备旋转必须为有效数字');
   if (item.rotX !== undefined && !Number.isFinite(item.rotX)) throw new RangeError('设备前后倾必须为有效数字');
   if (item.rotZ !== undefined && !Number.isFinite(item.rotZ)) throw new RangeError('设备左右倾必须为有效数字');
-  if (item.metricBindings !== undefined) {
+  if (item.metricBindings !== undefined && laundrySpec(item.type)) {
+    validateLaundryBindings(item);
+  } else if (item.metricBindings !== undefined) {
     // Optional per-role entity map for multi-metric models (electricity, gas,
     // air quality). Unknown roles are ignored at runtime, so a model switch
     // or a hand-edited file must not brick the whole import.
