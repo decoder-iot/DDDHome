@@ -17,8 +17,9 @@ const enabled = () => canEditKind('device') && !!current();
 const canRestoreHeight = device => deviceModel(device.modelId) && device.scale?.y < .1 &&
   deviceScaleYLimit(device.modelId, device.y, state.floorHeight ?? WALL_H) >= 1;
 let labels, fields, model, rotationField;
-let beamField, beamPitch, beamAngle, beamReset, beamOff, beamHint;
+let beamField, beamAngle, beamReset, beamOff, beamHint;
 let loopField, loopRadius, loopRadiusRange, loopOpen, loopHint;
+let poseField, poseYaw, posePitch, poseRoll, poseHint;
 export function initDeviceInspector(advanced, onModelChange) {
   fields = document.createElement('div'); fields.className = 'device-presentation-fields device-config-only';
   fields.innerHTML = `<div class="device-layer-notice" hidden>无法编辑此设备，请在顶部「图层」检查显示、锁定和冻结状态。</div>
@@ -28,13 +29,8 @@ export function initDeviceInspector(advanced, onModelChange) {
       <div hidden><button type="button" class="btn" id="device-restore-height" title="只恢复模型的默认高度，保留安装位置、宽度和深度">恢复模型高度</button></div>
     </div>
     <div class="field device-beam-field" id="device-beam-field">
-      <label>光束</label>
-      <div class="device-beam-grid">
-        <label for="device-beam-pitch">俯仰（°）</label>
-        <label for="device-beam-angle">光束角（°）</label>
-        <input id="device-beam-pitch" type="number" min="-90" max="90" step="1">
-        <input id="device-beam-angle" type="number" min="1" max="180" step="1">
-      </div>
+      <label for="device-beam-angle">光束角（°）</label>
+      <input id="device-beam-angle" type="number" min="1" max="180" step="1">
       <p class="field-hint" id="device-beam-hint"></p>
       <div class="device-beam-actions">
         <button type="button" class="btn" id="device-beam-reset" hidden>恢复模型默认</button>
@@ -59,6 +55,23 @@ export function initDeviceInspector(advanced, onModelChange) {
         </select>
       </div>
       <p class="field-hint" id="device-loop-hint"></p>
+    </div>
+    <div class="field device-pose-field" id="device-pose-field" hidden>
+      <label>姿态（度）</label>
+      <div class="device-pose-grid">
+        <label for="device-pose-yaw">朝向</label>
+        <label for="device-pose-pitch">前后倾</label>
+        <label for="device-pose-roll">左右倾</label>
+        <input id="device-pose-yaw" type="number" step="any">
+        <input id="device-pose-pitch" type="number" step="any">
+        <input id="device-pose-roll" type="number" step="any">
+      </div>
+      <div class="device-pose-actions">
+        <button type="button" class="btn" data-pose="level">水平</button>
+        <button type="button" class="btn" data-pose="vertical">竖贴墙</button>
+        <button type="button" class="btn" data-pose="face">面贴墙</button>
+      </div>
+      <p class="field-hint" id="device-pose-hint"></p>
     </div>`;
   $('device-availability').after(fields);
   $('device-restore-height').addEventListener('click', () => {
@@ -67,12 +80,10 @@ export function initDeviceInspector(advanced, onModelChange) {
     transactDeviceOrganization('恢复模型高度', () => { device.scale = { ...device.scale, y: 1 }; });
   });
   beamField = $('device-beam-field');
-  beamPitch = $('device-beam-pitch');
   beamAngle = $('device-beam-angle');
   beamReset = $('device-beam-reset');
   beamOff = $('device-beam-off');
   beamHint = $('device-beam-hint');
-  beamPitch.addEventListener('change', commitBeam);
   beamAngle.addEventListener('change', commitBeam);
   beamReset.addEventListener('click', resetBeam);
   beamOff.addEventListener('click', () => setBeamOverride(null));
@@ -90,9 +101,20 @@ export function initDeviceInspector(advanced, onModelChange) {
     updateLightOverrides({ openSide: loopOpen.value === 'none' ? undefined : loopOpen.value }, '调整灯带开口');
     syncDeviceInspector();
   });
+  poseField = $('device-pose-field');
+  poseYaw = $('device-pose-yaw');
+  posePitch = $('device-pose-pitch');
+  poseRoll = $('device-pose-roll');
+  poseHint = $('device-pose-hint');
+  poseYaw.addEventListener('change', () => commitPose('rotY', poseYaw, '调整设备朝向'));
+  posePitch.addEventListener('change', () => commitPose('rotX', posePitch, '调整灯带前后倾'));
+  poseRoll.addEventListener('change', () => commitPose('rotZ', poseRoll, '调整灯带左右倾'));
+  for (const button of poseField.querySelectorAll('[data-pose]')) {
+    button.addEventListener('click', () => applyPosePreset(button.dataset.pose));
+  }
   rotationField = document.createElement('div');
   rotationField.className = 'field';
-  rotationField.innerHTML = '<label for="device-rotation">旋转（度）</label><input type="number" id="device-rotation" step="any">';
+  rotationField.innerHTML = '<label for="device-rotation">朝向（度）</label><input type="number" id="device-rotation" step="any">';
   advanced.querySelector('summary').after(rotationField);
   model = $('device-model');
   const hasMesh = device => !!device?.modelId && !!deviceModel(device.modelId)?.mesh;
@@ -170,7 +192,9 @@ export function initDeviceInspector(advanced, onModelChange) {
   });
   document.addEventListener('device-model-transform', event => {
     const device = current();
-    if (device?.id === event.detail.id) syncRotationField(device);
+    if (device?.id !== event.detail.id) return;
+    syncRotationField(device);
+    syncPoseFields(device);
   });
   for (const name of ['deviceviewschange', 'canvas-layers-change']) document.addEventListener(name, () => syncDeviceInspector());
 }
@@ -178,6 +202,7 @@ function syncRotationField(device, reset = false) {
   syncEditorField($('device-rotation'), displayAngleDeg(device.rotY ?? 0), `${state.activeFloorId}:${device.id}`, reset);
 }
 // Explicit dev.light.beam overrides the preset; null means omnidirectional.
+// Only the cone width is stored: the axis follows the fixture's face normal.
 function effectiveBeam(device) {
   const override = device.light && 'beam' in device.light ? device.light.beam : undefined;
   const preset = deviceModel(device.modelId)?.light?.beam ?? null;
@@ -192,32 +217,70 @@ function setBeamOverride(beam) {
   transactDeviceOrganization(title, () => {
     if (Object.keys(light).length) device.light = light; else delete device.light;
   });
-  // The override may clear or re-fill an empty box; drop the draft flags so
-  // syncEditorField rebuilds both values instead of keeping stale text.
-  commitEditorField(beamPitch);
+  // The override may clear or re-fill an empty box; drop the draft flag so
+  // syncEditorField rebuilds the value instead of keeping stale text.
   commitEditorField(beamAngle);
   syncDeviceInspector();
 }
 function commitBeam() {
   const device = current();
   if (!enabled() || device?.type !== 'light') return;
-  const pitchText = beamPitch.value.trim(), angleText = beamAngle.value.trim();
-  const effective = effectiveBeam(device).effective;
-  // Brushing one box empty keeps the current effective value for that half;
-  // switching to omnidirectional is the explicit button, not an empty form.
-  if (!pitchText && !angleText && !effective) { syncDeviceInspector(); return; }
-  const fallback = effective ?? { pitch: -90, angle: 60 };
-  const pitch = pitchText ? Number(pitchText) : fallback.pitch;
-  const angle = angleText ? Number(angleText) : fallback.angle;
-  if (!Number.isFinite(pitch) || pitch < -90 || pitch > 90) { showFieldError(beamPitch, '光束俯仰必须为 -90～90 度'); return; }
+  const angleText = beamAngle.value.trim();
+  if (!angleText) { commitEditorField(beamAngle); syncDeviceInspector(); return; }
+  const angle = Number(angleText);
   if (!Number.isFinite(angle) || angle <= 0 || angle > 180) { showFieldError(beamAngle, '光束角必须为 1～180 度'); return; }
-  setBeamOverride({ pitch, angle });
-  commitEditorField(beamPitch); commitEditorField(beamAngle);
+  setBeamOverride({ angle });
+  commitEditorField(beamAngle);
 }
 function resetBeam() {
   const device = current();
   if (!enabled() || device?.type !== 'light' || !device.light || !('beam' in device.light)) return;
   setBeamOverride(undefined);
+}
+// Strips are the first models allowed to take a full 3D pose (stand on a wall,
+// tilt against it). Pose fields hold radians like rotY; the panel shows degrees.
+function isPose3dModel(model) {
+  return model?.light?.form === 'strip';
+}
+function commitPose(key, input, title) {
+  const device = current();
+  if (!enabled() || !device) return;
+  const text = input.value.trim();
+  if (!text) { commitEditorField(input); syncDeviceInspector(); return; }
+  const degrees = Number(text);
+  if (!Number.isFinite(degrees)) { showFieldError(input, '请输入有效角度'); return; }
+  const next = inputAngleRad(device[key] ?? 0, degrees);
+  if (next !== (device[key] ?? 0)) transactDeviceOrganization(title, () => {
+    if (next === 0 && key !== 'rotY') delete device[key]; else device[key] = next;
+  });
+  input.value = String(displayAngleDeg(next));
+  commitEditorField(input);
+  syncDeviceInspector();
+}
+function applyPosePreset(kind) {
+  const device = current();
+  if (!enabled() || device?.type !== 'light' || !isPose3dModel(deviceModel(device.modelId))) return;
+  transactDeviceOrganization('调整灯带姿态', () => {
+    if (kind === 'level') { delete device.rotX; delete device.rotZ; }
+    else if (kind === 'vertical') { delete device.rotX; device.rotZ = Math.PI / 2; }
+    else if (kind === 'face') { delete device.rotZ; device.rotX = Math.PI / 2; }
+  });
+  syncDeviceInspector();
+}
+function poseStateLabel(device) {
+  const x = device.rotX || 0, z = device.rotZ || 0;
+  const quarter = value => Math.abs(Math.abs(value) - Math.PI / 2) < 1e-6 || Math.abs(Math.abs(value) - Math.PI * 1.5) < 1e-6;
+  if (quarter(z) && Math.abs(x) < 1e-6) return '竖装（左右倾 90°）';
+  if (quarter(x) && Math.abs(z) < 1e-6) return '面贴墙（前后倾 90°）';
+  if (Math.abs(x) < 1e-6 && Math.abs(z) < 1e-6) return '水平';
+  return '自由倾斜';
+}
+function syncPoseFields(device, reset = false) {
+  if (!poseField || poseField.hidden) return;
+  const owner = `${state.activeFloorId}:${device.id}`;
+  syncEditorField(poseYaw, displayAngleDeg(device.rotY ?? 0), owner, reset);
+  syncEditorField(posePitch, displayAngleDeg(device.rotX ?? 0), owner, reset);
+  syncEditorField(poseRoll, displayAngleDeg(device.rotZ ?? 0), owner, reset);
 }
 // Store sparse light overrides, dropping keys reset to undefined.
 function updateLightOverrides(patch, title) {
@@ -272,15 +335,14 @@ export function syncDeviceInspector(reset = false) {
   beamField.hidden = !isLight;
   if (isLight) {
     const { override, effective, preset } = effectiveBeam(device);
-    syncEditorField(beamPitch, effective ? effective.pitch : '', owner, reset);
     syncEditorField(beamAngle, effective ? effective.angle : '', owner, reset);
-    beamPitch.placeholder = beamAngle.placeholder = effective ? '' : '全向';
+    beamAngle.placeholder = effective ? '' : '全向';
     beamReset.hidden = override === undefined;
     beamOff.hidden = effective === null;
     const narrowLine = !!profile && profile.shape !== 'point' && effective && effective.angle < 30;
     beamHint.textContent = (override === null ? '自定义：全向发光'
-      : override ? '自定义光束（俯仰负值向下，光束角为全锥角）'
-        : preset ? '模型默认光束（可修改）' : '默认全向发光；输入俯仰与光束角可加方向光')
+      : override ? '自定义光束（沿发光面法线出光，光束角为全锥角）'
+        : preset ? '模型默认光束（可修改）' : '默认全向发光；输入光束角可沿发光面法线加方向光')
       + (narrowLine ? '；线光在 30° 以下易见采样分段，建议 ≥30°' : '');
   }
   const isLoop = isLight && presetModel?.id === 'loop-light-strip-white';
@@ -299,7 +361,14 @@ export function syncDeviceInspector(reset = false) {
   }
   labels.sync(owner, reset);
   syncSensorIconPanel();
-  rotationField.hidden = !device.modelId;
+  const pose3d = isLight && isPose3dModel(presetModel);
+  poseField.hidden = !pose3d;
+  if (pose3d) {
+    syncPoseFields(device, reset);
+    poseHint.textContent = `当前：${poseStateLabel(device)} · 出光方向沿发光面法线（默认向下）；「竖贴墙」把灯带竖起，「面贴墙」把环面朝向前方（-Z），再用朝向对准墙面`;
+  }
+  // Strips use the unified pose block above; other devices keep the simple yaw field.
+  rotationField.hidden = !device.modelId || pose3d;
   const range = deviceInstallationRange(device, state.floorHeight ?? WALL_H);
   const input = $('dev-y');
   input.min = range.min; input.max = range.max;

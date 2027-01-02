@@ -9,6 +9,16 @@ import { waterHeaters } from '../../devices/appliances/water-heater/definition.j
 // fallback so external layouts keep the exact same drop. Mesh-less presets
 // (pure-light sources) emit straight from the placement height plus an
 // optional offset instead of hanging a drop below a white shell.
+function compileFace(raw) {
+  if (!Array.isArray(raw) || raw.length !== 3 || !raw.every(Number.isFinite)) {
+    return Object.freeze([0, -1, 0]);
+  }
+  const length = Math.hypot(raw[0], raw[1], raw[2]);
+  return length > 1e-9
+    ? Object.freeze([raw[0] / length, raw[1] / length, raw[2] / length])
+    : Object.freeze([0, -1, 0]);
+}
+
 function compileLight(spec, bounds) {
   if (spec.type !== 'light') return null;
   const [min, max] = bounds;
@@ -16,12 +26,14 @@ function compileLight(spec, bounds) {
   const shape = preset.shape ?? spec.lightShape ?? 'point';
   const power = preset.power ?? 1;
   const beam = preset.beam ? Object.freeze({ ...preset.beam }) : null;
+  // Emitting-face normal in fixture-local coordinates (default straight down).
+  const face = compileFace(preset.face);
   if (spec.mesh === false) {
     return Object.freeze({ form: preset.form ?? 'none', shape,
-      origin: Object.freeze({ offset: preset.origin?.offset ?? 0 }), power, beam });
+      origin: Object.freeze({ offset: preset.origin?.offset ?? 0 }), face, power, beam });
   }
   const drop = preset.origin?.drop ?? (spec.lightY != null ? -spec.lightY : .025 - (spec.mount === 'ceiling' ? min : max));
-  return Object.freeze({ form: preset.form ?? 'none', shape, origin: Object.freeze({ drop }), power, beam });
+  return Object.freeze({ form: preset.form ?? 'none', shape, origin: Object.freeze({ drop }), face, power, beam });
 }
 
 export function createRegistry(definitions) {

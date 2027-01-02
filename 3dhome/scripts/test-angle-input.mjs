@@ -6,7 +6,7 @@ import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 const quarter = Math.PI / 2;
 const fixtures = [
   { key: 'furniture', id: 'box', selector: '#ep-rot', legacy: -quarter, shown: 270 },
-  { key: 'devices', id: 'strip', selector: '#device-rotation', legacy: 5 * quarter, shown: 90 },
+  { key: 'devices', id: 'strip', selector: '#device-pose-yaw', legacy: 5 * quarter, shown: 90 },
 ];
 
 test('angle inputs, quarter turns and dragging share one display and preserve legacy history', async t => {
@@ -47,7 +47,7 @@ test('angle inputs, quarter turns and dragging share one display and preserve le
   };
   const select = async ({ id, selector }) => {
     const mode = await page.evaluate(id => angleTest.select(id), id);
-    if (id === 'strip' && !await page.locator(selector).isVisible()) await click('#control-panel .property-advanced summary');
+    if (selector === '#device-rotation' && !await page.locator(selector).isVisible()) await click('#control-panel .property-advanced summary');
     await page.locator(selector).waitFor({ state: 'visible' });
     if (mode !== 'rotate') await click('#selection-actions [data-action=rotate-mode]');
     await page.locator('#selection-rotation-indicator').waitFor({ state: 'visible' });

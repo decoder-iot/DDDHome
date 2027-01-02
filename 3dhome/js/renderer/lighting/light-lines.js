@@ -13,9 +13,12 @@ export const LOOP_BAND = 0.06;
 
 export const lineUniforms = {
   uLineCount: { value: 0 },
-  // shape: x=code (0 line, 1 rect, 2 ring/ellipse), y=a (length | w | rx), z=b (d | rz), w=yaw
+  // shape: x=code (0 line, 1 rect, 2 ring/ellipse), y=a (length | w | rx), z=b (d | rz), w reserved 0.
+  // Orientation comes from uLineAxisX/uLineAxisZ (world images of the fixture's local X/Z axes).
   uLineShape: { value: Array.from({ length: LINE_SLOTS }, () => new THREE.Vector4(0, 1, 0, 0)) },
   uLineOrigin: { value: Array.from({ length: LINE_SLOTS }, () => new THREE.Vector3()) },
+  uLineAxisX: { value: Array.from({ length: LINE_SLOTS }, () => new THREE.Vector3(1, 0, 0)) },
+  uLineAxisZ: { value: Array.from({ length: LINE_SLOTS }, () => new THREE.Vector3(0, 0, 1)) },
   uLineColor: { value: Array.from({ length: LINE_SLOTS }, () => new THREE.Vector3()) },
   uLinePower: { value: new Float32Array(LINE_SLOTS) },
   uLineBeamDir: { value: Array.from({ length: LINE_SLOTS }, () => new THREE.Vector3(0, -1, 0)) },
@@ -85,26 +88,54 @@ export function rectBandPoint(hw, hd, rc, open, t) {
 }
 
 /**
- * CPU mirror of the GLSL `linePointAt`: local point at t ∈ [0, 1) for a strip
- * centered on its origin. Rect walks the 6 cm band centreline (rounded corners
- * and optional open side); ring is a circle of radius a (or ellipse rx=a,
- * rz=b when b > 0); line spans [-length/2, +length/2] along local X.
+ * Fixture-local XZ point at t ∈ [0, 1) for a strip centered on its origin.
+ * Rect walks the 6 cm band centreline (rounded corners and optional open
+ * side); ring is a circle of radius a (or ellipse rx=a, rz=b when b > 0);
+ * line spans [-length/2, +length/2] along local X.
  */
-export function linePointAt(shapeCode, a, b, yaw, t, round = 0, open = 0) {
-  let lx, lz;
-  if (shapeCode === 0) {
-    lx = (t - 0.5) * a; lz = 0;
-  } else if (shapeCode === 2) {
+function stripLocalPoint(shapeCode, a, b, t, round, open) {
+  if (shapeCode === 0) return [(t - 0.5) * a, 0];
+  if (shapeCode === 2) {
     const rx = a, rz = b > 0 ? b : a;
     const angle = Math.PI * 2 * t;
-    lx = Math.cos(angle) * rx; lz = Math.sin(angle) * rz;
-  } else {
-    const hw = Math.max(.01, a / 2 - LOOP_BAND / 2), hd = Math.max(.01, b / 2 - LOOP_BAND / 2);
-    const rc = Math.max(0, Math.min(round, hw, hd));
-    [lx, lz] = rectBandPoint(hw, hd, rc, open, t);
+    return [Math.cos(angle) * rx, Math.sin(angle) * rz];
   }
+  const hw = Math.max(.01, a / 2 - LOOP_BAND / 2), hd = Math.max(.01, b / 2 - LOOP_BAND / 2);
+  const rc = Math.max(0, Math.min(round, hw, hd));
+  return rectBandPoint(hw, hd, rc, open, t);
+}
+
+/**
+ * Legacy yaw-only CPU mirror of the strip path: world XZ offset when the
+ * fixture is flat on the floor plane. Kept for yaw-only comparisons; rendering
+ * uses `lineWorldPoint` with the full 3D basis.
+ */
+export function linePointAt(shapeCode, a, b, yaw, t, round = 0, open = 0) {
+  const [lx, lz] = stripLocalPoint(shapeCode, a, b, t, round, open);
   const c = Math.cos(yaw || 0), s = Math.sin(yaw || 0);
   return [c * lx + s * lz, -s * lx + c * lz];
+}
+
+/**
+ * CPU mirror of the GLSL `linePointAt`: world-space sample at t ∈ [0, 1) on a
+ * strip with the given origin and world basis (`basis.x`/`basis.z` are the
+ * fixture's local X/Z axes; vertical strips and wall-facing rings work).
+ */
+export function lineWorldPoint(shapeCode, a, b, origin, basis, t, round = 0, open = 0) {
+  const [lx, lz] = stripLocalPoint(shapeCode, a, b, t, round, open);
+  const ax = basis.x, az = basis.z;
+  return [
+    origin.x + ax[0] * lx + az[0] * lz,
+    origin.y + ax[1] * lx + az[1] * lz,
+    origin.z + ax[2] * lx + az[2] * lz,
+  ];
+}
+
+function basisOfProfile(profile) {
+  if (profile.basis) return profile.basis;
+  // Test fixtures written before the 3D pose still carry only a yaw.
+  const yaw = profile.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
+  return { x: [c, 0, s === 0 ? 0 : -s], y: [0, 1, 0], z: [s, 0, c] };
 }
 
 const activeOf = src => src.rawIntensity > 0 || src.current > 0 || src.target > 0;
@@ -142,9 +173,11 @@ export function upsertLineSource({ key, profile, color, rawIntensity, floorId, s
     lineSources.set(key, src);
   }
   const shape = lineShapeOf(profile);
+  const basis = basisOfProfile(profile);
   src.key = key;
   src.x = profile.origin.x; src.y = profile.origin.y; src.z = profile.origin.z;
   src.yaw = profile.yaw;
+  src.ax = basis.x; src.az = basis.z;
   src.shapeCode = shape.shapeCode; src.a = shape.a; src.b = shape.b;
   src.round = shape.round; src.open = shape.open;
   src.beam = profile.beam;
@@ -166,6 +199,8 @@ export function clearLineSources() {
   lineUniforms.uLineBeamCos.value.fill(-2);
   lineUniforms.uLineBeamOuter.value.fill(-2);
   for (const extra of lineUniforms.uLineExtra.value) extra.set(0, 0, 0, 0);
+  lineUniforms.uLineAxisX.value.forEach(axis => axis.set(1, 0, 0));
+  lineUniforms.uLineAxisZ.value.forEach(axis => axis.set(0, 0, 1));
 }
 
 export function pruneLineSources() {
@@ -193,11 +228,16 @@ export function writeLineUniforms() {
       lineUniforms.uLineBeamCos.value[i] = -2;
       lineUniforms.uLineBeamOuter.value[i] = -2;
       lineUniforms.uLineExtra.value[i].set(0, 0, 0, 0);
+      lineUniforms.uLineAxisX.value[i].set(1, 0, 0);
+      lineUniforms.uLineAxisZ.value[i].set(0, 0, 1);
       continue;
     }
-    lineUniforms.uLineShape.value[i].set(src.shapeCode, src.a, src.b, src.yaw || 0);
+    lineUniforms.uLineShape.value[i].set(src.shapeCode, src.a, src.b, 0);
     lineUniforms.uLineExtra.value[i].set(src.round || 0, src.open || 0, 0, 0);
     lineUniforms.uLineOrigin.value[i].set(src.x, src.y, src.z);
+    const ax = src.ax || [1, 0, 0], az = src.az || [0, 0, 1];
+    lineUniforms.uLineAxisX.value[i].set(ax[0], ax[1], ax[2]);
+    lineUniforms.uLineAxisZ.value[i].set(az[0], az[1], az[2]);
     lineUniforms.uLineColor.value[i].set(src.color.r, src.color.g, src.color.b);
     lineUniforms.uLinePower.value[i] = src.current;
     if (src.beam) {

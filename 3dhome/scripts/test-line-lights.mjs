@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import {
-  LINE_SLOTS, LINE_SEGMENTS, lineUniforms, lineSources, lineShapeOf, linePointAt,
+  LINE_SLOTS, LINE_SEGMENTS, lineUniforms, lineSources, lineShapeOf, linePointAt, lineWorldPoint,
   activeLineSources, upsertLineSource, removeLineSource, clearLineSources, pruneLineSources, writeLineUniforms,
 } from '../js/renderer/lighting/light-lines.js';
 import { lightProfile } from '../js/domain/devices/light-profile.js';
+import { poseBasis } from '../js/domain/pose.js';
 
 const near = (a, b, id, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, id + ': ' + a + ' ≈ ' + b);
 const makeProfile = (over = {}) => ({ shape: 'line', size: { length: 4 }, origin: { x: 1, y: 2.5, z: -1 },
@@ -103,13 +104,60 @@ test('uniform block reflects active strips in stable order', () => {
   near(lineUniforms.uLineColor.value[0].x, 1, 'color r');
   near(lineUniforms.uLineColor.value[0].y, .5, 'color g');
   near(lineUniforms.uLinePower.value[0], 2.5, 'power', 1e-6);
-  assert.deepEqual(lineUniforms.uLineShape.value[1].toArray(), [1, 2, 1.2, .5]);
+  assert.deepEqual(lineUniforms.uLineShape.value[1].toArray(), [1, 2, 1.2, 0]);
+  // A legacy yaw-only profile still maps onto the basis uniforms.
+  near(lineUniforms.uLineAxisX.value[1].x, Math.cos(.5), 'legacy axis x x');
+  near(lineUniforms.uLineAxisX.value[1].z, -Math.sin(.5), 'legacy axis x z');
+  near(lineUniforms.uLineAxisZ.value[1].x, Math.sin(.5), 'legacy axis z x');
+  near(lineUniforms.uLineAxisZ.value[1].z, Math.cos(.5), 'legacy axis z z');
+  assert.deepEqual(lineUniforms.uLineAxisX.value[0].toArray(), [1, 0, 0]);
+  assert.deepEqual(lineUniforms.uLineAxisZ.value[0].toArray(), [0, 0, 1]);
   near(lineUniforms.uLineBeamCos.value[1], .8, 'beam cos', 1e-6);
   near(lineUniforms.uLineBeamOuter.value[1], .72, 'beam outer', 1e-6);
   near(lineUniforms.uLineBeamDir.value[1].y, -1, 'beam dir');
   assert.equal(lineUniforms.uLineBeamCos.value[0], -2, 'no beam = omnidirectional');
   assert.equal(lineUniforms.uLineBeamOuter.value[0], -2, 'no beam = no soft edge');
   assert.deepEqual(lineUniforms.uLineExtra.value[1].toArray(), [0, 0, 0, 0], 'unrounded band');
+});
+
+test('3D pose basis matches three.js YXZ and maps strip samples into world space', () => {
+  const x = Math.PI / 3, y = Math.PI / 2, z = Math.PI / 6;
+  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z, 'YXZ')).elements;
+  const basis = poseBasis(x, y, z);
+  for (let i = 0; i < 3; i++) {
+    near(basis.x[i], m[0 + i], 'axis x vs three');
+    near(basis.y[i], m[4 + i], 'axis y vs three');
+    near(basis.z[i], m[8 + i], 'axis z vs three');
+  }
+  // Vertical wall strip: local X points up, so the light band stands upright.
+  clearLineSources();
+  const upright = { id: 'u', type: 'light', modelId: 'light-strip-white', x: 1, y: 1.5, z: -2,
+    scale: { x: 2, y: 1, z: 1 }, rotZ: Math.PI / 2 };
+  const up = lightProfile(upright);
+  const src = upsertLineSource({ key: 'u', profile: up, color: white(), rawIntensity: 6, floorId: 'f', sourceId: 'u' });
+  src.current = 6;
+  writeLineUniforms();
+  near(lineUniforms.uLineAxisX.value[0].y, 1, 'uniform axis X up', 1e-9);
+  near(lineUniforms.uLineOrigin.value[0].x, 1 + .078, 'uniform origin follows roll', 1e-9);
+  const top = lineWorldPoint(0, 2, 0, up.origin, up.basis, 1);
+  const bottom = lineWorldPoint(0, 2, 0, up.origin, up.basis, 0);
+  near(top[1] - bottom[1], 2, 'vertical strip spans 2 m in height');
+  near(top[0], up.origin.x, 'upright strip keeps x');
+  near(bottom[2], up.origin.z, 'upright strip keeps z');
+  // Ring stood up against a wall (rotX = 90°): every sample shares one world Z plane.
+  const ring = lightProfile({ ...upright, modelId: 'loop-light-strip-white', rotZ: 0, rotX: Math.PI / 2,
+    scale: { x: 2, y: 1, z: 2 } });
+  let minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < 64; i++) {
+    const p = lineWorldPoint(1, 2, 2, ring.origin, ring.basis, i / 64);
+    near(p[2], ring.origin.z, 'wall-facing ring keeps one Z plane');
+    minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+  }
+  assert.ok(minY < ring.origin.y - .9 && maxY > ring.origin.y + .9, 'ring face spans vertically');
+  // Cleared slots return to the identity basis.
+  clearLineSources();
+  assert.deepEqual(lineUniforms.uLineAxisX.value[0].toArray(), [1, 0, 0]);
+  assert.deepEqual(lineUniforms.uLineAxisZ.value[0].toArray(), [0, 0, 1]);
 });
 
 test('rounded and open rect bands reach the shader via uLineExtra', () => {
