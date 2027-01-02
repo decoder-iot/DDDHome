@@ -3,22 +3,53 @@ import { SENSOR_ICON_KEYS } from '../../core/glyph-paths.js';
 
 import { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceModel } from './registry.js';
 import { LIGHT_SHAPES, LOOP_OPEN_SIDES } from './light-profile.js';
+import { poseBasis } from '../pose.js';
 export { DEVICE_MODELS, DEVICE_MODEL_Y_BOUNDS, deviceModel, isWaterHeater } from './registry.js';
 
 // Remove arithmetic noise (e.g. 2.4 - .275 * 1.8) without rounding a
 // scaled model's physical mounting limits to the nearest centimetre.
 export const installationMetres = value => Number(value.toFixed(12));
 
+const positiveScale = value => Number.isFinite(value) && value > 0 ? value : 1;
+
+/**
+ * World-space vertical extent of a model around its placement origin, in
+ * metres: `below` hangs under the origin, `above` rises over it. Yaw-only
+ * fixtures reduce to their local Y bounds times scale.y. Models that declare a
+ * local `span` (strips) are measured as a box under the full 3-D pose, with
+ * `fixedY` keeping the 6 cm cross-section independent of scale.y.
+ */
+export function deviceVerticalExtent(device) {
+  const model = deviceModel(device.modelId);
+  const bounds = DEVICE_MODEL_Y_BOUNDS[model?.id] || [0, 0];
+  const span = model?.span;
+  const sx = positiveScale(device.scale?.x), sy = positiveScale(device.scale?.y), sz = positiveScale(device.scale?.z);
+  const yScale = span?.fixedY ? 1 : sy;
+  const xs = span ? [-span.x * sx, span.x * sx] : [0, 0];
+  const ys = [bounds[0] * yScale, bounds[1] * yScale];
+  const zs = span ? [-span.z * sz, span.z * sz] : [0, 0];
+  const basis = poseBasis(device.rotX, device.rotY, device.rotZ);
+  let low = 0, high = 0;
+  for (const x of xs) for (const y of ys) for (const z of zs) {
+    const worldY = basis.x[1] * x + basis.y[1] * y + basis.z[1] * z;
+    if (worldY < low) low = worldY;
+    if (worldY > high) high = worldY;
+  }
+  return { below: Math.max(0, -low), above: Math.max(0, high) };
+}
+
 export function deviceInstallationRange(device, floorHeight = WALL_H) {
-  const bounds = DEVICE_MODEL_Y_BOUNDS[deviceModel(device.modelId)?.id] || [0, 0], scale = device.scale?.y || 1;
-  return { min: installationMetres(Math.max(0, -bounds[0] * scale)),
-    max: installationMetres(floorHeight - Math.max(0, bounds[1] * scale)) };
+  const { below, above } = deviceVerticalExtent(device);
+  return { min: installationMetres(below), max: installationMetres(floorHeight - above) };
 }
 
 // Use the same installation planes as the inspector. Float32 mesh bounds can
 // cross a flush floor or ceiling by ~1e-10 m, yielding a false zero scale limit.
+// Fixed-thickness models ignore scale.y, so it has no limit to enforce.
 export function deviceScaleYLimit(modelId, y, floorHeight = WALL_H) {
-  const [bottom, top] = DEVICE_MODEL_Y_BOUNDS[deviceModel(modelId)?.id] || [0, 0];
+  const model = deviceModel(modelId);
+  if (model?.span?.fixedY) return Infinity;
+  const [bottom, top] = DEVICE_MODEL_Y_BOUNDS[model?.id] || [0, 0];
   return Math.min(bottom < 0 ? y / -bottom : Infinity, top > 0 ? (floorHeight - y) / top : Infinity);
 }
 

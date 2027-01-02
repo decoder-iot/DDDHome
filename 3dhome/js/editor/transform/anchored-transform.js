@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deviceModel } from '../../domain/devices/device-presentation.js';
 
 // Bounds in the entity's own coordinates, without world-AABB expansion after rotation.
 export function localModelBounds(object) {
@@ -33,6 +34,9 @@ export function captureAnchoredTransform(object, axis, sign = 1) {
 
 export function applyAnchoredScale(start, distance, snap = false) {
   const { object, axis, sign, bounds } = start;
+  // Fixed-cross-section models (strips) cannot stretch their thickness.
+  if (axis === 'y' && object.userData?.kind === 'device'
+      && deviceModel(object.userData.modelId)?.span?.fixedY) return;
   const size = bounds.max[axis] - bounds.min[axis];
   if (size < 1e-6) return;
   let value = Math.max(0.1, start.scale[axis] + sign * distance / size);

@@ -31,7 +31,9 @@ export function lightBasis(dev) {
 function localLift(dev, preset) {
   const drop = preset?.origin?.drop;
   const lift = Number.isFinite(dev.light?.offsetY) ? dev.light.offsetY : preset?.origin?.offset ?? 0;
-  const yScale = dev.scale?.y || 1;
+  // Fixed cross-section models (strips) keep their drop in metres regardless
+  // of scale.y, matching the white model whose thickness ignores scale.y.
+  const yScale = deviceModel(dev.modelId)?.span?.fixedY ? 1 : (dev.scale?.y || 1);
   return (Number.isFinite(drop) ? -drop * yScale : 0) + lift;
 }
 

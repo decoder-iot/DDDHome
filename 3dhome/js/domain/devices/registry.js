@@ -51,6 +51,7 @@ export function createRegistry(definitions) {
       cardTitle: spec.useModelTitle ? groupName : undefined,
       mesh,
       bounds: Object.freeze([...bounds]), domains: domains && Object.freeze([...domains]),
+      ...(spec.span && { span: Object.freeze({ ...spec.span }) }),
       ...(light && { light, lightDrop: light.origin.drop, lightShape: light.shape }) };
     for (const key of new Set([id, groupId, ...aliases])) {
       if (!key || byId.has(key)) throw new Error('Missing or duplicate device ID: ' + key);

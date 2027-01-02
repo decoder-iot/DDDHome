@@ -3,7 +3,7 @@ import test from 'node:test';
 import { lightProfile, lightOriginY, lightPreset } from '../js/domain/devices/light-profile.js';
 import { lightSource } from '../js/domain/devices/light-source.js';
 import { DEVICE_MODELS, deviceModel } from '../js/domain/devices/registry.js';
-import { validateDevicePresentation, normalizeDevicePresentation, deviceInstallationRange } from '../js/domain/devices/device-presentation.js';
+import { validateDevicePresentation, normalizeDevicePresentation, deviceInstallationRange, deviceVerticalExtent } from '../js/domain/devices/device-presentation.js';
 
 const near = (a, b, id) => assert.ok(Math.abs(a - b) < 1e-9, id + ': ' + a + ' ≈ ' + b);
 
@@ -222,4 +222,31 @@ test('validateLightOverrides rejects junk and accepts sparse overrides', () => {
   // A null override object means "no overrides" (legacy lab saves) and is kept readable.
   assert.doesNotThrow(() => validateDevicePresentation({ type: 'light', modelId: 'light-strip-white', light: null }));
   assert.ok(!('light' in normalizeDevicePresentation({ type: 'light', modelId: 'light-strip-white', light: null })));
+});
+
+test('strip installation range follows the 3-D pose and ignores a stale scale.y', () => {
+  const strip = { type: 'light', modelId: 'light-strip-white', scale: { x: 1.35, y: 1, z: 1 } };
+  assert.deepEqual(deviceInstallationRange(strip, 2.7), { min: .053, max: 2.7 });
+  // A strip's thickness is fixed: an inflated scale.y from old uniform drags
+  // must not lift the lower bound (the loop kept 5.4 from a corner resize).
+  const loop = { type: 'light', modelId: 'loop-light-strip-white', scale: { x: 7.5, y: 5.4, z: 5.4 } };
+  assert.deepEqual(deviceInstallationRange(loop, 2.7), { min: .053, max: 2.7 });
+  near(lightProfile({ ...loop, y: 2 }).origin.y, 2 - .078, 'strip drop does not scale with scale.y');
+  // Stood upright (rotZ = 90°): half the length hangs below and rises above
+  // the origin, so the strip rests on the floor at y = 0.675.
+  const upright = { ...strip, rotZ: Math.PI / 2 };
+  near(deviceVerticalExtent(upright).below, .675, 'upright below');
+  near(deviceVerticalExtent(upright).above, .675, 'upright above');
+  assert.deepEqual(deviceInstallationRange(upright, 2.7), { min: .675, max: 2.025 });
+  // A loop stood face-to-wall (rotX = 90°): its depth is vertical.
+  const onWall = { type: 'light', modelId: 'loop-light-strip-white', scale: { x: 2, y: 1, z: .8 }, rotX: Math.PI / 2 };
+  near(deviceVerticalExtent(onWall).below, .4, 'wall loop below');
+  near(deviceVerticalExtent(onWall).above, .4, 'wall loop above');
+  assert.deepEqual(deviceInstallationRange(onWall, 2.7), { min: .4, max: 2.3 });
+  // Yaw alone never changes the vertical extent.
+  const yawed = { ...strip, rotY: 1.1, scale: { x: 4, y: 1, z: 1 } };
+  assert.deepEqual(deviceInstallationRange(yawed, 2.7), { min: .053, max: 2.7 });
+  // Non-strip models keep their v1.0.7 bounds scaled by scale.y.
+  assert.deepEqual(deviceInstallationRange({ type: 'light', modelId: 'ceiling-light-white', scale: { x: 1, y: 2, z: 1 } }, 2.7),
+    { min: .18, max: 2.7 });
 });
