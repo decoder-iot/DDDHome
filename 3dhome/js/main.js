@@ -15,6 +15,7 @@
  *   storage.js / ha-client.js             persistence · HA protocol
  */
 import { LAYOUT_FORMAT_MESSAGE } from './domain/layout/layout-schema.js';
+import { laundrySpec } from './domain/bindings/laundry-bindings.js';
 import { state } from "./core/state/state.js";
 import { DRAW_TOOLS } from './core/constants.js';
 import { toast, $, initModal, showConfirm, openExclusivePanel, hidePanel } from "./ui/utils.js";
@@ -675,7 +676,7 @@ async function bootLayout() {
     preferences, savePreference: rememberPreference,
     subscribeHa: callback => ha.onState(callback), formatLabel, furnitureLabelInfo,
     toggleDevicePower, canControl, openPanel, openFurnitureControls,
-    powerTask: (dev, on, allowed) => dev.kind === 'furniture'
+    powerTask: (dev, on, allowed) => dev.kind === 'furniture' && !laundrySpec(dev.type)
       ? furniturePowerTask(dev.object, on) : devicePowerTask(dev, on, allowed),
   });
   initEditorFavorites();

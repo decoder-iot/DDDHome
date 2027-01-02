@@ -52,3 +52,75 @@
   #device-card-dialog .kitchen-summary { gap: 5px; font-size: 18px; }
   #device-card-dialog .kitchen-card .card-meter-row { padding-block: 7px; }
 }
+
+#device-card-dialog .laundry-visual {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 12px;
+  margin: 6px 0 14px;
+}
+#device-card-dialog .laundry-visual svg {
+  width: 38%;
+  max-width: 128px;
+  color: #98acbe;
+}
+#device-card-dialog [data-energized=true] .laundry-visual svg { color: var(--mint); }
+#device-card-dialog .laundry-summary {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  text-align: center;
+  font-size: clamp(18px, 2vw, 23px);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#device-card-dialog .laundry-source { font-size: 12px; font-weight: 500; }
+#device-card-dialog .laundry-drums { display: grid; gap: 12px; }
+#device-card-dialog .laundry-drum {
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--button) 45%, transparent);
+}
+#device-card-dialog .laundry-drum-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 2px 8px;
+  font-size: 14px;
+}
+#device-card-dialog .laundry-drum-head strong { font-size: 15px; }
+#device-card-dialog .laundry-drum-summary { color: var(--mint); font-weight: 600; }
+#device-card-dialog .laundry-drum-source { font-size: 11px; margin-left: auto; }
+#device-card-dialog .laundry-drum-head button {
+  order: 3;
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: var(--button);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#device-card-dialog .laundry-drum-head button:is(:enabled:hover, [aria-pressed=true]) {
+  color: var(--mint);
+  background: #35594fcf;
+  border-color: #7fdab885;
+}
+#device-card-dialog .laundry-drum-head button:disabled { cursor: not-allowed; }
+#device-card-dialog .laundry-card .card-meter-row { padding: 8px 10px; }
+#device-card-dialog .laundry-card [data-laundry-reading$=".errorCode"].warn,
+#device-card-dialog .laundry-card [data-laundry-reading$=".door"].warn,
+#device-card-dialog .laundry-card:has([data-laundry-reading$=".errorCode"].warn) .laundry-summary { color: #ffb78e; }
+
+@media (max-height: 520px) {
+  #device-card-dialog .laundry-visual { margin: 0 0 8px; }
+  #device-card-dialog .laundry-visual svg { max-height: 70px; }
+  #device-card-dialog .laundry-card .card-meter-row { padding-block: 5px; }
+}

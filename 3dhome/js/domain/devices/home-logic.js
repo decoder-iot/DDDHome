@@ -3,15 +3,31 @@ import { containsPoint, deviceArea } from '../areas/areas.js';
 import { deviceModel, isRelayLight } from './device-presentation.js';
 import { allowsBatchControl } from './registry.js';
 import { computeMetricView } from './metric-device.js';
+import { forbiddenLaundryPowerIds, laundryPowerIds, laundrySpec } from '../bindings/laundry-bindings.js';
 
 // Build from the entire current floor, before filtering by room, layer or
 // collection. A heater can share its relay with a lamp outside that scope.
+// Disabled laundry records protect every bound power entity on the floor, so
+// a standalone switch tile cannot bypass the protection by sharing the entity.
 export function batchControlFilter(floorDevices) {
   const protectedIds = new Set();
   for (const dev of floorDevices) {
     if (dev?.entityId && !allowsBatchControl(dev)) protectedIds.add(dev.entityId);
+    for (const id of forbiddenLaundryPowerIds(dev)) protectedIds.add(id);
   }
-  return dev => allowsBatchControl(dev) && !protectedIds.has(dev.entityId);
+  return dev => {
+    if (laundrySpec(dev?.type)) {
+      const powers = laundryPowerIds(dev);
+      return powers.length > 0 && powers.every(id => !protectedIds.has(id));
+    }
+    return allowsBatchControl(dev) && !protectedIds.has(dev.entityId);
+  };
+}
+
+/** HA entity IDs this record may operate on during batch control. */
+export function batchControlEntityIds(dev) {
+  const powers = laundryPowerIds(dev);
+  return powers.length ? powers : dev?.entityId ? [dev.entityId] : [];
 }
 
 /** One logical control per bound entity within a floor. Local models stay independent. */

@@ -27,7 +27,7 @@
     "test:heaters": "node --test --test-concurrency=1 scripts/test-water-heater.mjs scripts/test-water-heater-ui.mjs scripts/test-heater-batch.mjs",
     "test:mounts": "node --test --test-concurrency=1 scripts/test-angle-normalize.mjs scripts/test-angle-input.mjs scripts/test-mount-switch.mjs scripts/test-tapestry.mjs scripts/test-spot-light.mjs",
     "test:kitchen": "node --test --test-concurrency=1 scripts/test-kitchen-appliances.mjs scripts/test-wall-cabinet.mjs scripts/test-kitchen-bindings.mjs",
-    "test:laundry": "node --test --test-concurrency=1 scripts/test-laundry-bindings.mjs scripts/test-laundry-binding-ui.mjs",
+    "test:laundry": "node --test --test-concurrency=1 scripts/test-laundry-bindings.mjs scripts/test-laundry-binding-ui.mjs scripts/test-laundry.mjs",
     "test:purifier": "node --test scripts/test-purifier-transform.mjs",
     "test:relay": "node --test --test-concurrency=1 scripts/test-light-relay.mjs scripts/test-light-relay-ui.mjs",
     "test:zone-alarms": "node --test --test-concurrency=1 scripts/test-zone-alarms.mjs scripts/test-zone-bindings.mjs",

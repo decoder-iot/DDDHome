@@ -25,7 +25,8 @@ export function furnitureDeviceRecord(object) {
   return { kind: 'furniture', id: `model:${data.id}`, sourceId: data.id, name: data.name, type,
     ...(roleIds && { roleEntityIds: roleIds, applianceName: (kitchen || laundry).name,
       displayKey: kitchen ? kitchenDisplayKey(data) : laundryDisplayKey(data) }),
-    ...(laundry && typeof data.batchControl === 'boolean' ? { batchControl: data.batchControl } : {}),
+    ...(laundry ? { metricBindings: laundryBindingsOf(data),
+      ...(typeof data.batchControl === 'boolean' ? { batchControl: data.batchControl } : {}) } : {}),
     ...roomFields(position, object.userData ? state.zones : []),
     x: position.x, y: position.y || 0, z: position.z, entityId: data.entityId || null,
     label: labelSettings(data.label), modelHidden: !!data.modelHidden, layerId: defaultDeviceLayer(type), object };

@@ -1,5 +1,6 @@
 import { state } from '../../core/state/state.js';
 import { uniqueByEntity } from '../../domain/devices/home-logic.js';
+import { currentDeviceRecords } from '../../devices/device-runtime.js';
 import { hidePanel, openExclusivePanel } from '../utils.js';
 import { isFloorSceneReady } from '../../features/floors/floors.js';
 import { matchesPreviewLayer } from '../../domain/devices/device-organization.js';
@@ -185,7 +186,7 @@ export function initCollectionCard({ ha, formatLabel, canControl, collectionCont
     const online = members.filter(canControl);
     const on = online.filter(d => d.on).length;
     const type = members.every(d => d.type === members[0].type) ? members[0]?.type : 'mixed';
-    const fields = collectionFields(members, ha, state.devices);
+    const fields = collectionFields(members, ha, currentDeviceRecords());
     const { onCount, offCount, pending, warning, text } = collectionControlStatus(group.id);
     const counts = { on: onCount, off: offCount, stop: fields.get('stop')?.targets.length };
     fields.delete('stop');
