@@ -114,7 +114,7 @@ function entitySnapshot(obj) {
     ...(u.kind === 'furniture' ? furnitureBindingFields(u) : { entityId: u.entityId }),
     feedbackDeviceId: u.feedbackDeviceId,
     openness: u.openness, running: u.running, fanSpeed: u.fanSpeed,
-    rounding: u.rounding, oval: u.oval,
+    rounding: u.rounding, oval: u.oval, batchControl: u.batchControl,
     label: u.label ? { ...u.label } : undefined, modelHidden: !!u.modelHidden,
     ...(u.kind === 'device' ? { deviceOrganization: captureDeviceOrganization(state) } : {}),
     ...(u.kind === 'wall' ? { openings: attachedOpenings(u.id).map(entitySnapshot) } : {}),

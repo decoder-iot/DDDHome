@@ -378,6 +378,7 @@ export function applyFloorSnapshot(floor, { clearHistory = true, preserveLights 
       y: f.y,
       entityId: f.entityId,
       metricBindings: f.metricBindings,
+      batchControl: f.batchControl,
       feedbackDeviceId: f.feedbackDeviceId,
       label: f.label, modelHidden: f.modelHidden,
       openness: f.openness,
@@ -522,6 +523,7 @@ function buildStackedLift(floor, index) {
       y: furn.y,
       entityId: furn.entityId,
       metricBindings: furn.metricBindings,
+      batchControl: furn.batchControl,
       feedbackDeviceId: furn.feedbackDeviceId,
       label: furn.label, modelHidden: furn.modelHidden,
       openness: furn.openness,
@@ -1344,7 +1346,7 @@ export function duplicateFloor() {
       item.id = id;
       if ('entityId' in item) item.entityId = null;
       // Independent roles can target real switches even without an entityId.
-      if (key === 'devices' || key === 'furniture') delete item.metricBindings;
+      if (key === 'devices' || key === 'furniture') { delete item.metricBindings; delete item.batchControl; }
       if (key === 'zones') delete item.environment;
       delete item.haUnavailable;
     }

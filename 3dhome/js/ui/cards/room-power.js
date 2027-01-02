@@ -2,21 +2,23 @@ import { state } from '../../core/state/state.js';
 import { currentDeviceRecords } from '../../devices/device-runtime.js';
 import { DEVICE_LAYERS, matchesDevicePreviewLayer } from '../../domain/devices/device-organization.js';
 import { isFloorSceneReady } from '../../features/floors/floors.js';
-import { batchControlFilter } from '../../domain/devices/home-logic.js';
+import { batchControlEntityIds, batchControlFilter } from '../../domain/devices/home-logic.js';
 
 // Build tasks from live records, never from the cards of a departing floor.
 function tasksFor(members, on, powerTask) {
-  const allowed = batchControlFilter(state.devices);
+  // Include furniture so disabled laundry power entities protect the whole floor.
+  const allowed = batchControlFilter(currentDeviceRecords());
   // Don't reach the dishwasher indirectly via a shared indicator switch.
   const tasks = [], seen = new Set(members
     .filter(d => d.kind === 'furniture' && d.type === 'dishwasher' && d.entityId)
     .map(d => d.entityId));
   for (const dev of members) {
-    if (!allowed(dev) || (dev.entityId && seen.has(dev.entityId))) continue;
+    const ids = batchControlEntityIds(dev);
+    if (!allowed(dev) || ids.some(id => seen.has(id))) continue;
     const run = powerTask(dev, on, allowed);
     if (!run) continue;
     tasks.push(run);
-    if (dev.entityId) seen.add(dev.entityId);
+    for (const id of ids) seen.add(id);
   }
   return tasks;
 }

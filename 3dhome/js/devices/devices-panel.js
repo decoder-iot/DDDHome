@@ -2,7 +2,9 @@
  * Device control panel + Home Assistant UI binding.
  */
 import { state } from "../core/state/state.js";
-import { batchControlFilter, uniqueByEntity } from '../domain/devices/home-logic.js';
+import { batchControlEntityIds, batchControlFilter, uniqueByEntity } from '../domain/devices/home-logic.js';
+import { currentDeviceRecords } from './device-runtime.js';
+import { laundryPowerIds } from '../domain/bindings/laundry-bindings.js';
 import { registerLightColorSource } from '../domain/devices/light-color.js';
 import { toast, $, showConfirm, openExclusivePanel, hidePanel } from "../ui/utils.js";
 import {
@@ -529,17 +531,28 @@ function deviceTask(dev, action) {
   });
 }
 
-export function devicePowerTask(dev, on, allowed = batchControlFilter(state.devices)) {
-  return !state.editMode && allowed(dev) && canControl(dev) ? deviceTask(dev, powerAction(dev, on)) : null;
+export function devicePowerTask(dev, on, allowed = batchControlFilter(currentDeviceRecords())) {
+  if (state.editMode || !allowed(dev)) return null;
+  const powers = laundryPowerIds(dev);
+  if (powers.length) {
+    if (state.suppressHaWrite || !isFloorSceneReady()) return null;
+    return async () => {
+      const results = await Promise.allSettled(powers.map(id =>
+        ha.callService(id.split('.')[0], on ? 'turn_on' : 'turn_off', {}, { entity_id: id })));
+      return results.every(r => r.status === 'fulfilled');
+    };
+  }
+  return canControl(dev) ? deviceTask(dev, powerAction(dev, on)) : null;
 }
 
 const collectionMemberSignature = (members, allowed) =>
-  JSON.stringify(members.map(dev => [dev.id, dev.type, dev.entityId || null, allowed(dev)]).sort());
+  JSON.stringify(members.map(dev => [dev.id, dev.type, batchControlEntityIds(dev), allowed(dev)]).sort());
 
 export function collectionControlStatus(collectionId) {
   const members = uniqueByEntity(state.devices.filter(device => device.collectionId === collectionId));
-  const allowed = batchControlFilter(state.devices);
-  const available = on => members.filter(dev => allowed(dev) && canControl(dev) && powerAction(dev, on)).length;
+  const allowed = batchControlFilter(currentDeviceRecords());
+  const available = on => members.filter(dev => allowed(dev) &&
+    (laundryPowerIds(dev).length || (canControl(dev) && powerAction(dev, on)))).length;
   const onCount = available(true), offCount = available(false);
   const previous = collectionWrites.get(`${state.activeFloorId}:${collectionId}`);
   return { onCount, offCount, ...(previous?.signature === collectionMemberSignature(members, allowed) ? previous : {}) };
@@ -556,7 +569,7 @@ export async function controlCollection(collectionId, command, value) {
   const key = `${state.activeFloorId}:${collectionId}`;
   if (collectionWrites.get(key)?.pending) return false;
   const members = uniqueByEntity(state.devices.filter(dev => dev.collectionId === collectionId));
-  const allowed = batchControlFilter(state.devices);
+  const allowed = batchControlFilter(currentDeviceRecords());
   const on = command === 'power' ? value : undefined;
   let label, targets;
   if (command === 'power') {
@@ -564,7 +577,7 @@ export async function controlCollection(collectionId, command, value) {
     label = on ? '开启' : '关闭';
     targets = members.map(dev => devicePowerTask(dev, on, allowed)).filter(Boolean);
   } else {
-    const field = collectionFields(members, ha, state.devices).get(command);
+    const field = collectionFields(members, ha, currentDeviceRecords()).get(command);
     if (!field || (typeof value === 'number' && (value < field.min || value > field.max))) return false;
     label = field.label;
     targets = field.targets.map(item => deviceTask(item.dev, collectionAdjustment(item, command, value))).filter(Boolean);

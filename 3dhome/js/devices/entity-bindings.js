@@ -7,9 +7,12 @@ import { pushUndo } from '../core/history/undo.js';
 import { FURNITURE_DEVICE_DOMAINS } from '../domain/furniture/defaults.js';
 import { metricBindingsOf, metricSpecFor, primaryEntityId } from '../domain/devices/metric-device.js';
 import { kitchenBindingsOf, kitchenPowerId, kitchenSpec } from '../domain/bindings/kitchen-bindings.js';
+import { laundryBindingsOf, laundrySpec, validateLaundryBindings } from '../domain/bindings/laundry-bindings.js';
 
-const roleSpec = (kind, data) => kind === 'furniture' ? kitchenSpec(data.type) : metricSpecFor(data);
-const rolesOf = (kind, data) => kind === 'furniture' ? kitchenBindingsOf(data) : metricBindingsOf(data);
+const roleSpec = (kind, data) => kind === 'furniture'
+  ? (kitchenSpec(data.type) || laundrySpec(data.type)) : metricSpecFor(data);
+const rolesOf = (kind, data) => kind === 'furniture'
+  ? (kitchenSpec(data.type) ? kitchenBindingsOf(data) : laundryBindingsOf(data)) : metricBindingsOf(data);
 
 // Scope ownership to the live floor. Do not build area/label data for each HA option.
 export function bindingOwners(exclude) {
@@ -42,6 +45,7 @@ function snapshot({ kind, id }, data) {
   // A sensor's domain and a HA-derived name can change when attaching.
   if (kind === 'device') Object.assign(entry, { type: data.type, name: data.name });
   if (roleSpec(kind, data)) entry.metricBindings = data.metricBindings && { ...data.metricBindings };
+  if (kind === 'furniture' && laundrySpec(data.type)) entry.batchControl = data.batchControl;
   return entry;
 }
 
@@ -86,8 +90,12 @@ export function changeBinding(target, entityId, choice, role = null) {
     const bindings = rolesOf(target.kind, data);
     if (entityId) bindings[role] = entityId;
     else delete bindings[role];
-    if (entityId && target.kind === 'furniture' &&
+    if (entityId && target.kind === 'furniture' && kitchenSpec(data.type) &&
         kitchenBindingsOf({ type: data.type, metricBindings: bindings })[role] !== entityId) return false;
+    if (target.kind === 'furniture' && laundrySpec(data.type)) {
+      try { validateLaundryBindings({ type: data.type, metricBindings: bindings }); }
+      catch { return false; }
+    }
     change = roleChange(target, data, bindings);
   } else if (spec && !spec.auxiliary) return false;
   const owners = entityId ? bindingOwners(target).get(entityId) || [] : [];
@@ -100,6 +108,16 @@ export function changeBinding(target, entityId, choice, role = null) {
     for (const { kind, id } of owners) changes.push(detach({ kind, id }, entityId));
   }
   const undo = applyBindings(changes);
+  if (undo) pushUndo(undo);
+  return !!undo;
+}
+
+export function setLaundryBatchControl(id, enabled) {
+  const target = { kind: 'furniture', id };
+  const data = targetData(target);
+  if (!editorState.editMode || !canEditKind('furniture') || !data || !laundrySpec(data.type)) return false;
+  if (typeof enabled !== 'boolean' || data.batchControl === enabled) return false;
+  const undo = applyBindings([{ ...target, batchControl: enabled }]);
   if (undo) pushUndo(undo);
   return !!undo;
 }

@@ -4,6 +4,7 @@ import { toast } from '../ui/utils.js';
 import { entities, applyModelPalette, requestRender } from '../renderer/scene/scene.js';
 import { createWall, removeWallById, rebuildWallGeometry, rebuildAllWallOpenings, reindexWall, wallEndpoints } from '../renderer/scene/entities.js';
 import { kitchenSpec } from '../domain/bindings/kitchen-bindings.js';
+import { laundrySpec } from '../domain/bindings/laundry-bindings.js';
 import { furnitureBindingFields } from '../domain/layout/floor-data.js';
 import { setUndoApplier } from '../core/history/undo.js';
 import { refreshAreas, getZone, openZonePanel, closeZonePanel } from '../ui/labels/overlays.js';
@@ -138,11 +139,11 @@ export function installEditorHistory({
       obj.scale.set(v.scale.x, v.scale.y, v.scale.z);
       const preserveLiveState = !!current.entityId && current.entityId === v.entityId;
       positionOpenings(v.openings);
-      for (const key of ["name", "width", "height", "thickness", "length", "openAngle", "sillHeight", "wallId", "entityId", "feedbackDeviceId", "openness", "running", "fanSpeed", "label", "modelHidden", "rounding", "oval"]) {
+      for (const key of ["name", "width", "height", "thickness", "length", "openAngle", "sillHeight", "wallId", "entityId", "feedbackDeviceId", "openness", "running", "fanSpeed", "label", "modelHidden", "rounding", "oval", "batchControl"]) {
         if (preserveLiveState && ['openness', 'running', 'fanSpeed'].includes(key)) continue;
         obj.userData[key] = v[key];
       }
-      if (kitchenSpec(v.type)) {
+      if (kitchenSpec(v.type) || laundrySpec(v.type)) {
         delete obj.userData.metricBindings;
         Object.assign(obj.userData, furnitureBindingFields(v));
       }

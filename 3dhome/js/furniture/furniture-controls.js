@@ -9,11 +9,14 @@ import { deviceCapabilities, extraService } from '../domain/devices/device-capab
 import { climateActivity, HVAC_MODE_NAMES } from '../domain/devices/device-presentation.js';
 import { deviceAreaName } from '../domain/areas/areas.js';
 import { kitchenSpec, kitchenView } from '../domain/bindings/kitchen-bindings.js';
+import { laundrySpec, laundryView } from '../domain/bindings/laundry-bindings.js';
 import { createKitchenCard } from '../ui/cards/kitchen-card.js';
+import { createLaundryCard } from '../ui/cards/laundry-card.js';
 import { setSelectionScan, clearSelectionScan, getSelectionScanState } from '../editor/selection/selection-scan.js';
 
 let ha;
 let kitchenCard;
+let laundryCard;
 let selected = null;
 const runtime = new Map();
 const $ = id => document.getElementById(id);
@@ -27,7 +30,7 @@ export function furnitureDomains(type) {
 export const getFurnitureDomains = furnitureDomains;
 
 export function onBindingChanged(obj) {
-  if (!kitchenSpec(obj.userData.type)) record(obj);
+  if (!kitchenSpec(obj.userData.type) && !laundrySpec(obj.userData.type)) record(obj);
   refreshFurnitureControls();
   requestRender();
 }
@@ -35,6 +38,8 @@ export function onBindingChanged(obj) {
 export function furnitureLabelInfo(obj) {
   const kitchen = kitchenView(obj.userData, ha);
   if (kitchen) return { name: obj.userData.name || kitchen.spec.name, value: kitchen.summary, on: kitchen.on };
+  const laundry = laundryView(obj.userData, ha);
+  if (laundry) return { name: obj.userData.name || laundry.spec.name, value: laundry.summary, on: laundry.on };
   const type = furnitureDomains(obj.userData.type)[0];
   if (!type) return null;
   const entity = ha?.getState(obj.userData.entityId);
@@ -78,7 +83,7 @@ function modelValue(obj) {
 function available(obj) {
   // Kitchen power is a dedicated, explicit card action, never a room task
   // or an implicit local/HA control through the classic furniture inputs.
-  if (kitchenSpec(obj.userData.type)) return false;
+  if (kitchenSpec(obj.userData.type) || laundrySpec(obj.userData.type)) return false;
   if (!attached(obj)) return false;
   const id = obj.userData.entityId;
   if (!id) return furnitureDomains(obj.userData.type)[0] !== 'climate';
@@ -252,6 +257,7 @@ function render() {
   const area = deviceAreaName(obj.position, state.zones) || state.floorsStore.find(f => f.id === state.activeFloorId)?.name;
   const kitchen = kitchenView(obj.userData, ha);
   if (kitchen) {
+    laundryCard.clear();
     $('furniture-control-title').textContent = obj.userData.name || kitchen.spec.name;
     $('furniture-control-entity').textContent = [area, kitchen.spec.name].filter(Boolean).join(' · ');
     $('furniture-control-status').textContent = kitchen.online ? '已连接' : kitchen.summary;
@@ -259,6 +265,15 @@ function render() {
     return;
   }
   kitchenCard.clear();
+  const laundry = laundryView(obj.userData, ha);
+  if (laundry) {
+    $('furniture-control-title').textContent = obj.userData.name || laundry.spec.name;
+    $('furniture-control-entity').textContent = [area, laundry.spec.name].filter(Boolean).join(' · ');
+    $('furniture-control-status').textContent = laundry.online ? '已连接' : laundry.summary;
+    laundryCard.render(obj, laundry);
+    return;
+  }
+  laundryCard.clear();
   const entry = record(obj);
   const dev = cardDevice(obj);
   const { entityId } = dev;
@@ -318,7 +333,7 @@ function render() {
 
 export function refreshFurnitureControls() {
   for (const obj of entities.values()) {
-    if (!furnitureDomains(obj.userData.type).length || kitchenSpec(obj.userData.type)) continue;
+    if (!furnitureDomains(obj.userData.type).length || kitchenSpec(obj.userData.type) || laundrySpec(obj.userData.type)) continue;
     const entry = record(obj);
     if (entry.entityId && available(obj)) syncEntity(obj, ha.getState(entry.entityId));
     else if (!entry.entityId) { entry.value = modelValue(obj); entry.confirmed = { ...entry.value }; }
@@ -334,7 +349,7 @@ export function refreshFurnitureControls() {
 export function openFurnitureControls(obj) {
   if (state.editMode) return false;
   if (!attached(obj) || !furnitureDomains(obj.userData.type).length || !ha) return false;
-  if (kitchenSpec(obj.userData.type) && !isFloorSceneReady()) return false;
+  if ((kitchenSpec(obj.userData.type) || laundrySpec(obj.userData.type)) && !isFloorSceneReady()) return false;
   selected = obj;
   refreshFurnitureControls();
   openExclusivePanel('furniture-control-panel');
@@ -364,10 +379,15 @@ export function initFurnitureControls({ ha: client }) {
     <div id="furniture-fan-controls"><label class="furniture-control-number">启停<input type="checkbox" id="furniture-fan-power" aria-label="风扇启停"></label><div id="furniture-speed-row"><label for="furniture-fan-speed">转速 <output id="furniture-speed-value"></output></label><input id="furniture-fan-speed" type="range" min="0" max="100" step="1" aria-label="风扇转速"></div></div>
     <div id="furniture-climate-controls"><label id="furniture-mode-row" class="furniture-control-number">模式<select id="furniture-climate-mode" aria-label="空调模式"></select></label><label id="furniture-temperature-row" class="furniture-control-number">目标温度<input id="furniture-climate-temperature" type="number" aria-label="空调目标温度"><span id="furniture-temperature-unit"></span></label></div></div>`;
   document.body.appendChild(panel);
-  kitchenCard = createKitchenCard(panel, ha, obj => selected === obj && attached(obj) && isFloorSceneReady());
+  const currentCard = obj => selected === obj && attached(obj) && isFloorSceneReady();
+  kitchenCard = createKitchenCard(panel, ha, currentCard);
+  laundryCard = createLaundryCard(panel, ha, currentCard);
   // Invalidate queued clicks even when the same panel reopens in this task.
   document.addEventListener('panel-hiding', event => {
-    if (event.detail.id === panel.id) kitchenCard.clear();
+    if (event.detail.id === panel.id) {
+      kitchenCard.clear();
+      laundryCard.clear();
+    }
   });
   $('furniture-control-close').addEventListener('click', () => { selected = null; clearSelectionScan(); hidePanel(panel.id); });
   const toggle = panel.querySelector('.panel-sheet-toggle');
@@ -376,6 +396,7 @@ export function initFurnitureControls({ ha: client }) {
     if (selected && getSelectionScanState().id === selected.userData.id) clearSelectionScan();
     selected = null;
     kitchenCard.clear();
+    laundryCard.clear();
     if (panel.classList.contains('sheet-collapsed')) panel.classList.remove('sheet-collapsed');
     toggle.setAttribute('aria-expanded', 'true');
     toggle.setAttribute('aria-label', '收起面板');
@@ -402,14 +423,18 @@ export function initFurnitureControls({ ha: client }) {
   panel.addEventListener('focusout', () => requestAnimationFrame(render));
   ha.onState((id, entity, _old, meta) => {
     for (const obj of entities.values()) {
-      if (!obj.userData.entityId || !furnitureDomains(obj.userData.type).length || kitchenSpec(obj.userData.type)) continue;
+      if (!obj.userData.entityId || !furnitureDomains(obj.userData.type).length || kitchenSpec(obj.userData.type)
+        || laundrySpec(obj.userData.type)) continue;
       if (meta?.full || id === obj.userData.entityId) syncEntity(obj, meta?.full ? ha.getState(obj.userData.entityId) : entity, true);
     }
     render();
     requestRender();
   });
   ha.onStatus(status => {
-    if (status !== 'connected') kitchenCard.clear();
+    if (status !== 'connected') {
+      kitchenCard.clear();
+      laundryCard.clear();
+    }
     if (status !== 'connected') for (const [obj, entry] of runtime) {
       if (!entry.entityId) continue;
       entry.value = { ...entry.confirmed };

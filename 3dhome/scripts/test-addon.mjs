@@ -23,8 +23,10 @@ async function fixture(t) {
     { entity_id: 'sensor.rh', state: '48', attributes: { device_class: 'humidity', unit_of_measurement: '%' } },
     { entity_id: 'switch.plug', state: 'off', attributes: {} },
     { entity_id: 'fan.purifier', state: 'off', attributes: { percentage_step: 33.333333333333336 } },
+    { entity_id: 'select.wash_program', state: 'cotton', attributes: { options: ['cotton', 'quick', 'spin'] } },
+    { entity_id: 'lock.wash_child_lock', state: 'unlocked', attributes: {} },
   ];
-  let connections = 0, update;
+  let connections = 0, update, updateEntity;
   core.on('connection', socket => {
     const send = message => socket.send(JSON.stringify(message));
     send({ type: 'auth_required' });
@@ -39,12 +41,18 @@ async function fixture(t) {
       let result = null;
       if (msg.type === 'auth/current_user') result = { id: 'private-test-user' };
       if (msg.type === 'get_states') result = entities;
-      if (msg.type === 'subscribe_events') update = (id, value) => {
-        const entity = entities.find(e => e.entity_id === id);
-        entity.state = value;
-        send({ id: msg.id, type: 'event', event: { event_type: 'state_changed', data: { entity_id: id, new_state: entity } } });
-      };
-      if (msg.type === 'call_service') update?.(msg.target.entity_id, msg.service === 'turn_on' ? 'on' : 'off');
+      if (msg.type === 'subscribe_events') {
+        updateEntity = (id, value, attributes) => {
+          const entity = entities.find(e => e.entity_id === id);
+          entity.state = value;
+          if (attributes) entity.attributes = attributes;
+          send({ id: msg.id, type: 'event', event: { event_type: 'state_changed', data: { entity_id: id, new_state: entity } } });
+        };
+        update = (id, value) => updateEntity(id, value);
+      }
+      if (msg.type === 'call_service' && ['turn_on', 'turn_off'].includes(msg.service)) {
+        update?.(msg.target.entity_id, msg.service === 'turn_on' ? 'on' : 'off');
+      }
       send({ id: msg.id, type: 'result', success: true, result });
     });
   });
@@ -52,7 +60,8 @@ async function fixture(t) {
     assert.equal(url, 'ws://supervisor/core/websocket');
     return new WebSocket('ws://127.0.0.1:' + core.address().port);
   } });
-  return { ...app, calls, core, connections: () => connections, update: (...args) => update(...args) };
+  return { ...app, calls, core, connections: () => connections,
+    update: (...args) => update(...args), updateEntity: (...args) => updateEntity(...args) };
 }
 
 test('the HA bridge accepts only authenticated Ingress upgrades and bounded commands', async t => {
@@ -146,6 +155,55 @@ test('water heater bridge accepts only power and numeric single temperature comm
     assert.deepEqual(app.calls.filter(m => m.type === 'call_service').map(m => [m.domain, m.service, m.target, m.service_data]),
       [['water_heater', 'turn_on', target, {}], ['water_heater', 'set_temperature', target, {temperature:47.5}],
         ['water_heater', 'turn_off', target, {}]]);
+  } finally {
+    socket.close();
+  }
+});
+
+test('select and lock bridge enforces known options and empty lock payloads', async t => {
+  const app = await fixture(t);
+  const socket = new WebSocket(app.base.replace('http:', 'ws:') + '/api/ha/websocket');
+  const read = async () => JSON.parse((await once(socket, 'message'))[0]);
+  assert.equal((await read()).type, 'auth_ok');
+  let id = 0;
+  const call = (domain, service, target, service_data) => {
+    socket.send(JSON.stringify({ id: ++id, type: 'call_service', domain, service, target, service_data }));
+    return read();
+  };
+  try {
+    // Seed the bridge's option cache from Core's get_states result.
+    socket.send(JSON.stringify({ id: ++id, type: 'get_states' }));
+    assert.equal((await read()).success, true);
+    socket.send(JSON.stringify({ id: ++id, type: 'subscribe_events', event_type: 'state_changed' }));
+    assert.equal((await read()).success, true);
+    const select = { entity_id: 'select.wash_program' };
+    const lock = { entity_id: 'lock.wash_child_lock' };
+    assert.equal((await call('select', 'select_option', select, { option: 'quick' })).success, true);
+    assert.equal((await call('lock', 'lock', lock, {})).success, true);
+    assert.equal((await call('lock', 'unlock', lock, {})).success, true);
+    for (const rejected of [
+      ['select', 'select_option', select, { option: 'unknown-mode' }],
+      ['select', 'select_option', select, { option: 1 }],
+      ['select', 'select_option', select, {}],
+      ['select', 'select_option', select, { option: 'quick', entity_id: 'all' }],
+      ['select', 'select_option', lock, { option: 'quick' }],
+      ['select', 'select_option', { entity_id: 'select.unseen' }, { option: 'quick' }],
+      ['select', 'turn_on', select, {}],
+      ['lock', 'lock', lock, { code: '1234' }],
+      ['lock', 'select_option', lock, { option: 'quick' }],
+    ]) {
+      assert.equal((await call(...rejected)).success, false, JSON.stringify(rejected));
+    }
+    assert.deepEqual(app.calls.filter(m => m.type === 'call_service').map(m => [m.domain, m.service, m.target, m.service_data]), [
+      ['select', 'select_option', select, { option: 'quick' }],
+      ['lock', 'lock', lock, {}],
+      ['lock', 'unlock', lock, {}],
+    ]);
+    // Options learned from state_changed replace the cached allowlist.
+    app.updateEntity('select.wash_program', 'cotton', { options: ['cotton', 'eco'] });
+    assert.equal((await read()).type, 'event');
+    assert.equal((await call('select', 'select_option', select, { option: 'eco' })).success, true);
+    assert.equal((await call('select', 'select_option', select, { option: 'quick' })).success, false);
   } finally {
     socket.close();
   }
