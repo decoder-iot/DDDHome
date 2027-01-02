@@ -1,6 +1,7 @@
 import { state } from '../../core/state/state.js';
 import { $, inputAngleRad, displayAngleDeg, toast } from '../../ui/utils.js';
-import { compatibleDeviceModels, deviceInstallationRange, deviceModel, deviceScaleYLimit, isWaterHeater, templateHeight } from '../../domain/devices/device-presentation.js';
+import { deviceInstallationRange, deviceModel, deviceModelSelectGroups, deviceScaleYLimit, isWaterHeater, templateHeight } from '../../domain/devices/device-presentation.js';
+import { lightProfile } from '../../domain/devices/light-profile.js';
 import { transactDeviceOrganization } from '../../core/history/device-organization-history.js';
 import { createLabelFields } from './device-label-fields.js';
 import { syncEditorField, commitEditorField, showFieldError } from '../editor-drafts.js';
@@ -9,18 +10,55 @@ import { WALL_H } from '../../core/constants.js';
 import { metricBindingsOf, metricSpecFor, primaryEntityId } from '../../domain/devices/metric-device.js';
 import { initSensorIconPanel, syncSensorIconPanel } from './sensor-icon-panel.js';
 
+const SHAPE_NAMES = { point: '点光源', line: '线光源', rect: '矩形环光', ring: '环形光' };
 const current = () => state.devices.find(device => device.id === state.selectedDeviceId);
 const enabled = () => canEditKind('device') && !!current();
 // .1 is the minimum normal handle scale. Never rewrite old or custom layouts on load.
 const canRestoreHeight = device => deviceModel(device.modelId) && device.scale?.y < .1 &&
   deviceScaleYLimit(device.modelId, device.y, state.floorHeight ?? WALL_H) >= 1;
 let labels, fields, model, rotationField;
+let beamField, beamPitch, beamAngle, beamReset, beamOff, beamHint;
+let loopField, loopRadius, loopRadiusRange, loopOpen, loopHint;
 export function initDeviceInspector(advanced, onModelChange) {
   fields = document.createElement('div'); fields.className = 'device-presentation-fields device-config-only';
   fields.innerHTML = `<div class="device-layer-notice" hidden>无法编辑此设备，请在顶部「图层」检查显示、锁定和冻结状态。</div>
-    <div class="field"><label for="device-model">模型</label><select id="device-model"></select></div>
+    <div class="field"><label for="device-model">模型</label><select id="device-model"></select>
+      <p class="field-hint" id="device-model-source"></p></div>
     <div class="field"><label for="dev-y">安装高度（米）</label><input id="dev-y" type="number" step="0.001">
       <div hidden><button type="button" class="btn" id="device-restore-height" title="只恢复模型的默认高度，保留安装位置、宽度和深度">恢复模型高度</button></div>
+    </div>
+    <div class="field device-beam-field" id="device-beam-field">
+      <label>光束</label>
+      <div class="device-beam-grid">
+        <label for="device-beam-pitch">俯仰（°）</label>
+        <label for="device-beam-angle">光束角（°）</label>
+        <input id="device-beam-pitch" type="number" min="-90" max="90" step="1">
+        <input id="device-beam-angle" type="number" min="1" max="180" step="1">
+      </div>
+      <p class="field-hint" id="device-beam-hint"></p>
+      <div class="device-beam-actions">
+        <button type="button" class="btn" id="device-beam-reset" hidden>恢复模型默认</button>
+        <button type="button" class="btn" id="device-beam-off" hidden>设为全向</button>
+      </div>
+    </div>
+    <div class="field device-loop-field" id="device-loop-field" hidden>
+      <label>灯带形状</label>
+      <div class="device-loop-row">
+        <label for="device-loop-radius">圆角 R（米）</label>
+        <input id="device-loop-radius" type="number" min="0" step="0.01">
+      </div>
+      <input id="device-loop-radius-range" type="range" min="0" max="0.5" step="0.01" aria-label="圆角半径滑块">
+      <div class="device-loop-row">
+        <label for="device-loop-open">取消一边（三边灯带）</label>
+        <select id="device-loop-open">
+          <option value="none">不取消</option>
+          <option value="front">前边（-Z）</option>
+          <option value="back">后边（+Z）</option>
+          <option value="left">左边（-X）</option>
+          <option value="right">右边（+X）</option>
+        </select>
+      </div>
+      <p class="field-hint" id="device-loop-hint"></p>
     </div>`;
   $('device-availability').after(fields);
   $('device-restore-height').addEventListener('click', () => {
@@ -28,19 +66,60 @@ export function initDeviceInspector(advanced, onModelChange) {
     if (!enabled() || !canRestoreHeight(device)) return;
     transactDeviceOrganization('恢复模型高度', () => { device.scale = { ...device.scale, y: 1 }; });
   });
+  beamField = $('device-beam-field');
+  beamPitch = $('device-beam-pitch');
+  beamAngle = $('device-beam-angle');
+  beamReset = $('device-beam-reset');
+  beamOff = $('device-beam-off');
+  beamHint = $('device-beam-hint');
+  beamPitch.addEventListener('change', commitBeam);
+  beamAngle.addEventListener('change', commitBeam);
+  beamReset.addEventListener('click', resetBeam);
+  beamOff.addEventListener('click', () => setBeamOverride(null));
+  loopField = $('device-loop-field');
+  loopRadius = $('device-loop-radius');
+  loopRadiusRange = $('device-loop-radius-range');
+  loopOpen = $('device-loop-open');
+  loopHint = $('device-loop-hint');
+  loopRadius.addEventListener('change', () => commitLoopRadius(loopRadius.value));
+  loopRadiusRange.addEventListener('input', () => { loopRadius.value = loopRadiusRange.value; });
+  loopRadiusRange.addEventListener('change', () => commitLoopRadius(loopRadiusRange.value));
+  loopOpen.addEventListener('change', () => {
+    const device = current();
+    if (!enabled() || device?.type !== 'light') return;
+    updateLightOverrides({ openSide: loopOpen.value === 'none' ? undefined : loopOpen.value }, '调整灯带开口');
+    syncDeviceInspector();
+  });
   rotationField = document.createElement('div');
   rotationField.className = 'field';
   rotationField.innerHTML = '<label for="device-rotation">旋转（度）</label><input type="number" id="device-rotation" step="any">';
   advanced.querySelector('summary').after(rotationField);
   model = $('device-model');
+  const hasMesh = device => !!device?.modelId && !!deviceModel(device.modelId)?.mesh;
   labels = createLabelFields('device-label', { getValue: () => current()?.label, enabled,
-    change: label => transactDeviceOrganization('修改设备标签', () => { current().label = label; }) });
+    change: label => transactDeviceOrganization('修改设备标签', () => { current().label = label; }),
+    model: {
+      editable: () => hasMesh(current()),
+      isHidden: () => !!current()?.modelHidden,
+      setHidden: hidden => {
+        const device = current();
+        if (!enabled() || !hasMesh(device) || !!device.modelHidden === hidden) return;
+        transactDeviceOrganization(hidden ? '隐藏设备模型' : '显示设备模型', () => {
+          if (hidden) device.modelHidden = true; else delete device.modelHidden;
+        });
+        syncDeviceInspector();
+      },
+    } });
   fields.after(labels.element); labels.element.classList.add('device-config-only');
   labels.element.after(initSensorIconPanel());
   model.addEventListener('change', () => {
     if (!enabled()) return;
     const device = current(), height = state.floorHeight ?? WALL_H;
     const next = { ...device, modelId: model.value || null };
+    const previousShape = deviceModel(device.modelId)?.lightShape ?? (device.type === 'light' ? 'point' : null);
+    const nextShape = deviceModel(next.modelId)?.lightShape ?? (device.type === 'light' ? 'point' : null);
+    const shapeNote = device.type === 'light' && previousShape !== nextShape
+      ? `光源形态：${SHAPE_NAMES[previousShape] || '无'} → ${SHAPE_NAMES[nextShape] || '无'}` : '';
     if (device.entityId?.startsWith('water_heater.') && !isWaterHeater(next)) {
       model.value = deviceModel(device.modelId)?.id || '';
       commitEditorField(model);
@@ -77,6 +156,7 @@ export function initDeviceInspector(advanced, onModelChange) {
     });
     commitEditorField(model);
     onModelChange(device);
+    if (shapeNote) toast(shapeNote, 'info');
   });
   $('device-rotation').addEventListener('change', event => {
     if (!enabled()) return;
@@ -97,16 +177,126 @@ export function initDeviceInspector(advanced, onModelChange) {
 function syncRotationField(device, reset = false) {
   syncEditorField($('device-rotation'), displayAngleDeg(device.rotY ?? 0), `${state.activeFloorId}:${device.id}`, reset);
 }
+// Explicit dev.light.beam overrides the preset; null means omnidirectional.
+function effectiveBeam(device) {
+  const override = device.light && 'beam' in device.light ? device.light.beam : undefined;
+  const preset = deviceModel(device.modelId)?.light?.beam ?? null;
+  return { override, effective: override !== undefined ? override : preset, preset };
+}
+function setBeamOverride(beam) {
+  const device = current();
+  if (!enabled() || device?.type !== 'light') return;
+  const light = { ...(device.light || {}) };
+  if (beam === undefined) delete light.beam; else light.beam = beam;
+  const title = beam === undefined ? '恢复默认光束' : beam === null ? '关闭光束' : '调整光束';
+  transactDeviceOrganization(title, () => {
+    if (Object.keys(light).length) device.light = light; else delete device.light;
+  });
+  // The override may clear or re-fill an empty box; drop the draft flags so
+  // syncEditorField rebuilds both values instead of keeping stale text.
+  commitEditorField(beamPitch);
+  commitEditorField(beamAngle);
+  syncDeviceInspector();
+}
+function commitBeam() {
+  const device = current();
+  if (!enabled() || device?.type !== 'light') return;
+  const pitchText = beamPitch.value.trim(), angleText = beamAngle.value.trim();
+  const effective = effectiveBeam(device).effective;
+  // Brushing one box empty keeps the current effective value for that half;
+  // switching to omnidirectional is the explicit button, not an empty form.
+  if (!pitchText && !angleText && !effective) { syncDeviceInspector(); return; }
+  const fallback = effective ?? { pitch: -90, angle: 60 };
+  const pitch = pitchText ? Number(pitchText) : fallback.pitch;
+  const angle = angleText ? Number(angleText) : fallback.angle;
+  if (!Number.isFinite(pitch) || pitch < -90 || pitch > 90) { showFieldError(beamPitch, '光束俯仰必须为 -90～90 度'); return; }
+  if (!Number.isFinite(angle) || angle <= 0 || angle > 180) { showFieldError(beamAngle, '光束角必须为 1～180 度'); return; }
+  setBeamOverride({ pitch, angle });
+  commitEditorField(beamPitch); commitEditorField(beamAngle);
+}
+function resetBeam() {
+  const device = current();
+  if (!enabled() || device?.type !== 'light' || !device.light || !('beam' in device.light)) return;
+  setBeamOverride(undefined);
+}
+// Store sparse light overrides, dropping keys reset to undefined.
+function updateLightOverrides(patch, title) {
+  const device = current();
+  if (!enabled() || device?.type !== 'light') return;
+  const light = { ...(device.light || {}) };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete light[key]; else light[key] = value;
+  }
+  transactDeviceOrganization(title, () => {
+    if (Object.keys(light).length) device.light = light; else delete device.light;
+  });
+}
+function commitLoopRadius(raw) {
+  const device = current();
+  if (!enabled() || device?.type !== 'light') return;
+  const profile = lightProfile(device);
+  if (!profile || profile.shape !== 'rect') return;
+  const text = String(raw ?? '').trim();
+  if (!text) { syncDeviceInspector(); return; }
+  const value = Number(text);
+  if (!Number.isFinite(value) || value < 0) { showFieldError(loopRadius, '圆角半径必须为 0 或正数'); return; }
+  const limit = Math.min(profile.size.w, profile.size.d) / 2;
+  const radius = Math.min(value, limit);
+  updateLightOverrides({ radius: radius > 0 ? Number(radius.toFixed(3)) : undefined }, '调整灯带圆角');
+  syncDeviceInspector();
+}
 export function syncDeviceInspector(reset = false) {
   const device = current(); if (!fields || !device) return;
   const owner = `${state.activeFloorId}:${device.id}`;
   // The appliance catalog includes both switches and fans, with different models.
   if (model.dataset.type !== device.type) {
-    model.replaceChildren(...compatibleDeviceModels(device).map(item => new Option(item.name, item.id)), new Option('无模型', ''));
+    const options = deviceModelSelectGroups(device).flatMap(({ label, models }) => {
+      const list = models.map(item => new Option(item.name, item.id));
+      if (!label) return list;
+      const group = document.createElement('optgroup'); group.label = label;
+      group.append(...list); return [group];
+    });
+    model.replaceChildren(...options, new Option('无模型', ''));
     model.dataset.type = device.type;
   }
-  syncEditorField(model, deviceModel(device.modelId)?.id || '', owner, reset);
+  const presetModel = deviceModel(device.modelId);
+  const sourceShape = presetModel?.lightShape ?? (device.type === 'light' ? 'point' : null);
+  const sourceNote = device.type !== 'light' ? ''
+    : `光源形态：${SHAPE_NAMES[sourceShape] || '点光源'}`;
+  $('device-model-source').textContent = sourceNote;
+  $('device-model-source').hidden = !sourceNote;
+  syncEditorField(model, presetModel?.id || '', owner, reset);
   syncRotationField(device, reset);
+  const isLight = device.type === 'light';
+  const profile = isLight ? lightProfile(device) : null;
+  beamField.hidden = !isLight;
+  if (isLight) {
+    const { override, effective, preset } = effectiveBeam(device);
+    syncEditorField(beamPitch, effective ? effective.pitch : '', owner, reset);
+    syncEditorField(beamAngle, effective ? effective.angle : '', owner, reset);
+    beamPitch.placeholder = beamAngle.placeholder = effective ? '' : '全向';
+    beamReset.hidden = override === undefined;
+    beamOff.hidden = effective === null;
+    const narrowLine = !!profile && profile.shape !== 'point' && effective && effective.angle < 30;
+    beamHint.textContent = (override === null ? '自定义：全向发光'
+      : override ? '自定义光束（俯仰负值向下，光束角为全锥角）'
+        : preset ? '模型默认光束（可修改）' : '默认全向发光；输入俯仰与光束角可加方向光')
+      + (narrowLine ? '；线光在 30° 以下易见采样分段，建议 ≥30°' : '');
+  }
+  const isLoop = isLight && presetModel?.id === 'loop-light-strip-white';
+  loopField.hidden = !isLoop;
+  if (isLoop && profile?.rounding) {
+    const { w, d } = profile.size;
+    const limit = Math.min(w, d) / 2;
+    const { radius, open } = profile.rounding;
+    syncEditorField(loopRadius, radius, owner, reset);
+    loopRadius.max = String(Number(limit.toFixed(3)));
+    loopRadiusRange.max = String(Number(limit.toFixed(3)));
+    loopRadiusRange.value = String(radius);
+    loopOpen.value = open;
+    loopHint.textContent = `外框 ${Number(w.toFixed(2))} × ${Number(d.toFixed(2))} m · 圆角最大 ${Number(limit.toFixed(2))} m（正方形拉满为圆，长方形为跑道形）`
+      + (open === 'none' ? '' : ' · 已取消一边，靠墙时让开口朝向墙面');
+  }
   labels.sync(owner, reset);
   syncSensorIconPanel();
   rotationField.hidden = !device.modelId;

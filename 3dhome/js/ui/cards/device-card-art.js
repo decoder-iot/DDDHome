@@ -344,6 +344,16 @@ drawings.scene = `
   <path d="M97 116l17 6v23l-17-6ZM129 132l21 6v38l-21-6ZM181 132l29-15v18l-29 16Z" fill="#ffcf94"/>
   <path d="m54 60 3 10 9 3-9 3-3 10-3-10-10-3 10-3ZM239 33l2 6 7 2-7 2-2 7-2-7-7-2 7-2Z" fill="currentColor"/>`;
 
+const loopFrame = 'M48 86H252V176H48Z';
+drawings['loop-strip'] = `
+  <path d="${loopFrame}" fill="none" stroke="#1c3048" stroke-width="23" stroke-linejoin="round" transform="translate(0 6)"/>
+  <path d="${loopFrame}" fill="none" stroke="url(#@shell)" stroke-width="17" stroke-linejoin="round"/>
+  <g class="lamp-radiance">
+    <path d="${loopFrame}" fill="none" stroke="currentColor" stroke-width="31" stroke-linejoin="round" opacity=".35" style="filter:blur(8px)"/>
+    <path d="${loopFrame}" fill="none" stroke="currentColor" stroke-width="16" stroke-linejoin="round"/>
+    <path d="${loopFrame}" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="5 9" stroke-linejoin="round"/>
+  </g>`;
+
 export function deviceArt(kind, panelId) {
   if (kind === 'cover' || kind === 'rollerBlind' || kind === 'fan') {
     return (kind === 'fan' ? fan : curtain(kind === 'rollerBlind')).replaceAll('@', panelId + '-art-');
