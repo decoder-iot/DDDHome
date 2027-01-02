@@ -92,6 +92,16 @@ function description(dev, caps, kind, attrs = {}) {
     const mode = dev.on && dev.hvacAction === 'idle' ? '待机' : modeNames[dev.hvacMode] || dev.hvacMode || power;
     return dev.temperature != null ? [dev.temperature + (dev.unit || '°C'), mode + ' · 目标温度'] : [mode, '运行模式'];
   }
+  if (type === 'media_player') {
+    const playback = ({ playing: '播放中', paused: '已暂停', standby: '待机', off: '已关闭', on: '已开启' })[dev.stateText]
+      || (on ? '已开启' : '已关闭');
+    return [level, playback + (dev.muted ? ' · 已静音' : ' · 音量')];
+  }
+  if (type === 'vacuum') {
+    const job = ({ cleaning: '清扫中', returning: '回充中', docked: '已回充', paused: '已暂停',
+      idle: '待机', error: '故障', off: '已关闭' })[dev.stateText] || (on ? '运行中' : '待机');
+    return [job, caps.brightness ? '吸力 ' + level : '工作状态'];
+  }
   if (type === 'scene') return [dev.stateText === '已激活' ? '已激活' : on ? '执行中' : '待执行', dev.entityId?.startsWith('script.') ? '脚本' : '场景'];
   if (type === 'camera') return [cameraStateLabel(dev.stateText), isDoorbell(dev, attrs) ? '可视门铃' : '摄像头状态'];
   if (type === 'binary_sensor') {
@@ -130,7 +140,8 @@ const titles = { light: '灯光调节', fan: '风量调节', cover: '开合控�
   climate: '空调温控', scene: '场景控制', sensor: '实时读数', binary_sensor: '感应状态',
   'electricity-meter': '电费', 'gas-meter': '燃气费', 'air-quality-monitor': '空气质量',
   'gas-safety-sensor': '燃气安全', 'climate-sensor': '温湿度', camera: '摄像头',
-  'water-purifier': '净水器' };
+  'water-purifier': '净水器', 'smart-speaker': '智能音箱',
+  'monitor-tv': '显示器/电视', 'robot-vacuum': '扫地机器人' };
 // Grade ids come from several scales; the chip palette is shared.
 const GRADE_PALETTE = { good: 'good', normal: 'good', fair: 'fair', caution: 'caution', poor: 'poor', alarm: 'poor' };
 
@@ -198,7 +209,8 @@ function renderControlTracks(panel, dev, caps) {
     const light = dev.type === 'light';
     const label = byId('brightness-row').firstElementChild;
     label.innerHTML = icon(light ? 'brightness' : dev.type);
-    label.append(light ? '亮度' : dev.type === 'fan' ? fanSpeedLabel(panel.dataset.cardKind) : '开度');
+    label.append(light ? '亮度' : dev.type === 'fan' ? fanSpeedLabel(panel.dataset.cardKind)
+      : dev.type === 'media_player' ? '音量' : dev.type === 'vacuum' ? '吸力' : '开度');
     byId('kelvin-row').firstElementChild.innerHTML = icon('temperature') + '色温';
     byId('kelvin-stops').hidden = !caps.kelvin;
     panel.querySelector('.card-quick').hidden = !light || !(caps.brightness || caps.kelvin);

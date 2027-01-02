@@ -16,6 +16,9 @@ const filterRole = n => ({ key: `filter${n}`, label: `滤芯 ${n}`, unit: '%', s
 const switchRole = (key, label, control = false) => ({ key, label, unit: '', raw: true,
   domains: Object.freeze(['switch']), ...(control && { control }) });
 const binaryRole = (key, label) => ({ key, label, unit: '', raw: true, domains: Object.freeze(['binary_sensor']) });
+const consumableRole = (key, label) => ({ key, label, unit: '%', slot: 'filter', domains: Object.freeze(['sensor']) });
+const buttonRole = (key, label) => ({ key, label, unit: '', raw: true, domains: Object.freeze(['button', 'input_button']) });
+const selectRole = (key, label) => ({ key, label, unit: '', raw: true, domains: Object.freeze(['select', 'input_select']) });
 
 export const METRIC_DEVICE_SPECS = Object.freeze({
   'electricity-meter': Object.freeze({
@@ -142,6 +145,59 @@ export const METRIC_DEVICE_SPECS = Object.freeze({
     compact: Object.freeze([]),
     slots: Object.freeze(['filter']),
     roles: Object.freeze([filterRole(1), filterRole(2), filterRole(3)]),
+  }),
+  // Robot vacuums keep their classic vacuum entity for start/pause and suction;
+  // consumable life (main brush, side brush, HEPA) attaches as separate roles.
+  'robot-vacuum': Object.freeze({
+    id: 'robot-vacuum',
+    modelId: 'robot-vacuum-white',
+    shortTitle: '扫地机',
+    cardTitle: '扫地机器人',
+    auxiliary: true,
+    bindingLabel: '耗材与附加绑定',
+    hint: '耗材寿命来自独立传感器（%）；启停与吸力仍由上方设备绑定中的扫地机（vacuum）实体控制。',
+    consumablesLabel: '耗材寿命',
+    primary: Object.freeze([]),
+    compact: Object.freeze([]),
+    slots: Object.freeze(['filter']),
+    roles: Object.freeze([
+      consumableRole('mainBrush', '主刷寿命'),
+      consumableRole('sideBrush', '边刷寿命'),
+      consumableRole('filter', '滤网寿命'),
+    ]),
+  }),
+  // Speakers bind media_player for power, volume and mute; the top halo reads
+  // an independent light-effect switch when bound, falling back to playback.
+  'smart-speaker': Object.freeze({
+    id: 'smart-speaker',
+    modelId: 'smart-speaker-white',
+    shortTitle: '智能音箱',
+    cardTitle: '智能音箱',
+    auxiliary: true,
+    bindingLabel: '附加绑定',
+    hint: '光效开关控制顶部幻彩灯环（未绑定时跟随播放状态），唤醒为单次按钮；电源、音量与静音由媒体播放器实体控制。',
+    primary: Object.freeze([]),
+    compact: Object.freeze([]),
+    roles: Object.freeze([
+      switchRole('lightEffect', '光效开关', true),
+      buttonRole('wake', '单次唤醒'),
+      readingRole('volume', '音量', '%'),
+    ]),
+  }),
+  'monitor-tv': Object.freeze({
+    id: 'monitor-tv',
+    modelId: 'monitor-tv-white',
+    shortTitle: '显示器/电视',
+    cardTitle: '显示器/电视',
+    auxiliary: true,
+    bindingLabel: '附加绑定',
+    hint: '输入源与氛围灯效为可选附加绑定；电源与音量由媒体播放器实体控制。',
+    primary: Object.freeze([]),
+    compact: Object.freeze([]),
+    roles: Object.freeze([
+      selectRole('inputSource', '输入源'),
+      switchRole('ambientLight', '氛围灯效', true),
+    ]),
   }),
 });
 

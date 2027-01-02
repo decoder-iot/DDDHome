@@ -78,10 +78,10 @@ export function syncMetricBindingsPanel(reset = false) {
   if (!spec) { builtSpecId = null; return; }
   if (builtSpecId !== spec.id) {
     list.replaceChildren(...spec.roles.map(role => roleRow(spec, role)));
-    legend.textContent = spec.auxiliary ? '滤芯绑定' : '计量绑定';
-    hint.textContent = spec.auxiliary
+    legend.textContent = spec.bindingLabel || (spec.auxiliary ? '滤芯绑定' : '计量绑定');
+    hint.textContent = spec.hint || (spec.auxiliary
       ? '为滤芯 1、2、3 分别选择独立的剩余寿命传感器（%）。电源与风量仍由上方设备绑定中的风扇（fan）实体控制。'
-      : '为每个指标选择一个 HA 传感器；主指标同时作为设备绑定显示。';
+      : '为每个指标选择一个 HA 传感器；主指标同时作为设备绑定显示。');
     builtSpecId = spec.id;
   }
   const bindings = metricBindingsOf(device);

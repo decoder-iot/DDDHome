@@ -6,6 +6,8 @@ import { climateCapabilities, climateCommand } from './capabilities/climate.js';
 import { coverCapabilities, coverCommand } from './capabilities/cover.js';
 import { fanCapabilities, fanCommand } from './capabilities/fan.js';
 import { lampCapabilities } from './capabilities/light.js';
+import { mediaPlayerCapabilities, mediaPlayerCommand } from './capabilities/media-player.js';
+import { vacuumCapabilities, vacuumCommand } from './capabilities/vacuum.js';
 
 export { snapFanPercentage } from './capabilities/fan.js';
 
@@ -15,6 +17,8 @@ const drivers = new Map([
   ['fan', { describe: fanCapabilities, command: fanCommand }],
   ['cover', { describe: coverCapabilities, command: coverCommand }],
   ['climate', { describe: climateCapabilities, command: climateCommand }],
+  ['media_player', { describe: mediaPlayerCapabilities, command: mediaPlayerCommand }],
+  ['vacuum', { describe: vacuumCapabilities, command: vacuumCommand }],
 ]);
 
 // A switch-backed light is still a light; a heater uses native commands only

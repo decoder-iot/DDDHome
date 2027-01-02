@@ -160,7 +160,8 @@ function syncControlUi(dev) {
   $('brightness').disabled = !enabled || !(caps.brightness || caps.position || caps.speed);
   $('brightness').step = caps.sliderStep || 1;
   $('kelvin').disabled = !enabled || !caps.kelvin;
-  $('brightness').setAttribute('aria-label', caps.position ? '开度' : caps.speed ? '转速' : '亮度');
+  $('brightness').setAttribute('aria-label', caps.position ? '开度' : caps.speed ? '转速'
+    : caps.mediaPlayer ? '音量' : caps.vacuum ? '吸力' : '亮度');
   const { minKelvin: min, maxKelvin: max } = caps;
   Object.assign($('kelvin'), { min, max, step: dev.entityId ? 1 : 50 });
   if (caps.kelvin) {
@@ -309,7 +310,8 @@ export function openPanel(id, { returnToCatalog = false, refreshOnly = false, re
   const bindingField = $("entity-select")?.closest(".field");
   if (bindingField) bindingField.hidden = !state.editMode || (!!metric && !metric.auxiliary);
   if ($("power-row")) $("power-row").style.display = isSensor || isBinary ? "none" : "";
-  if ($("brightness-row")) $("brightness-row").style.display = isLight ? "" : "none";
+  const showLevelRow = isLight || dev.type === 'media_player' || dev.type === 'vacuum';
+  if ($("brightness-row")) $("brightness-row").style.display = showLevelRow ? "" : "none";
   if ($("kelvin-row")) $("kelvin-row").style.display = isLight ? "" : "none";
   if ($("sensor-row")) {
     $("sensor-row").style.display = isSensor || isBinary ? "" : "none";
@@ -463,7 +465,9 @@ export function controlDevice(id, patch, { delay = 0, command = null, gesture = 
   const dev = state.devices.find(item => item.id === id);
   if (!dev || !canControl(dev)) return reject();
   const caps = deviceCapabilities(dev, ha.getState(dev.entityId));
-  if (caps.readOnly || (command && command !== 'hvacMode' && !caps[command])) return reject();
+  const extraCommand = dev.type === 'vacuum' && ['pause', 'stop', 'returnHome', 'locate'].includes(command)
+    || dev.type === 'media_player' && command === 'mute';
+  if (caps.readOnly || (command && command !== 'hvacMode' && !extraCommand && !caps[command])) return reject();
   if ('hvacMode' in patch && !caps.hvacModes.includes(patch.hvacMode)) return reject();
   if ('temperature' in patch && (!caps.temperature || !Number.isFinite(patch.temperature)
     || (dev.entityId && !extraService(dev, ha.getState(dev.entityId), 'temperature', patch.temperature)))) return reject();
@@ -764,6 +768,8 @@ export function initDevicesPanel() {
   const bindingField = $('entity-select').closest('.field');
   body.prepend(nameField, $('device-room').closest('.field'), bindingField, status);
   if (![...$('device-type').options].some(option => option.value === 'climate')) $('device-type').add(new Option('恒温器（空调 / 地暖）', 'climate'));
+  if (![...$('device-type').options].some(option => option.value === 'media_player')) $('device-type').add(new Option('媒体播放器 media_player（音箱 / 电视）', 'media_player'));
+  if (![...$('device-type').options].some(option => option.value === 'vacuum')) $('device-type').add(new Option('扫地机器人 vacuum', 'vacuum'));
   initDeviceInspector(advanced, device => openPanel(device.id));
   // Multi-metric devices configure per-role bindings instead of one entity.
   const metricFields = initMetricBindingsPanel({ ha });
