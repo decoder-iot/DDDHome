@@ -7,7 +7,7 @@ import { createGroupedCatalog } from '../ui/controls/catalog-groups.js';
 
 export const DEVICE_CATALOG_MIME = 'application/x-smart-home-device';
 export const DEVICE_CATALOG_TEXT_PREFIX = 'smart-home-device:';
-export const DEVICE_CATALOG_DOMAINS = Object.freeze(['light', 'sensor', 'binary_sensor', 'switch', 'cover', 'fan', 'climate', 'scene', 'camera']);
+export const DEVICE_CATALOG_DOMAINS = Object.freeze(['light', 'sensor', 'binary_sensor', 'switch', 'cover', 'fan', 'climate', 'media_player', 'vacuum', 'scene', 'camera']);
 export const LOCAL_DEVICE_TEMPLATES = Object.freeze(DEVICE_MODELS.map(model => ({ type: model.type, name: model.name, modelId: model.id })));
 let hooks = {}, catalog, selectedTemplate = null;
 const presses = new Map();
