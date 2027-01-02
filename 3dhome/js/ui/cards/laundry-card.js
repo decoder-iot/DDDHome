@@ -19,20 +19,41 @@ const drawing = `
   <rect x="36" y="66" width="72" height="3" fill="#9cabb8"/>`;
 
 const powerDomains = ['switch', 'input_boolean'];
+const paramDomains = ['select', 'lock'];
 
-// Read-only dual-drum view with optional direct power buttons for bound
-// switch/input_boolean entities. Parameter writing is handled in a later stage.
+function optionsOf(ha, id) {
+  const options = ha.getState(id)?.attributes?.options;
+  return Array.isArray(options) && options.every(o => typeof o === 'string') ? options : [];
+}
+
+function paramSpecs(view) {
+  return view.rows.filter(row => row.writable && row.entityId &&
+    paramDomains.includes(row.entityId.split('.')[0]));
+}
+
+// Dual-drum view with direct power buttons and select/lock parameter controls
+// for bound local-writable entities. All readings stay runtime-only.
 export function createLaundryCard(panel, ha, isCurrent) {
   const pending = new Set();
   let active;
 
-  function livePower(card, drum, id) {
+  function liveState(card, drum, key, id) {
     const { obj, floor } = card;
     if (active !== card || !id || !isCurrent(obj) || state.activeFloorId !== floor ||
         state.editMode || state.showAllFloors || state.suppressHaWrite || !ha.ready || ha.status !== 'connected' ||
-        laundryBindingsOf(obj.userData)[drum + '.power'] !== id) return null;
+        laundryBindingsOf(obj.userData)[drum + '.' + key] !== id) return null;
     const entity = ha.getState(id);
-    return entity?.entity_id === id && ['on', 'off'].includes(entity.state) ? entity.state : null;
+    return entity?.entity_id === id ? String(entity.state ?? '') : null;
+  }
+
+  function livePower(card, drum, id) {
+    const live = liveState(card, drum, 'power', id);
+    return live === 'on' || live === 'off' ? live : null;
+  }
+
+  function canWrite(card, entry) {
+    return !!entry.node.closest('#device-card-dialog[open]') && !panel.classList.contains('hidden') &&
+      liveState(card, entry.drum, entry.key.split('.')[1], entry.id) !== null;
   }
 
   function syncPower(card, drum) {
@@ -68,6 +89,63 @@ export function createLaundryCard(panel, ha, isCurrent) {
     }
   }
 
+  function syncParams(card) {
+    for (const entry of Object.values(card.params)) {
+      const { node, id } = entry;
+      const live = liveState(card, entry.drum, entry.key.split('.')[1], id);
+      const busy = pending.has(id);
+      if (entry.kind === 'select') {
+        const options = optionsOf(ha, id);
+        const usable = live !== null && options.includes(live);
+        entry.displayed = usable ? live : null;
+        node.disabled = !usable || busy;
+        node.setAttribute('aria-busy', String(busy));
+        if (usable && node.value !== live) node.value = live;
+      } else {
+        const usable = live === 'locked' || live === 'unlocked';
+        entry.displayed = usable ? live : null;
+        node.disabled = !usable || busy;
+        node.setAttribute('aria-busy', String(busy));
+        node.textContent = busy ? '正在发送…' : !usable ? '童锁不可用'
+          : live === 'locked' ? '解除童锁' : '锁定童锁';
+      }
+    }
+  }
+
+  async function setSelect(card, entry, option) {
+    const { id, node, displayed } = entry;
+    if (node.disabled || pending.has(id) || !canWrite(card, entry)) return;
+    if (typeof option !== 'string' || option === displayed || !optionsOf(ha, id).includes(option)) return;
+    pending.add(id);
+    syncParams(card);
+    try {
+      await Promise.resolve();
+      if (canWrite(card, entry)) await ha.callService('select', 'select_option', { option }, { entity_id: id });
+    } catch {
+      if (canWrite(card, entry)) toast('洗衣机参数操作失败，请重试', 'warn');
+    } finally {
+      pending.delete(id);
+      if (active === card) syncParams(card);
+    }
+  }
+
+  async function toggleLock(card, entry) {
+    const { id, node, displayed } = entry;
+    if (node.disabled || pending.has(id) || !canWrite(card, entry) ||
+        !['locked', 'unlocked'].includes(displayed)) return;
+    pending.add(id);
+    syncParams(card);
+    try {
+      await Promise.resolve();
+      if (canWrite(card, entry)) await ha.callService('lock', displayed === 'locked' ? 'unlock' : 'lock', {}, { entity_id: id });
+    } catch {
+      if (canWrite(card, entry)) toast('洗衣机童锁操作失败，请重试', 'warn');
+    } finally {
+      pending.delete(id);
+      if (active === card) syncParams(card);
+    }
+  }
+
   function clear() {
     if (!active) return;
     active.root.remove();
@@ -75,7 +153,7 @@ export function createLaundryCard(panel, ha, isCurrent) {
     panel.querySelector('.card-layout')?.removeAttribute('hidden');
   }
 
-  function mount(obj, view, powerIds) {
+  function mount(obj, view, powerIds, paramSignature) {
     clear();
     // The classic card moves the original cover/fan/climate inputs into its
     // layout lazily. Preserve their DOM and event handlers either way.
@@ -90,15 +168,15 @@ export function createLaundryCard(panel, ha, isCurrent) {
         <div class="laundry-summary"><strong></strong><span class="laundry-source muted"></span></div>
       </div>
       <div class="laundry-drums"></div>`;
-    const card = { root, obj, kind: view.spec.id, floor: state.activeFloorId, powerIds,
+    const card = { root, obj, kind: view.spec.id, floor: state.activeFloorId, powerIds, paramSignature,
       summary: root.querySelector('.laundry-summary strong'), source: root.querySelector('.laundry-source'),
-      drums: {}, powers: {} };
+      drums: {}, powers: {}, params: {} };
     const container = root.querySelector('.laundry-drums');
     for (const drum of DRUMS) {
       const section = document.createElement('div');
       section.className = 'laundry-drum';
       section.dataset.laundryDrum = drum;
-      section.innerHTML = `<div class="laundry-drum-head"><strong></strong><span class="laundry-drum-summary"></span><span class="laundry-drum-source muted"></span></div><div class="laundry-drum-rows"></div>`;
+      section.innerHTML = `<div class="laundry-drum-head"><strong></strong><span class="laundry-drum-summary"></span><span class="laundry-drum-source muted"></span></div><div class="laundry-drum-rows"></div><div class="laundry-drum-params"></div>`;
       section.querySelector('strong').textContent = DRUM_LABELS[drum];
       const head = section.querySelector('.laundry-drum-head');
       const id = powerIds[drum];
@@ -109,6 +187,37 @@ export function createLaundryCard(panel, ha, isCurrent) {
         button.addEventListener('click', () => togglePower(card, drum));
         head.append(button);
         card.powers[drum] = { button, id, displayed: null };
+      }
+      const params = section.querySelector('.laundry-drum-params');
+      for (const row of paramSpecs(view).filter(item => item.drum === drum)) {
+        const entityId = row.entityId, kind = entityId.split('.')[0];
+        const options = kind === 'select' ? optionsOf(ha, entityId) : null;
+        if (kind === 'select' && !options.length) continue;
+        const wrap = document.createElement('div');
+        wrap.className = 'laundry-param';
+        const label = document.createElement('label');
+        label.textContent = row.fullLabel;
+        let node;
+        if (kind === 'select') {
+          node = document.createElement('select');
+          node.id = 'laundry-param-' + drum + '-' + row.shortKey;
+          for (const option of options) {
+            const item = document.createElement('option');
+            item.value = option;
+            item.textContent = option;
+            node.append(item);
+          }
+          node.addEventListener('change', () => setSelect(card, card.params[row.key], node.value));
+        } else {
+          node = document.createElement('button');
+          node.type = 'button';
+          node.id = 'laundry-lock-' + drum;
+          node.addEventListener('click', () => toggleLock(card, card.params[row.key]));
+        }
+        node.dataset.laundryParam = row.key;
+        wrap.append(label, node);
+        params.append(wrap);
+        card.params[row.key] = { kind, node, drum, key: row.key, id: entityId, displayed: null };
       }
       const list = section.querySelector('.laundry-drum-rows');
       const rows = view.drums[drum].rows.map(row => {
@@ -135,8 +244,11 @@ export function createLaundryCard(panel, ha, isCurrent) {
       const id = bindings[drum + '.power'];
       return [drum, id && powerDomains.includes(id.split('.')[0]) ? id : null];
     }));
+    const paramSignature = JSON.stringify(paramSpecs(view)
+      .map(row => [row.key, row.entityId, optionsOf(ha, row.entityId)]));
     if (active?.obj !== obj || active.kind !== view.spec.id ||
-        JSON.stringify(active.powerIds) !== JSON.stringify(powerIds)) mount(obj, view, powerIds);
+        JSON.stringify(active.powerIds) !== JSON.stringify(powerIds) ||
+        active.paramSignature !== paramSignature) mount(obj, view, powerIds, paramSignature);
     Object.assign(panel.dataset, {
       cardKind: 'laundry', cardType: 'laundry', cardId: obj.userData.id,
       cardEntity: Object.values(powerIds).filter(Boolean).join(','),
@@ -159,6 +271,7 @@ export function createLaundryCard(panel, ha, isCurrent) {
       });
       if (active.powers[drum]) syncPower(active, drum);
     }
+    syncParams(active);
   }
 
   return { render, clear };

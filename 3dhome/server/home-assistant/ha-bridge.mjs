@@ -23,14 +23,37 @@ const services = {
     set_humidity: ['humidity'], set_fan_mode: ['fan_mode'], set_preset_mode: ['preset_mode'],
     set_swing_mode: ['swing_mode'], set_swing_horizontal_mode: ['swing_horizontal_mode'],
   },
+  select: { select_option: ['option'] },
+  lock: { lock: [], unlock: [] },
 };
 
 const validValue = v => Number.isFinite(v) || typeof v === 'boolean' ||
   (typeof v === 'string' && v.length <= 256) || (Array.isArray(v) && v.length <= 5 && v.every(Number.isFinite));
 
+function selectOptionsOf(state) {
+  const options = state?.attributes?.options;
+  return typeof state?.entity_id === 'string' && /^select\.[a-z0-9_]+$/.test(state.entity_id) &&
+    Array.isArray(options) && options.length > 0 && options.every(o => typeof o === 'string') ? options : null;
+}
+
+function captureSelectOptions(message, selectOptions) {
+  if (message?.type === 'result' && message.success && Array.isArray(message.result)) {
+    for (const state of message.result) {
+      const options = selectOptionsOf(state);
+      if (options) selectOptions.set(state.entity_id, options);
+    }
+  } else if (message?.type === 'event' && message.event?.event_type === 'state_changed') {
+    const state = message.event.data?.new_state;
+    if (typeof state?.entity_id !== 'string' || !state.entity_id.startsWith('select.')) return;
+    const options = selectOptionsOf(state);
+    if (options) selectOptions.set(state.entity_id, options);
+    else selectOptions.delete(state.entity_id);
+  }
+}
+
 // Construct a fresh message instead of passing arbitrary requests, targets or
 // service_data to Core using the add-on's privileges.
-function command(msg) {
+function command(msg, selectOptions = new Map()) {
   const { id, type, domain, service, service_data: data, target } = msg;
   if (type === 'get_states') return { id, type };
   if (type === 'subscribe_events' && msg.event_type === 'state_changed') return { id, type, event_type: 'state_changed' };
@@ -49,12 +72,19 @@ function command(msg) {
       Object.keys(target).length !== 1 || !data || typeof data !== 'object' || Array.isArray(data)) return null;
   const allowed = services[domain][service];
   if (domain === 'water_heater' && service === 'set_temperature' && !Number.isFinite(data.temperature)) return null;
+  if (domain === 'select' && service === 'select_option') {
+    const options = selectOptions.get(entity);
+    if (Object.keys(data).length !== 1 || typeof data.option !== 'string' || !Array.isArray(options) ||
+        !options.includes(data.option)) return null;
+  }
+  if (domain === 'lock' && Object.keys(data).length !== 0) return null;
   if (!Object.entries(data).every(([key, value]) => allowed.includes(key) && validValue(value))) return null;
   return { id, type, domain, service, service_data: data, target: { entity_id: entity } };
 }
 
 function bridge(client, token, connect) {
   let core, phase = 'challenge', subscribed = false, lastId = 0;
+  const selectOptions = new Map(), stateQueries = new Set();
   const timeout = setTimeout(stop, 15000);
   function stop() {
     clearTimeout(timeout);
@@ -96,6 +126,11 @@ function bridge(client, token, connect) {
     }
     if (phase !== 'ready') return denied();
     if (msg?.type !== 'result' && !(msg?.type === 'event' && msg.event?.event_type === 'state_changed')) return stop();
+    if (msg.type === 'result' && stateQueries.delete(msg.id)) {
+      if (msg.success) captureSelectOptions(msg, selectOptions);
+    } else if (msg.type === 'event') {
+      captureSelectOptions(msg, selectOptions);
+    }
     if (Number.isSafeInteger(msg.id) && msg.id > 1) send(client, { ...msg, id: msg.id - 1 });
   });
   client.on('message', (data, binary) => {
@@ -104,11 +139,12 @@ function bridge(client, token, connect) {
     try { msg = JSON.parse(data); } catch { return stop(); }
     if (!Number.isSafeInteger(msg?.id) || msg.id <= lastId || !Number.isSafeInteger(msg.id + 1)) return stop();
     lastId = msg.id;
-    const request = command(msg);
+    const request = command(msg, selectOptions);
     if (!request || (subscribed && request.type === 'subscribe_events')) {
       return send(client, { type: 'result', id: msg.id, success: false,
         error: { code: 'unauthorized', message: '插件不支持此操作' } });
     }
+    if (request.type === 'get_states') stateQueries.add(msg.id + 1);
     if (request.type === 'subscribe_events') subscribed = true;
     send(core, { ...request, id: msg.id + 1 });
   });

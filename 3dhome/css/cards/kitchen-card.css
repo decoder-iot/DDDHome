@@ -115,6 +115,33 @@
 }
 #device-card-dialog .laundry-drum-head button:disabled { cursor: not-allowed; }
 #device-card-dialog .laundry-card .card-meter-row { padding: 8px 10px; }
+#device-card-dialog .laundry-drum-params {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 10px 2px;
+  border-top: 1px solid var(--hairline);
+}
+#device-card-dialog .laundry-param {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+#device-card-dialog .laundry-param select,
+#device-card-dialog .laundry-param button {
+  min-height: 30px;
+  max-width: 180px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: var(--button);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+#device-card-dialog .laundry-param select:disabled,
+#device-card-dialog .laundry-param button:disabled { cursor: not-allowed; opacity: .55; }
 #device-card-dialog .laundry-card [data-laundry-reading$=".errorCode"].warn,
 #device-card-dialog .laundry-card [data-laundry-reading$=".door"].warn,
 #device-card-dialog .laundry-card:has([data-laundry-reading$=".errorCode"].warn) .laundry-summary { color: #ffb78e; }

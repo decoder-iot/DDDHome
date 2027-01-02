@@ -6,12 +6,17 @@ import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
 
 const upperPower = 'switch.wash_dc_power';
 const lowerPower = 'switch.wash_db_power';
+const upperProgram = 'select.wash_dc_program';
+const lowerChildLock = 'lock.wash_db_child_lock';
 const commonBindings = {
   'upper.power': upperPower,
   'upper.status': 'sensor.wash_dc_status',
   'upper.progress': 'sensor.aclan_dc_progress',
+  'upper.program': upperProgram,
+  'upper.temperature': 'select.wash_dc_temperature',
   'lower.power': lowerPower,
   'lower.program': 'select.wash_db_program',
+  'lower.childLock': lowerChildLock,
   'lower.door': 'binary_sensor.cloud_db_door',
   'lower.errorCode': 'sensor.cloud_db_error',
 };
@@ -19,8 +24,11 @@ const fixtures = [
   [upperPower, 'off', '上筒电源'],
   ['sensor.wash_dc_status', 'washing', '上筒状态'],
   ['sensor.aclan_dc_progress', '45', '上筒进度', '%'],
+  [upperProgram, 'cotton', '上筒程序', undefined, { options: ['cotton', 'quick', 'eco'] }],
+  ['select.wash_dc_temperature', '40', '上筒温度', undefined, { options: ['30', '40', '60'] }],
   [lowerPower, 'on', '下筒电源'],
-  ['select.wash_db_program', 'cotton', '下筒程序'],
+  ['select.wash_db_program', 'cotton', '下筒程序', undefined, { options: ['cotton', 'quick'] }],
+  [lowerChildLock, 'unlocked', '下筒童锁'],
   ['binary_sensor.cloud_db_door', 'closed', '下筒筒门'],
   ['sensor.cloud_db_error', '0', '下筒故障'],
   ['switch.plug', 'off', '插座'],
@@ -77,18 +85,23 @@ async function boot(page) {
     const { entities } = await import('/js/renderer/scene/scene.js');
     const { selectEntity } = await import('/js/editor/editor.js');
     const floors = await import('/js/features/floors/floors.js');
-    for (const [entity_id, value, friendly_name, unit_of_measurement] of fixtures) {
-      ha.states.set(entity_id, { entity_id, state: value, attributes: { friendly_name, unit_of_measurement } });
+    for (const [entity_id, value, friendly_name, unit_of_measurement, extra] of fixtures) {
+      ha.states.set(entity_id, { entity_id, state: value,
+        attributes: { friendly_name, unit_of_measurement, ...(extra || {}) } });
     }
-    const emit = (id, value) => {
-      const old = ha.states.get(id), next = { ...old, state: value };
+    const emit = (id, value, attributes) => {
+      const old = ha.states.get(id);
+      const next = { ...old, state: value,
+        ...(attributes ? { attributes: { ...old?.attributes, ...attributes } } : {}) };
       ha.states.set(id, next);
       for (const fn of ha.listeners) fn(id, next, old, {});
     };
-    window.qa = { ha, state, floors, entities, emit, calls: [], select: id => selectEntity(entities.get(id)) };
+    window.qa = { ha, state, floors, entities, emit, calls: [], services: [],
+      select: id => selectEntity(entities.get(id)) };
     ha.send = async message => {
       if (message.type !== 'call_service') return [];
       qa.calls.push([message.domain, message.service, message.target.entity_id]);
+      qa.services.push([message.domain, message.service, message.service_data, message.target.entity_id]);
       return [];
     };
     ha.ready = true;
@@ -184,5 +197,53 @@ test('记录级开启后仅绑定电源参与房间批控', async t => {
   assert.match(await roomPower(page, false), /关闭 2 台/);
   assert.deepEqual(await page.evaluate(() => qa.calls.splice(0)),
     [['switch', 'turn_off', lowerPower], ['switch', 'turn_off', 'switch.plug']].sort());
+  assert.deepEqual(errors, []);
+});
+
+test('双筒参数控件按可写选项与童锁状态发送 select/lock 指令', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const context = await newSQLiteContext(browser, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  t.after(() => context.close());
+  seedSQLite(context, floorData(commonBindings, false));
+  const page = await context.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(10000);
+  await boot(page);
+  const panel = await openLaundryCard(page);
+  const program = panel.locator('#laundry-param-upper-program');
+  assert.deepEqual(await program.locator('option').allTextContents(), ['cotton', 'quick', 'eco']);
+  assert.equal(await program.inputValue(), 'cotton');
+  assert.equal(await panel.locator('#laundry-param-lower-program').inputValue(), 'cotton');
+  assert.equal(await panel.locator('#laundry-param-upper-temperature').inputValue(), '40');
+  assert.equal(await panel.locator('#laundry-param-lower-childLock').count(), 0);
+  await program.selectOption('quick');
+  await page.waitForFunction(() => qa.services.length === 1);
+  assert.deepEqual(await page.evaluate(() => qa.services.splice(0)),
+    [['select', 'select_option', { option: 'quick' }, upperProgram]]);
+  await page.waitForFunction(() => document.getElementById('laundry-param-upper-program')?.value === 'cotton');
+  // 选项由 HA 实时更新后卡片重建，旧选项不再可选。
+  await page.evaluate(() => qa.emit('select.wash_dc_program', 'eco', { options: ['eco', 'spin'] }));
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('#laundry-param-upper-program option')].map(o => o.value).join(',') === 'eco,spin');
+  assert.equal(await program.inputValue(), 'eco');
+  await program.selectOption('spin');
+  await page.waitForFunction(() => qa.services.length === 1);
+  assert.deepEqual(await page.evaluate(() => qa.services.splice(0)),
+    [['select', 'select_option', { option: 'spin' }, upperProgram]]);
+  const lock = panel.locator('#laundry-lock-lower');
+  assert.equal(await lock.innerText(), '锁定童锁');
+  await lock.click();
+  await page.waitForFunction(() => qa.services.length === 1);
+  assert.deepEqual(await page.evaluate(() => qa.services.splice(0)),
+    [['lock', 'lock', {}, lowerChildLock]]);
+  await page.evaluate(() => qa.emit('lock.wash_db_child_lock', 'locked'));
+  await page.waitForFunction(() => document.getElementById('laundry-lock-lower')?.textContent === '解除童锁');
+  await lock.click();
+  await page.waitForFunction(() => qa.services.length === 1);
+  assert.deepEqual(await page.evaluate(() => qa.services.splice(0)),
+    [['lock', 'unlock', {}, lowerChildLock]]);
+  assert.equal(await panel.locator('#laundry-param-upper-progress').count(), 0, '只读角色不生成写入控件');
+  assert.equal(await panel.locator('#laundry-param-lower-door').count(), 0);
   assert.deepEqual(errors, []);
 });
