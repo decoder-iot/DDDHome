@@ -3,6 +3,7 @@ import { lights } from '../../devices/lighting/definition.js';
 import { sensors, environmentSensors } from '../../devices/sensors/definition.js';
 import { ceilingAppliances, appliances } from '../../devices/appliances/definition.js';
 import { waterHeaters } from '../../devices/appliances/water-heater/definition.js';
+import { mediaAppliances } from '../../devices/appliances/media/definition.js';
 
 // Compile the model-level source contract. Definitions written before the
 // preset existed (lightShape / lightY) still resolve through the same legacy
@@ -68,7 +69,7 @@ export function createRegistry(definitions) {
 
 // Keep the existing picker order. Aliases never appear as extra catalog entries.
 const registry = createRegistry([
-  ...lights, ...sensors, ...ceilingAppliances, ...waterHeaters, ...appliances, ...environmentSensors,
+  ...lights, ...sensors, ...ceilingAppliances, ...waterHeaters, ...appliances, ...mediaAppliances, ...environmentSensors,
 ]);
 export const DEVICE_MODELS = registry.models;
 export const DEVICE_MODEL_Y_BOUNDS = registry.bounds;

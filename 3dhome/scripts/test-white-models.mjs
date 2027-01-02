@@ -113,13 +113,16 @@ const appliances = {
   'gas-water-heater': { type: 'switch', mount: 'wall', height: 1.6 },
   'electric-water-heater': { type: 'switch', mount: 'wall', height: 1.9 },
   'horizontal-water-heater': { type: 'switch', mount: 'wall', height: 1.9 },
+  'monitor-tv': { type: 'media_player', mount: 'floor', height: .75 },
+  'smart-speaker': { type: 'media_player', mount: 'floor', height: .75 },
+  'robot-vacuum': { type: 'vacuum', mount: 'floor', height: 0 },
 };
 // Multi-metric wall sensors share the temperature sensor's installation.
 const metricModels = { 'electricity-meter': 1.5, 'gas-meter': 1.5, 'air-quality-monitor': 1.5,
   'gas-safety-sensor': 1.5, 'climate-sensor': 1.5 };
 
 test('white devices match real mount bounds and have isolated light emitters', () => {
-  assert.equal(DEVICE_MODELS.length, 25);
+  assert.equal(DEVICE_MODELS.length, 28);
   assert.equal(deviceModel('horizontal-water-heater').groupName, '横式电热水器');
   assert.equal(deviceModel('loop-light-strip-white').groupName, '矩形/圆形灯带');
   // Stage 6 removed the pure-light presets: every model now has a white shell.
@@ -209,7 +212,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       const original = await snapshot(), expected = [];
       assert.deepEqual(original.map(item => item.model), ['sofa', 'sofaOak']);
       const capture = await page.evaluateHandle(async () => (await import('/js/features/floors/floors.js')).captureCurrentFloorData);
-      for (const [workspace, count] of Object.entries({ furnish: 16, appliances: 19, lighting: 6, sensors: 10 })) {
+      for (const [workspace, count] of Object.entries({ furnish: 16, appliances: 22, lighting: 6, sensors: 10 })) {
         const available = models.filter(m => m.workspace === workspace);
         const choices = available.filter(m => !hasTouch || sample.includes(m.id));
         // The appliance catalog contains both furniture and device-model rows.

@@ -126,9 +126,10 @@ export function deviceBindingDomains(device) {
   if (model?.domains && model.type === device.type) return model.domains;
   if (device.type === 'light') return ['light', 'switch'];
   if (['sensor', 'binary_sensor'].includes(device.type)) return ['sensor', 'binary_sensor'];
-  return ({ switch: ['switch', 'input_boolean'], cover: ['cover'], fan: ['fan'], climate: ['climate'], scene: ['scene', 'script'], camera: ['camera'] })[device.type] || [];
+  return ({ switch: ['switch', 'input_boolean'], cover: ['cover'], fan: ['fan'], climate: ['climate'],
+    media_player: ['media_player'], vacuum: ['vacuum'], scene: ['scene', 'script'], camera: ['camera'] })[device.type] || [];
 }
-export const DEVICE_TYPE_NAMES = { light: '灯光', sensor: '传感器', binary_sensor: '二元传感器', switch: '开关', cover: '窗帘', fan: '风扇', climate: '恒温器', scene: '场景', camera: '摄像头' };
+export const DEVICE_TYPE_NAMES = { light: '灯光', sensor: '传感器', binary_sensor: '二元传感器', switch: '开关', cover: '窗帘', fan: '风扇', climate: '恒温器', media_player: '影音设备', vacuum: '扫地机器人', scene: '场景', camera: '摄像头' };
 export const HVAC_MODE_NAMES = { off: '关闭', cool: '制冷', heat: '制热', auto: '自动', dry: '除湿', fan_only: '送风', heat_cool: '自动冷热' };
 export function isFloorHeater(device, modes, friendlyName) {
   const name = [device.name, device.entityId, friendlyName].join(' ');
@@ -144,7 +145,7 @@ export function climateActivity(mode, action) {
   if (!action) return mode;
   return activeHvacActions.get(action) || null;
 }
-export const DEVICE_TYPE_ICONS = { light: '☀', sensor: '°', binary_sensor: '◉', switch: '⏻', cover: '▥', fan: '✣', climate: '❄', scene: '▷', camera: '⦿' };
+export const DEVICE_TYPE_ICONS = { light: '☀', sensor: '°', binary_sensor: '◉', switch: '⏻', cover: '▥', fan: '✣', climate: '❄', media_player: '♪', vacuum: '◍', scene: '▷', camera: '⦿' };
 
 /** Optional v5 presentation fields are validated without changing the wire format. */
 export function validateDevicePresentation(item) {
