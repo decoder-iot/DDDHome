@@ -62,7 +62,7 @@ export function lightOriginY(dev, preset = lightPreset(dev.modelId)) {
 
 const positive = value => Number.isFinite(value) && value > 0;
 
-function sizeOf(shape, dev) {
+function sizeOf(shape, dev, preset) {
   const override = dev.light?.size;
   const sx = Math.abs(dev.scale?.x || 1), sz = Math.abs(dev.scale?.z || 1);
   if (shape === 'line') return { length: positive(override?.length) ? override.length : sx };
@@ -70,7 +70,12 @@ function sizeOf(shape, dev) {
     w: positive(override?.w) ? override.w : sx,
     d: positive(override?.d) ? override.d : sz,
   };
-  if (shape === 'ring') return { r: positive(override?.r) ? override.r : Math.max(sx, sz) / 2 };
+  if (shape === 'ring') {
+    // A preset may declare its emitting disc radius (downlight: 4.5 cm);
+    // loop bands without one keep their half-span as the ring radius.
+    const base = positive(preset?.size?.r) ? preset.size.r : Math.max(sx, sz) / 2;
+    return { r: positive(override?.r) ? override.r : base * Math.max(sx, sz) };
+  }
   return null;
 }
 
@@ -134,7 +139,7 @@ export function lightProfile(dev) {
   const preset = lightPreset(dev.modelId);
   const requested = dev.light?.shape;
   const shape = LIGHT_SHAPES.includes(requested) ? requested : preset?.shape ?? 'point';
-  const size = sizeOf(shape, dev);
+  const size = sizeOf(shape, dev, preset);
   const yaw = yawOf(dev);
   const basis = lightBasis(dev);
   return Object.freeze({

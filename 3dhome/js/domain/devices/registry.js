@@ -27,14 +27,17 @@ function compileLight(spec, bounds) {
   const shape = preset.shape ?? spec.lightShape ?? 'point';
   const power = preset.power ?? 1;
   const beam = preset.beam ? Object.freeze({ ...preset.beam }) : null;
+  const size = preset.size ? Object.freeze({ ...preset.size }) : null;
   // Emitting-face normal in fixture-local coordinates (default straight down).
   const face = compileFace(preset.face);
   if (spec.mesh === false) {
     return Object.freeze({ form: preset.form ?? 'none', shape,
-      origin: Object.freeze({ offset: preset.origin?.offset ?? 0 }), face, power, beam });
+      origin: Object.freeze({ offset: preset.origin?.offset ?? 0 }), face, power, beam,
+      ...(size && { size }) });
   }
   const drop = preset.origin?.drop ?? (spec.lightY != null ? -spec.lightY : .025 - (spec.mount === 'ceiling' ? min : max));
-  return Object.freeze({ form: preset.form ?? 'none', shape, origin: Object.freeze({ drop }), face, power, beam });
+  return Object.freeze({ form: preset.form ?? 'none', shape, origin: Object.freeze({ drop }), face, power, beam,
+    ...(size && { size }) });
 }
 
 export function createRegistry(definitions) {
