@@ -9,7 +9,7 @@ export const DEVICE_LAYERS = Object.freeze([
   { id: 'devices', name: '设备' },
 ]);
 const layerIds = new Set(DEVICE_LAYERS.map(layer => layer.id));
-const editableFields = ['id', 'type', 'name', 'nameLocked', 'room', 'roomAuto', 'zoneId', 'x', 'y', 'z', 'entityId', 'layerId', 'collectionId', 'modelId', 'rotY', 'scale', 'label', 'metricBindings', 'sensorIcon'];
+const editableFields = ['id', 'type', 'name', 'nameLocked', 'room', 'roomAuto', 'zoneId', 'x', 'y', 'z', 'entityId', 'layerId', 'collectionId', 'modelId', 'modelHidden', 'light', 'rotY', 'scale', 'label', 'metricBindings', 'sensorIcon'];
 const runtimeDevices = new WeakMap();
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const coordinate = value => Number.isFinite(Number(value)) ? Number(value) : 0;

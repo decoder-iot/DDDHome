@@ -6,7 +6,7 @@ import { sendDeviceCommand } from '../js/integrations/home-assistant/device-comm
 
 test('light output does not require a mesh or a light.* binding', () => {
   const plain = { type: 'light', modelId: null, entityId: 'switch.wall', x: 2, y: 2, z: 3, on: true, brightness: 100 };
-  assert.deepEqual(lightSource(plain), { shape: 'point', x: 2, y: 2.35, z: 3, yaw: 0, length: 0, level: 1 });
+  assert.deepEqual(lightSource(plain), { shape: 'point', x: 2, y: 2, z: 3, yaw: 0, length: 0, level: 1 });
   const line = { ...plain, modelId: 'light-strip-white', scale: { x: 4, y: 1, z: 1 }, rotY: .7 };
   assert.equal(lightSource(line).length, 4);
   assert.equal(lightSource(line).yaw, .7);

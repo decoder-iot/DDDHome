@@ -4,6 +4,26 @@ import { sensors, environmentSensors } from '../../devices/sensors/definition.js
 import { ceilingAppliances, appliances } from '../../devices/appliances/definition.js';
 import { waterHeaters } from '../../devices/appliances/water-heater/definition.js';
 
+// Compile the model-level source contract. Definitions written before the
+// preset existed (lightShape / lightY) still resolve through the same legacy
+// fallback so external layouts keep the exact same drop. Mesh-less presets
+// (pure-light sources) emit straight from the placement height plus an
+// optional offset instead of hanging a drop below a white shell.
+function compileLight(spec, bounds) {
+  if (spec.type !== 'light') return null;
+  const [min, max] = bounds;
+  const preset = spec.light ?? {};
+  const shape = preset.shape ?? spec.lightShape ?? 'point';
+  const power = preset.power ?? 1;
+  const beam = preset.beam ? Object.freeze({ ...preset.beam }) : null;
+  if (spec.mesh === false) {
+    return Object.freeze({ form: preset.form ?? 'none', shape,
+      origin: Object.freeze({ offset: preset.origin?.offset ?? 0 }), power, beam });
+  }
+  const drop = preset.origin?.drop ?? (spec.lightY != null ? -spec.lightY : .025 - (spec.mount === 'ceiling' ? min : max));
+  return Object.freeze({ form: preset.form ?? 'none', shape, origin: Object.freeze({ drop }), power, beam });
+}
+
 export function createRegistry(definitions) {
   const byId = new Map();
   const models = definitions.map(({ id: groupId, modelId, name: groupName, aliases = [], bounds, domains, ...spec }) => {
@@ -11,14 +31,16 @@ export function createRegistry(definitions) {
     if (!groupId || !groupName || !spec.type || !spec.category || !spec.detail ||
         bounds?.length !== 2 || !bounds.every(Number.isFinite) || bounds[1] <= bounds[0])
       throw new Error('Invalid device definition: ' + id);
-    const model = { ...spec, id, groupId, groupName, name: '基础白模' + groupName, variant: '基础白模',
+    const light = compileLight(spec, bounds);
+    // Pure-light presets declare `mesh: false`; the others are white fixtures.
+    const mesh = spec.mesh !== false;
+    const model = { ...spec, id, groupId, groupName, name: mesh ? '基础白模' + groupName : groupName,
+      variant: mesh ? '基础白模' : '纯光效',
       cardTitle: spec.useModelTitle ? groupName : undefined,
-      bounds: Object.freeze([...bounds]), domains: domains && Object.freeze([...domains]) };
-    if (model.type === 'light') {
-      const [min, max] = bounds;
-      model.lightDrop = spec.lightY != null ? -spec.lightY : .025 - (spec.mount === 'ceiling' ? min : max);
-    }
-    for (const key of [id, groupId, ...aliases]) {
+      mesh,
+      bounds: Object.freeze([...bounds]), domains: domains && Object.freeze([...domains]),
+      ...(light && { light, lightDrop: light.origin.drop, lightShape: light.shape }) };
+    for (const key of new Set([id, groupId, ...aliases])) {
       if (!key || byId.has(key)) throw new Error('Missing or duplicate device ID: ' + key);
       byId.set(key, model);
     }

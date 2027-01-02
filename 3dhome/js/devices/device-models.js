@@ -3,7 +3,7 @@ import { deviceState } from '../core/state/device-records.js';
 import { floorState } from '../core/state/floor-state.js';
 import { layoutState } from '../core/state/layout-state.js';
 import { entities, furnitureGroup, requestRender } from '../renderer/scene/scene.js';
-import { deviceModel, deviceScaleYLimit } from '../domain/devices/device-presentation.js';
+import { deviceModel, deviceScaleYLimit, modelDisplay } from '../domain/devices/device-presentation.js';
 import { deviceArea, followsPosition } from '../domain/areas/areas.js';
 import { renderedLightRgb } from '../domain/devices/light-color.js';
 import { cachedModel } from '../renderer/geometry/model-parts.js';
@@ -69,6 +69,9 @@ export function syncDeviceModels() {
       changed = true;
     }
     updateDeviceModel(root, device);
+    // Visibility is a fixture property only; light samples never read it.
+    const shows = modelDisplay(device).showsMesh;
+    if (root.visible !== shows) { root.visible = shows; changed = true; }
   }
   for (const [id, root] of models) if (!keep.has(id)) {
     if (entities.get(id) === root) entities.delete(id);
@@ -104,8 +107,12 @@ export function deviceLabelAnchor(device) {
   let anchor = anchors.get(root);
   root.updateWorldMatrix(true, false);
   if (!anchor || !anchor.matrix.equals(root.matrixWorld)) {
-    box.setFromObject(root); box.getCenter(point); point.y = box.max.y;
-    anchor = { matrix: root.matrixWorld.clone(), x: point.x, y: point.y, z: point.z }; anchors.set(root, anchor);
+    box.setFromObject(root);
+    // Pure-light presets carry an empty group; anchor on the placement point.
+    if (box.isEmpty()) anchor = { matrix: root.matrixWorld.clone(), x: device.x, y: device.y ?? 1.2, z: device.z };
+    else { box.getCenter(point); point.y = box.max.y;
+      anchor = { matrix: root.matrixWorld.clone(), x: point.x, y: point.y, z: point.z }; }
+    anchors.set(root, anchor);
   }
   return { x: anchor.x, y: anchor.y, z: anchor.z };
 }

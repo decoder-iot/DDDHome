@@ -5,7 +5,8 @@ import { models as appliances } from './appliances/models.js';
 import { models as heaters } from './appliances/water-heater/models.js';
 
 const builders = { ...lights, ...sensors, ...appliances, ...heaters };
-export const whiteDevices = new Map(DEVICE_MODELS.map(({ id, groupId }) => {
+// Pure-light presets declare `mesh: false` and ship no geometry at all.
+export const whiteDevices = new Map(DEVICE_MODELS.filter(({ mesh }) => mesh !== false).map(({ id, groupId }) => {
   const build = builders[groupId];
   if (typeof build !== 'function') throw new Error('Missing model geometry: ' + id);
   return [id, build];

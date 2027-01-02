@@ -5,7 +5,7 @@ import { wrap, entities } from '../../renderer/scene/scene.js';
 import { currentDeviceRecords } from '../../devices/device-runtime.js';
 import { canEditKind, canvasLayerVisible, compactCanvas } from '../canvas-layers.js';
 import { deviceGlyph } from '../../ui/controls/device-glyphs.js';
-import { labelSettings } from '../../domain/devices/device-presentation.js';
+import { hasFixtureMesh, labelSettings } from '../../domain/devices/device-presentation.js';
 import { beginLabelDrag } from '../transform/device-drag.js';
 import { forwardSelectionPress } from '../selection/selection-frame.js';
 import { startCollectionSelection } from '../collections/device-collection-create.js';
@@ -65,7 +65,10 @@ export function projectDevicePlaceholders(navigating, obstacles, glide) {
   const plan = isPlanDeviceLayout();
   const records = currentDeviceRecords().filter(isEditorOverlayVisible).filter(record => {
     if (record.kind !== 'device') return record.modelHidden;
-    if (record.modelId) return false;
+    // A hidden fixture keeps its model (bounds, height limits) and gets the
+    // same clickable placeholder as a mesh-less light. Pure-light presets have
+    // a modelId but no mesh, so they are placeholders in every mode.
+    if (record.modelId) return !!record.modelHidden || !hasFixtureMesh(record.modelId);
     if (plan || compactCanvas() || record.type !== 'light') return true;
     // Only an explicitly hidden label needs a fallback. Collapsing a
     // collection must not put its bulbs back on the floor.
@@ -124,7 +127,10 @@ export function projectDevicePlaceholders(navigating, obstacles, glide) {
       host.append(button); markers.set(record.id, marker);
     }
     const { button } = marker;
-    const dot = !plan && record.kind === 'device' && record.type === 'light';
+    const hiddenFixture = !!record.modelId && !!record.modelHidden;
+    // A hidden fixture uses the full marker (not the small mesh-less dot) so a
+    // lamp that still emits light stays discoverable while editing.
+    const dot = !plan && record.kind === 'device' && record.type === 'light' && !hiddenFixture;
     button.classList.toggle('light-dot', dot);
     const geometry = deviceOverlayGeometry(record, viewport);
     if (button.hidden !== !geometry) button.hidden = !geometry;
@@ -164,7 +170,8 @@ export function projectDevicePlaceholders(navigating, obstacles, glide) {
       && record.label?.visible !== false && record.label?.showName !== false
       ? info?.name || record.name : '';
     if (marker.caption.textContent !== memberName) marker.caption.textContent = memberName;
-    const title = `${info?.name || record.name} · 无模型 · 安装高度 ${Number(record.y).toFixed(2)}m`;
+    const kindNote = record.modelHidden ? '模型已隐藏' : !record.modelId ? '无模型' : '仅光效';
+    const title = `${info?.name || record.name} · ${kindNote} · 安装高度 ${Number(record.y).toFixed(2)}m`;
     if (button.title !== title) {
       button.title = title;
       button.setAttribute('aria-label', title);

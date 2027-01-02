@@ -5,11 +5,13 @@ import { whiteDevices } from '../js/devices/registry.js';
 import { deviceViews } from '../js/devices/views.js';
 
 test('each canonical device has one geometry and thumbnail, each old ID resolves to its group', () => {
-  assert.equal(whiteDevices.size, DEVICE_MODELS.length);
+  const fixtures = DEVICE_MODELS.filter(m => m.mesh !== false);
+  assert.equal(whiteDevices.size, fixtures.length);
   assert.deepEqual(new Set(Object.keys(deviceViews)), new Set(DEVICE_MODELS.map(m => m.groupId)));
   for (const m of DEVICE_MODELS) {
     assert.equal(deviceModel(m.groupId), m);
-    assert.equal(typeof whiteDevices.get(m.id), 'function');
+    if (m.mesh === false) assert.equal(whiteDevices.get(m.id), undefined, m.id);
+    else assert.equal(typeof whiteDevices.get(m.id), 'function', m.id);
     assert.ok(deviceViews[m.groupId].thumbnail && m.detail, m.id);
     assert.ok(Object.isFrozen(m) && Object.isFrozen(m.bounds));
     if (m.family === 'water-heater') {
