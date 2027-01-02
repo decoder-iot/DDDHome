@@ -2,10 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { newSQLiteContext, seedSQLite } from './sqlite-browser-fixture.mjs';
-import { sampleCounts, EXTRA_LIGHT_BUDGET } from '../js/renderer/lighting/light-distribution.js';
 import { uniqueByEntity, executeSceneWrites, applySceneToDevices } from '../js/domain/devices/home-logic.js';
 
-test('logical lights preserve local models, one scene write, bounded strip samples', async () => {
+test('logical lights preserve local models and one scene write', async () => {
   const lights = ['light.a', null, 'light.a', null].map((entityId, id) => ({
     id, entityId, type: 'light', name: id ? '卧室' : '书桌灯', room: id ? '卧室' : '书房',
   }));
@@ -16,10 +15,6 @@ test('logical lights preserve local models, one scene write, bounded strip sampl
   const result = await executeSceneWrites(lights, dev => calls.push(dev.entityId));
   assert.deepEqual(calls, ['light.a']);
   assert.equal(result.local.length, 2);
-  assert.deepEqual(sampleCounts([1, 2, 5, 12]), [1, 3, 5, 7]);
-  const counts = sampleCounts(Array(80).fill(10));
-  assert.ok(counts.every(n => n === 1 || n === 3));
-  assert.equal(counts.reduce((n, value) => n + value - 1, 0), EXTRA_LIGHT_BUDGET);
 });
 
 const track = 'light.track';
@@ -54,6 +49,7 @@ async function boot(page) {
       undo: await import('/js/core/history/undo.js'), editor: await import('/js/editor/editor.js'), floors: await import('/js/features/floors/floors.js'),
       layers: await import('/js/editor/canvas-layers.js'), models: await import('/js/devices/device-models.js'),
       dev: id => state.devices.find(d => d.id === id),
+      ll: await import('/js/renderer/lighting/light-lines.js'),
       points: id => scene.home.children.filter(item => item.isPointLight && (!id || item.userData.sourceId === id)),
       bound: () => state.devices.filter(d => d.entityId === 'light.track').map(d => d.id),
     };
@@ -149,18 +145,33 @@ test('shared lights and smart furniture on an isolated floor', async t => {
   await boot(page);
   assert.deepEqual(await bound(), ['a', 'b']);
   await page.click('#mode-tabs [data-mode=lighting]');
-  await page.waitForFunction(() => qa.points().length === 8 && qa.points().every(p => p.visible && p.intensity === p.userData.targetIntensity));
+  await page.waitForFunction(() => {
+    const active = [...qa.ll.lineSources.values()].filter(s => s.current > 0);
+    return active.length === 2 && active.every(s => s.current === s.target && Math.abs(s.current - 4.8) < .001)
+      && qa.ll.lineUniforms.uLineCount.value === 2 && qa.points().length === 0;
+  });
   const layout = await page.evaluate(async () => {
     const { currentLabelItems } = await import('/js/ui/labels/overlays.js');
-    const coords = (id, axis) => qa.points(id).map(p => +p.position[axis].toFixed(3)).sort((a, b) => a - b);
-    return { x: coords('a', 'x'), z: coords('b', 'z'),
+    const u = qa.ll.lineUniforms;
+    const active = qa.ll.activeLineSources();
+    const slot = key => {
+      const index = active.findIndex(s => s.key === key);
+      return index < 0 ? null : { origin: u.uLineOrigin.value[index].toArray(), shape: u.uLineShape.value[index].toArray(),
+        power: u.uLinePower.value[index] };
+    };
+    return { count: u.uLineCount.value, a: slot('a'), b: slot('b'),
       labels: currentLabelItems().filter(i => i.entityId === 'light.track').length,
-      total: qa.points('a').reduce((s, p) => s + p.intensity, 0) };
+      total: [...qa.ll.lineSources.values()].reduce((s, line) => s + line.current, 0) };
   });
-  assert.deepEqual(layout.x, [-2, -1, 0, 1, 2]);
-  assert.deepEqual(layout.z, [-1.1, -.1, .9]);
+  assert.equal(layout.count, 2);
+  // Strips are shader-integrated: one slot each, no 3/5/7 PointLight samples.
+  assert.ok(Math.abs(layout.a.power - 4.8) < .001 && Math.abs(layout.b.power - 4.8) < .001);
+  assert.ok(Math.abs(layout.a.origin[0]) < .001 && Math.abs(layout.b.origin[0] - 2.5) < .001);
+  assert.ok(Math.abs(layout.a.origin[1] - (2.3 - .078)) < .001, 'strip emits below its mount');
+  assert.ok(Math.abs(layout.a.shape[1] - 5) < .001 && Math.abs(layout.b.shape[1] - 3) < .001, 'sizes follow scale.x');
+  assert.ok(Math.abs(layout.b.shape[3] - Math.PI / 2) < .001, 'slot carries yaw');
   assert.equal(layout.labels, 1);
-  assert.ok(Math.abs(layout.total - 4.8) < .001);
+  assert.ok(Math.abs(layout.total - 9.6) < .001);
   if (process.argv.includes('--screenshots')) await page.screenshot({ path: 'tmp/shared-lights/preview.png' });
   assert.equal(await page.locator('#room-deck [data-device]').count(), 1);
   for (const id of ['b', 'a']) {
@@ -187,7 +198,8 @@ test('shared lights and smart furniture on an isolated floor', async t => {
     qa.reject = false;
     qa.emit('light.track', { ...qa.remote, color_mode: 'rgb', rgb_color: [0, 128, 255] });
     await new Promise(requestAnimationFrame);
-    const color = qa.points().every(p => p.color.r === 0 && p.color.b === 1);
+    const color = qa.ll.activeLineSources().length === 2
+      && qa.ll.lineUniforms.uLineColor.value.slice(0, 2).every(c => c.x === 0 && c.z === 1);
     qa.state.deviceCollections.push({ id: 'pair', name: '轨道灯组', layerId: 'lighting', x: 0, y: 2, z: 0 });
     qa.dev('a').collectionId = qa.dev('b').collectionId = 'pair';
     const { offCount } = collectionControlStatus('pair');
@@ -195,11 +207,13 @@ test('shared lights and smart furniture on an isolated floor', async t => {
     return { optimistic, rollback, color, offCount, success, off: values() };
   });
   assert.deepEqual(controls, { optimistic: [44, 44], rollback: [44, 44], color: true, offCount: 1, success: true, off: [0, 0] });
-  await page.waitForFunction(() => qa.points().every(p => !p.visible));
+  await page.waitForFunction(() => qa.ll.activeLineSources().length === 0
+    && qa.ll.lineUniforms.uLinePower.value.every(v => v === 0) && qa.points().every(p => !p.visible));
   assert.deepEqual(await page.evaluate(() => qa.calls.map(c => [c.service, c.target.entity_id])),
     [['turn_on', track], ['turn_on', track], ['turn_off', track]]);
   await page.evaluate(() => qa.emit('light.track', qa.remote));
-  await page.waitForFunction(() => qa.points().length === 8 && qa.points().every(p => p.visible));
+  await page.waitForFunction(() => qa.ll.activeLineSources().length === 2
+    && qa.ll.activeLineSources().every(s => s.current > 0 && s.current === s.target));
   await page.click('#btn-edit-toggle');
   await page.evaluate(() => {
     const root = qa.scene.entities.get('a');
@@ -208,10 +222,16 @@ test('shared lights and smart furniture on an isolated floor', async t => {
     root.scale.x = 3;
     qa.models.modelToDevice(root);
   });
-  await page.waitForFunction(() => qa.points('a').length === 3 && qa.points('a').every(p => Math.abs(p.position.x + 1) < .001));
+  await page.waitForFunction(() => {
+    const line = qa.ll.lineSources.get('a');
+    return line && Math.abs(line.x + 1) < .001 && Math.abs(line.a - 3) < .001
+      && Math.abs(line.yaw - Math.PI / 2) < .001;
+  });
   await page.evaluate(async () => (await import('/js/core/state/device-state.js')).removeDevice('a'));
-  assert.equal(await page.evaluate(() => qa.points('a').length), 0);
+  await page.waitForFunction(() => !qa.ll.lineSources.has('a'));
+  assert.equal(await page.evaluate(() => qa.scene.home.children.filter(c => c.isPointLight && c.userData.sourceId === 'a').length), 0);
   await page.evaluate(() => qa.floors.clearDeviceLights());
-  assert.equal(await page.evaluate(() => qa.points().length), 0);
+  assert.deepEqual(await page.evaluate(() => ({ points: qa.points().length, lines: qa.ll.lineSources.size,
+    count: qa.ll.lineUniforms.uLineCount.value })), { points: 0, lines: 0, count: 0 });
   assert.deepEqual(errors, []);
 });

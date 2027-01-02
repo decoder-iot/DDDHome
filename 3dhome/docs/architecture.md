@@ -12,8 +12,8 @@
 | `js/ui/mobile-ui.js` | 移动面板折叠、工具栏、控件可访问性与可视视口适配 |
 | `js/core/constants.js` / `js/core/state/state.js` / `js/ui/utils.js` | 常量、共享状态及 UI 工具 |
 | `js/renderer/scene/scene.js` / `js/renderer/camera/view.js` / `js/renderer/lighting/daylight.js` | Three.js 场景、平面与 3D 相机、日照 |
-| `js/renderer/lighting/light-balance.js` | 密集点光源的局部柔性压缩、通用渲染强度与统一渐变曲线，不修改设备状态 |
-| `js/renderer/lighting/light-occlusion.js` | 按楼层局部坐标缓存灯具到实墙的方向距离，地板、墙体和模型共用一张纹理数组，只衰减被墙挡住的点光源直射光 |
+| `js/renderer/lighting/light-balance.js` / `js/renderer/lighting/light-lines.js` | 点光源的局部柔性压缩、通用渲染强度与统一渐变曲线；线性灯光（线/矩形/环带）按模型路径均匀采样 48 个片元、统一在片元着色器内积分出光，不修改设备状态 |
+| `js/renderer/lighting/light-occlusion.js` | 按楼层局部坐标缓存灯具到实墙的方向距离，地板、墙体和模型共用一张纹理数组，遮挡点光源直射光并提供线光源 48 点片元积分 |
 | `js/renderer/scene/entities.js` / `js/furniture/furniture.js` | 墙体、家具、楼板几何及家具动画 |
 | `js/renderer/geometry/floor-geometry.js` / `js/furniture/furniture-geometry.js` | 编辑器与 AI 预览复用的纯几何；不注册实体、不生成 ID、不操作撤销栈 |
 | `js/renderer/geometry/model-parts.js` | 款式共用的几何构件和模板缓存。按材质合并静态零件；实例共享几何，但独立持有变换和发光材质 |
@@ -46,7 +46,7 @@
 | `js/devices/device-catalog.js` | 灯光/传感器固定模型目录，独立搜索与滚动记忆，无模型始终排末尾 |
 | `js/domain/devices/device-presentation.js` / `js/devices/device-models.js` | 设备可选呈现字段、兼容模型与安装约束，直接从 devices 记录生成内置几何 |
 | `js/devices/device-runtime.js` / `js/editor/placement/device-placeholders.js` | 设备与智能家具的逐模型运行时映射及仅编辑显示的圆形设备标记 |
-| `js/devices/entity-bindings.js` / `js/renderer/lighting/light-distribution.js` | 本层共享绑定、跨类型转移与撤销；线性灯光采样与回收 |
+| `js/devices/entity-bindings.js` | 本层共享绑定、跨类型转移与撤销 |
 | `js/ui/labels/plan-device-layout.js` / `css/editor/plan-device-layout.css` | 平面编辑的共用占位投影、模型屏幕边界和短名称布局，选中优先、稳定避让及空间不足时收起文字 |
 | `js/editor/inspector/device-inspector.js` / `js/editor/inspector/device-label-fields.js` | 设备模型、安装与标签属性，家具复用标签控件，字段草稿与历史边界 |
 | `js/editor/canvas-layers.js` / `js/editor/canvas-layer-ui.js` / `js/editor/freeze-layers.js` | 编辑顶栏「图层」：按类别显示与冻结、辅助标注密度、会话内按任务自动精简 |
@@ -137,7 +137,7 @@
 - 平面编辑的门窗沿墙移动；在 3D 中拖动窗户选框内部时，按下点和当前位置投影到所属墙面。横向位移沿墙约束，竖向位移只调整 `sillHeight`，保持窗宽、窗高和根节点 Y 不变；窗台不能低于地面，窗顶不能高过墙顶。
 - 旋转模式为家具、设备模型和墙体显示薄荷绿旋转环、朝向及实时角度；环以世界 Y 轴所在水平面投影到主画布，平面与 3D 共用，角度保留原对象的正负值。指示器仅显示，不接收指针或新增拖动路径，旋转时隐藏并禁用缩放点及其触控区域，切回移动时恢复。轻点后松手恢复镜头控制；双指平移和捏合调整视角，不对模型做旋转或缩放。切回移动、取消选择、退出编辑或所属图层不可编辑时不显示；沿用选框更新和原渲染循环，不写入布局。
 - 搜索绑定选择器展示兼容实体名称、ID、状态及本层绑定数量，失效候选禁止确认，离线保留绑定。选择已占用实体需明确共享或转移；转移原子解绑本层所有原模型，不写入冻结或隐藏图层。传感器仍根据 sensor/binary_sensor 主实体显示状态；编辑不发送 HA 控制指令。
-- v5 布局仍按模型存储 entityId、尺寸和位置。场景、批量操作及预览按楼层和实体合并，未绑定模型保持独立。灯带沿局部 X 轴分配 1、3、5 或 7 个采样点，共享单条灯带的光强；额外光点全场最多 24 个，不限制普通灯数量。
+- v5 布局仍按模型存储 entityId、尺寸和位置。场景、批量操作及预览按楼层和实体合并，未绑定模型保持独立。线形灯具（灯带、矩形与环形灯带）按模型路径均匀采样 48 个片元，关闭旧的点光源预算；全场最多同时 8 个线光源槽，不限制普通点光源灯数量。
 - 单层 3D 编辑、预览共用两处投影。设备、智能家具和所有合集的标签以当前层高为基准，未设层高时取默认墙高，已开启的自定义高度仍生效。引线指向模型包围盒顶部中心，无模型时指向实际安装点；展开合集按标签基准排布、按真实端点检查交叉。遇到贴近层高的模型、控件或其他标注，标签仅在屏幕上避让，不回写设备坐标或户型。
 - 编辑中的区域名称由 `zones.js` 生成淡灰色文字贴图，随区域网格贴地显示，不进入标签避让或射线拾取。`areaNameBox` 根据区域边界定位文字并限制尺寸，忽略历史标注偏移，不回写区域坐标。主画布隐藏区域或标签时同步隐藏文字。
 - `js/ui/labels/label-motion.js` 仅对避让偏移做阻尼过渡。转动视角时锚点立即跟随，停稳后平滑移动到新位置；拖动设备和系统要求减少动态效果时直接定位。预览「折线引标」只使用标签自身的折线和圆点，不生成额外引线。普通设备、合集及展开与收起中的成员均按当前显示位置更新折线，圆点保持在投影点上。

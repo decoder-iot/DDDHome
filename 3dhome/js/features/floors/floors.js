@@ -2,7 +2,8 @@
  * Multi-floor store: capture, switch, create, serialize.
  */
 import * as THREE from "three";
-import { disposeDeviceLight } from '../../renderer/lighting/light-distribution.js';
+import { disposeDeviceLight } from '../../renderer/lighting/device-lights.js';
+import { clearLineSources } from '../../renderer/lighting/light-lines.js';
 import { floorStackOffset, validFloorHeight, defaultWallHeight, floorFramingHeight, stackedFramingHeight } from '../../domain/layout/floor-height.js';
 import { deviceStore } from '../../core/state/device-records.js';
 import { state, nextId, nextFloorId, defaultFloorName, bumpIdSeqFromLists } from "../../core/state/state.js";
@@ -78,6 +79,7 @@ export function clearDeviceLights() {
     disposeDeviceLight(pl);
   }
   deviceLights.clear();
+  clearLineSources();
 }
 
 export function captureCurrentFloorData() {
