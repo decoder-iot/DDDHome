@@ -23,10 +23,10 @@ import { startCollectionSelection } from './collections/device-collection-create
 import { entityCanvasLayer, canEditKind, freezeGroup, kindEditHint } from './canvas-layers.js';
 import { canSelectEditorEntity, isDeviceLayer } from './editor-layers.js';
 import { rebuildZoneMeshes } from '../renderer/scene/zones.js';
-import { animatedFurniture, setCurtainOpenness, buildFurnitureParts } from '../furniture/furniture.js';
+import { animatedFurniture, setCurtainOpenness, buildFurnitureParts, applyFurnitureShape } from '../furniture/furniture.js';
 import { createFurniturePlacementPreview } from './placement/furniture-placement-preview.js';
 import { snapFurniture } from './snapping/furniture-snap.js';
-import { furnitureMount, limitMountedScale } from '../domain/furniture/furniture-mount.js';
+import { furnitureMount, furnitureShapeSpec, limitMountedScale } from '../domain/furniture/furniture-mount.js';
 import { describeFront } from '../domain/furniture/furniture-facing.js';
 import { planFacingEdit } from './transform/furniture-facing-edit.js';
 import { initFurnitureCatalog } from '../furniture/furniture-catalog.js';
@@ -134,7 +134,9 @@ export function performRedo() {
 function addFurnitureAtPoint(type, hit, options, dropped = false) {
   if (!hit || !state.editMode || !isFloorSceneReady()) return null;
   if (!canEditKind('furniture')) { toast(kindEditHint('furniture'), 'warn'); return null; }
-  const f = createFurniture(type, hit.x, hit.z, 0, options);
+  // New placements start as sharp rectangles; saved woven sheets keep their stored shape.
+  const shape = furnitureShapeSpec(type);
+  const f = createFurniture(type, hit.x, hit.z, 0, shape ? { rounding: 0, ...options } : options);
   if (dropped && state.snapEnabled) {
     const contact = snapFurniture(hit.x, hit.z, furnitureTargets(f), magnetRadius());
     if (contact) f.position.set(contact.x, f.position.y, contact.z);
@@ -166,7 +168,7 @@ export async function addFurnitureAtCenter(type, options) {
 }
 
 const furniturePlacementPreview = createFurniturePlacementPreview({
-  buildParts: buildFurnitureParts, parent: scene, requestRender,
+  buildParts: type => buildFurnitureParts(type, { rounding: 0 }), parent: scene, requestRender,
 });
 let furniturePlacementPointer = null;
 
@@ -255,6 +257,9 @@ function synchronizeEditedEntity(obj) {
   }
   if (kind === 'furniture' && furnitureDomains[obj.userData.type]) syncFurnitureBinding(obj);
   if (kind === 'furniture') obj.visible = !obj.userData.modelHidden;
+  if (kind === 'furniture' && furnitureShapeSpec(obj.userData.type)) {
+    applyFurnitureShape(obj, obj.userData.type, obj.userData);
+  }
   obj.updateMatrixWorld(true);
 }
 

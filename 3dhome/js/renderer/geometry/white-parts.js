@@ -30,3 +30,19 @@ export function slab(parent, material, w, h, d, x, y, z, radius, bevel = .008) {
   part.geometry.rotateX(-Math.PI / 2);
   return part;
 }
+
+// Elliptical counterpart of panel(): centred XY outline with Z thickness.
+// Bevel is subtracted from the profile and added back by the extrusion so the
+// finished bounding box stays exactly w × h × d.
+export function ovalPanel(root, material, w, h, d, x, y, z, bevel = .004) {
+  const b = Math.max(0, Math.min(bevel, d / 2, w / 4, h / 4));
+  const shape = new THREE.Shape();
+  shape.absellipse(0, 0, Math.max(.001, w / 2 - b), Math.max(.001, h / 2 - b), 0, Math.PI * 2, false, 0);
+  const depth = Math.max(.0005, d - 2 * b);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth, bevelEnabled: b > 0, bevelSegments: 2, steps: 1,
+    bevelSize: b, bevelThickness: b, curveSegments: 48,
+  });
+  geo.translate(0, 0, -depth / 2);
+  return mesh(root, geo, material, x, y, z);
+}

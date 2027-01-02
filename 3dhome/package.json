@@ -25,7 +25,7 @@
     "test:e2e": "node scripts/test-browser-e2e.mjs",
     "test:workflows": "node --test scripts/test-workflows.mjs",
     "test:heaters": "node --test --test-concurrency=1 scripts/test-water-heater.mjs scripts/test-water-heater-ui.mjs scripts/test-heater-batch.mjs",
-    "test:mounts": "node --test --test-concurrency=1 scripts/test-angle-normalize.mjs scripts/test-angle-input.mjs scripts/test-mount-switch.mjs",
+    "test:mounts": "node --test --test-concurrency=1 scripts/test-angle-normalize.mjs scripts/test-angle-input.mjs scripts/test-mount-switch.mjs scripts/test-tapestry.mjs",
     "test:kitchen": "node --test --test-concurrency=1 scripts/test-kitchen-appliances.mjs scripts/test-wall-cabinet.mjs scripts/test-kitchen-bindings.mjs",
     "test:purifier": "node --test scripts/test-purifier-transform.mjs",
     "test:relay": "node --test --test-concurrency=1 scripts/test-light-relay.mjs scripts/test-light-relay-ui.mjs",

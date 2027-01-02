@@ -1,7 +1,7 @@
 import { requestRender } from "../renderer/scene/scene.js";
 import { setCurtainGeometry } from './furniture-geometry.js';
 import { furnitureBaseType } from '../domain/furniture/defaults.js';
-export { buildFurnitureParts } from "./furniture-geometry.js";
+export { buildFurnitureParts, applyFurnitureShape } from "./furniture-geometry.js";
 
 export const animatedFurniture = new Set();
 const curtainMotions = new Map();

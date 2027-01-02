@@ -9,7 +9,7 @@
 在 `3dhome/` 使用 Node.js 24+。常规 `npm test` 包含静态依赖检查、型号注册、状态分区、控制边界和功能生命周期用例。
 
 - `npm run test:architecture` 使用 Node 的模块解析器检查全部浏览器 JS 的静态导入、循环依赖和核心分层；不会执行应用。动态导入与交互另跑浏览器测试。
-- 变更型号后运行 `node --test scripts/test-white-models.mjs scripts/test-legacy-models.mjs`，并运行相关控制专项。以实际几何、存档往返和真实交互验收，不只核对目录文字。
+- 变更型号后运行 `node --test scripts/test-white-models.mjs scripts/test-legacy-models.mjs`，并运行相关控制专项。以实际几何、存档往返和真实交互验收，不只核对目录文字。地毯/挂毯形状另运行 `scripts/test-tapestry.mjs`（已纳入 `npm run test:mounts`），覆盖旧存档圆角回退、形状切换与 SQLite 往返。
 - 变更编辑器时运行 `npm run test:workflows`、`npm run test:collection-editor` 以及对应绘制、门窗、吸附和选择专项。
 - `npm run test:runtime` 将生产模块与运行依赖复制到隔离临时目录，在没有开发文件的条件下运行带前缀的页面、SQLite、Three.js 和 PDF worker 验证。另跑 `npm run test:ingress` 验证插件桥。前者不构建镜像，两者均不能代替[容器与 HA 实机安装](open-source-release.md)。
 - 提交前在仓库根检查暂存内容并运行 `node 3dhome/scripts/check-release.mjs`；提交后加 `--head` 复核。功能接入见[贡献与依赖边界](architecture.md#贡献与依赖边界)。

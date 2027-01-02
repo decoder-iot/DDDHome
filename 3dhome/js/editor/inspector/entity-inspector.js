@@ -12,8 +12,8 @@ import { parseFiniteInput } from '../../core/history/edit-history.js';
 import { canEditKind } from '../canvas-layers.js';
 import { createLabelFields } from './device-label-fields.js';
 import { bindingOwners, changeBinding } from '../../devices/entity-bindings.js';
-import { setCurtainOpenness } from '../../furniture/furniture.js';
-import { furnitureMount } from '../../domain/furniture/furniture-mount.js';
+import { setCurtainOpenness, applyFurnitureShape } from '../../furniture/furniture.js';
+import { furnitureMount, furnitureSizeSpec, furnitureShapeSpec, limitMountedScale } from '../../domain/furniture/furniture-mount.js';
 import { frontOffset } from '../../domain/furniture/furniture-facing.js';
 import { canOrient } from '../../domain/furniture/furniture-orientation.js';
 import { furnitureGroupName } from '../../furniture/furniture-catalog.js';
@@ -24,6 +24,43 @@ import { entitySnapshot } from '../transform/wall-move.js';
 export function createEntityInspector({
   openDevicePanel, openFurniturePanel, finishEntityEdit, editEntity, adjustSelectedFacing, showFurnitureFacing, attachGizmoIfNeeded, constrainOpeningToWall
 }) {
+  function syncFurnitureShapeFields() {
+    const obj = state.selected, spec = obj?.userData?.kind === 'furniture'
+      ? furnitureShapeSpec(obj.userData.type) : null;
+    if (!spec) return;
+    const owner = `${state.activeFloorId}:${obj.userData.id}`;
+    const round3 = value => Number(value.toFixed(3));
+    syncEditorField($('ep-size-w'), round3(spec.width * obj.scale.x), owner);
+    const height = $('ep-size-h');
+    if (height) {
+      const mount = furnitureMount(obj.userData.type, state.floorHeight, obj.scale.y, obj.position.y);
+      if (mount) height.max = String(Math.floor((mount.maxY + mount.height - obj.position.y + 1e-9) * 1000) / 1000);
+      syncEditorField(height, round3(spec.height * (spec.mounted ? obj.scale.y : obj.scale.z)), owner);
+    }
+    syncEditorField($('ep-size-d'), round3(spec.depth * (spec.mounted ? obj.scale.z : obj.scale.y)), owner);
+    const pct = Math.round((obj.userData.rounding ?? 0) * 100);
+    syncEditorField($('ep-shape-rounding'), pct, owner);
+    syncEditorField($('ep-shape-rounding-range'), pct, owner);
+    const oval = $('ep-shape-oval');
+    if (oval) oval.checked = !!obj.userData.oval;
+  }
+
+  function shapeFieldsHtml(spec) {
+    return `<div class="field-row">
+        <div class="field"><label for="ep-size-w">宽度 (m)</label><input type="number" step="0.01" min="0.1" max="10" id="ep-size-w" /></div>
+        <div class="field"><label for="ep-size-h">${spec.mounted ? '高度 (m)' : '长度 (m)'}</label><input type="number" step="0.01" min="0.1" max="10" id="ep-size-h" /></div>
+      </div>
+      <div class="field"><label for="ep-size-d">${spec.mounted ? '深度（离墙厚度，m）' : '厚度（m）'}</label>
+        <input type="number" step="0.001" min="0.002" max="0.5" id="ep-size-d" /></div>
+      <div class="field"><label for="ep-shape-rounding">圆角 R（%）</label>
+        <div class="field-row">
+          <input type="range" id="ep-shape-rounding-range" min="0" max="100" step="1" />
+          <input type="number" id="ep-shape-rounding" min="0" max="100" step="1" />
+        </div>
+        <p class="field-hint">0 = 直角矩形；100% = 圆形（正方形）或长圆形（长方形）</p></div>
+      <div class="field"><label><input type="checkbox" id="ep-shape-oval" /> 椭圆轮廓</label></div>`;
+  }
+
   function syncFurnitureMountField() {
     const input = $('ep-install-height'), obj = state.selected;
     if (!input || obj?.userData.kind !== 'furniture') return;
@@ -92,11 +129,15 @@ export function createEntityInspector({
           <p class="field-hint">在 3D 视图中拖动选框内部，可沿墙左右、上下移动窗户。</p></div>`;
     } else {
       extra = rotation;
+      const shapeSpec = u.kind === 'furniture' ? furnitureShapeSpec(u.type) : null;
       if (u.kind === 'furniture' && furnitureMount(u.type)) {
         const bottom = furnitureModel(u.type).key === 'wallCabinet' ? '柜底' : '底部';
         extra = `<div class="field"><label for="ep-install-height">安装高度（${bottom}离地，米）</label>
           <input type="number" step="0.001" min="0" id="ep-install-height" aria-describedby="ep-install-hint" />
-          <p id="ep-install-hint" class="field-hint"></p></div>` + rotation;
+          <p id="ep-install-hint" class="field-hint"></p></div>`
+          + (shapeSpec ? shapeFieldsHtml(shapeSpec) : '') + rotation;
+      } else if (shapeSpec) {
+        extra = shapeFieldsHtml(shapeSpec) + rotation;
       }
       if (u.kind === 'furniture' && !u.modelHidden && frontOffset(u.type) !== null) {
         extra += `<div class="ep-facing-row"><span id="ep-facing"></span>
@@ -127,6 +168,7 @@ export function createEntityInspector({
       <div class="field"><label for="ep-name">名称</label><input type="text" id="ep-name" value="${escapeHtml(u.name || "")}" /></div>
       ${extra}`;
     syncFurnitureMountField();
+    syncFurnitureShapeFields();
     showFurnitureFacing();
     $('ep-auto-facing')?.addEventListener('click', () => adjustSelectedFacing(false));
     $('ep-flip-facing')?.addEventListener('click', () => adjustSelectedFacing(true));
@@ -156,7 +198,12 @@ export function createEntityInspector({
         const value = parseFiniteInput(input.value, min, max);
         input.setAttribute("aria-invalid", String(value === null));
         if (value === null) {
-          showFieldError(input, input.id === 'ep-install-height' ? `安装高度应在 0～${max} 米之间` : '请输入有效范围内的数字');
+          const unit = input.id === 'ep-shape-rounding' ? '%' : '米';
+          const range = `应在 ${input.min}～${max} ${unit}之间`;
+          const message = input.id === 'ep-install-height' ? `安装高度${range}`
+            : /^ep-size-/.test(input.id) ? `${input.previousElementSibling.textContent.replace(/\s*\(.*\)/, '')}${range}`
+            : input.id === 'ep-shape-rounding' ? `圆角 R ${range}` : '请输入有效范围内的数字';
+          showFieldError(input, message);
           return;
         }
         input.setCustomValidity("");
@@ -194,7 +241,43 @@ export function createEntityInspector({
       u.name = e.target.value;
       title.textContent = u.name;
     });
-    bind('ep-install-height', e => { state.selected.position.y = Number(e.target.value); });
+    bind('ep-install-height', e => {
+      state.selected.position.y = Number(e.target.value);
+      syncFurnitureMountField();
+      syncFurnitureShapeFields();
+    });
+    const shapeSpec = u.kind === 'furniture' ? furnitureShapeSpec(u.type) : null;
+    if (shapeSpec) {
+      const applySize = (e) => {
+        const obj = state.selected;
+        if (e.target.id === 'ep-size-w') obj.scale.x = Number(e.target.value) / shapeSpec.width;
+        else if (e.target.id === 'ep-size-h') {
+          if (shapeSpec.mounted) obj.scale.y = Number(e.target.value) / shapeSpec.height;
+          else obj.scale.z = Number(e.target.value) / shapeSpec.height;
+        } else if (e.target.id === 'ep-size-d') {
+          if (shapeSpec.mounted) obj.scale.z = Number(e.target.value) / shapeSpec.depth;
+          else obj.scale.y = Number(e.target.value) / shapeSpec.depth;
+        }
+        limitMountedScale(obj, state.floorHeight);
+        attachGizmoIfNeeded();
+        syncFurnitureMountField();
+        syncFurnitureShapeFields();
+      };
+      bind('ep-size-w', applySize);
+      bind('ep-size-h', applySize);
+      bind('ep-size-d', applySize);
+      const applyShape = (e) => {
+        const obj = state.selected;
+        if (e.target.id === 'ep-shape-oval') obj.userData.oval = e.target.checked;
+        else obj.userData.rounding = Math.max(0, Math.min(1, Number(e.target.value) / 100));
+        applyFurnitureShape(obj, obj.userData.type, obj.userData);
+        attachGizmoIfNeeded();
+        syncFurnitureShapeFields();
+      };
+      bind('ep-shape-rounding', applyShape);
+      bind('ep-shape-rounding-range', applyShape);
+      bind('ep-shape-oval', applyShape);
+    }
     bind("ep-rot", (e) => {
       if (u.kind === "door" || u.kind === "window") {
         constrainOpeningToWall(state.selected);
@@ -312,6 +395,7 @@ export function createEntityInspector({
     };
     set("ep-rot", displayAngleDeg(state.selected.rotation.y));
     syncFurnitureMountField();
+    syncFurnitureShapeFields();
     showFurnitureFacing();
     const u = state.selected.userData;
     if (u.kind === "wall") {
