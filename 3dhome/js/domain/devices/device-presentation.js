@@ -202,11 +202,15 @@ export function validateLightOverrides(light) {
     }
   }
   // Beam aim comes from the fixture's 3D pose and emitting-face normal; only
-  // the cone width is stored. A legacy `pitch` key from lab saves is ignored.
+  // the cone width and the loop sweep are stored. A legacy `pitch` key from
+  // lab saves is ignored.
   if (light.beam !== undefined && light.beam !== null) {
     if (!light.beam || typeof light.beam !== 'object' || Array.isArray(light.beam)
         || !Number.isFinite(light.beam.angle) || light.beam.angle <= 0 || light.beam.angle > 180) {
       throw new RangeError('光束角必须为 1～180 度');
+    }
+    if (light.beam.sweep !== undefined && (!Number.isFinite(light.beam.sweep) || light.beam.sweep < -85 || light.beam.sweep > 85)) {
+      throw new RangeError('光束收放必须为 -85～85 度');
     }
   }
   if (light.radius !== undefined && (!Number.isFinite(light.radius) || light.radius < 0)) throw new RangeError('圆角半径必须为非负数');

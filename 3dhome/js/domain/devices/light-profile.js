@@ -89,26 +89,34 @@ function faceOf(preset) {
   return length > 1e-9 ? [raw[0] / length, raw[1] / length, raw[2] / length] : [...DEFAULT_FACE];
 }
 
-// beam:{angle} in degrees. `angle` is the full cone width (0-180;
+// beam:{angle, sweep?} in degrees. `angle` is the full cone width (0-180;
 // 180 = hemisphere). The beam axis is the fixture's emitting-face normal
 // (`light.face`, default down) rotated by the full 3D pose — no separate pitch
-// parameter. `dev.light.beam` overrides the preset, and an explicit null makes
-// the source omnidirectional. `cos` is the inner (full-brightness) edge and
-// `outer` the 3% soft edge 8 degrees wider: the soft falloff is a fixed angular
-// width, so narrow cones actually narrow instead of keeping a 45-degree skirt.
-// A legacy `pitch` key in stored lab overrides is ignored.
+// parameter. For loop sources (rect / ring) `sweep` tilts every sample's cone
+// axis away from that normal toward the loop axis (+ = inward, a focusing
+// spot) or away from it (- = outward, a spread wash); 0 / absent keeps the
+// plain face normal. `dev.light.beam` overrides the preset, and an explicit
+// null makes the source omnidirectional. `cos` is the inner (full-brightness)
+// edge and `outer` the 3% soft edge 8 degrees wider: the soft falloff is a
+// fixed angular width, so narrow cones actually narrow instead of keeping a
+// 45-degree skirt. A legacy `pitch` key in stored lab overrides is ignored.
 const BEAM_SOFT_DEG = 8;
-function resolveBeam(preset, dev, basis) {
+export const BEAM_SWEEP_LIMIT = 85;
+function resolveBeam(preset, dev, basis, shape) {
   const beam = dev.light?.beam !== undefined ? dev.light.beam : (dev.beam ?? preset?.beam);
   if (!beam || !Number.isFinite(beam.angle)) return null;
   const dir = basisVector(basis, faceOf(preset));
   const length = Math.hypot(dir[0], dir[1], dir[2]) || 1;
   const half = Math.max(0, Math.min(180, beam.angle)) * Math.PI / 360;
   const outer = Math.min(Math.PI, half + BEAM_SOFT_DEG * Math.PI / 180);
+  const loop = shape === 'rect' || shape === 'ring';
+  const rawSweep = loop && Number.isFinite(beam.sweep)
+    ? Math.max(-BEAM_SWEEP_LIMIT, Math.min(BEAM_SWEEP_LIMIT, beam.sweep)) : 0;
   return Object.freeze({
     dir: Object.freeze([dir[0] / length, dir[1] / length, dir[2] / length]),
     cos: Math.cos(half),
     outer: Math.cos(outer),
+    sweep: rawSweep * Math.PI / 180,
   });
 }
 
@@ -116,7 +124,7 @@ function resolveBeam(preset, dev, basis) {
  * lightProfile(dev) — frozen source description consumed by rendering, cards
  * and validation. Does not read `modelHidden` or any HA state.
  * Device-level overrides: `dev.light.shape`, `dev.light.size`,
- * `dev.light.beam:{angle}|null`, `dev.light.offsetY` (local lift),
+ * `dev.light.beam:{angle, sweep?}|null`, `dev.light.offsetY` (local lift),
  * `dev.light.yaw` (extra yaw), and for rect bands `dev.light.radius` /
  * `dev.light.openSide`. Pose: `dev.rotY` (yaw), `dev.rotX` (tilt), `dev.rotZ`
  * (roll), exposed as the frozen world-axis `basis`.
@@ -138,7 +146,7 @@ export function lightProfile(dev) {
     rounding: roundingOf(shape, dev, size),
     yaw,
     basis,
-    beam: resolveBeam(preset, dev, basis),
+    beam: resolveBeam(preset, dev, basis, shape),
     power: preset?.power ?? 1,
     level: dev.on && dev.brightness > 0 ? dev.brightness / 100 : 0,
   });

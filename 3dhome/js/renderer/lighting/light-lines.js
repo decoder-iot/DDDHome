@@ -24,6 +24,9 @@ export const lineUniforms = {
   uLineBeamDir: { value: Array.from({ length: LINE_SLOTS }, () => new THREE.Vector3(0, -1, 0)) },
   uLineBeamCos: { value: new Float32Array(LINE_SLOTS).fill(-2) },
   uLineBeamOuter: { value: new Float32Array(LINE_SLOTS).fill(-2) },
+  // Signed radians: + tilts each sample's cone axis toward the loop centre
+  // (inward focus), - away from it (outward spread). 0 follows the face normal.
+  uLineBeamSweep: { value: new Float32Array(LINE_SLOTS) },
   // x=centreline corner radius (m), y=open side code (0 none, 1 front, 2 right, 3 back, 4 left)
   uLineExtra: { value: Array.from({ length: LINE_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0)) },
   // Wall-occlusion layer per slot; written by updateLightOcclusion because it
@@ -138,6 +141,37 @@ function basisOfProfile(profile) {
   return { x: [c, 0, s === 0 ? 0 : -s], y: [0, 1, 0], z: [s, 0, c] };
 }
 
+/**
+ * CPU mirror of the per-sample beam axis used by the line shader. With a
+ * non-zero `profile.beam.sweep` (radians; + inwards, - outwards) each loop
+ * sample tilts its cone axis from the face normal toward the loop centre
+ * (inwards, a focusing spot) or away from it (outwards, a spread wash). The
+ * in-plane direction is the path's inward normal, so rectangles tilt each side
+ * toward the interior rather than toward a single point. Sweep 0 or a
+ * non-loop shape keeps the plain face normal.
+ */
+export function lineBeamDirAt(profile, t) {
+  const beam = profile.beam;
+  if (!beam) return null;
+  const base = [beam.dir[0], beam.dir[1], beam.dir[2]];
+  const sweep = beam.sweep || 0;
+  const shape = lineShapeOf(profile);
+  if (!sweep || shape.shapeCode === 0) return base;
+  const [lx, lz] = stripLocalPoint(shape.shapeCode, shape.a, shape.b, t, shape.round, shape.open);
+  const [ax2, az2] = stripLocalPoint(shape.shapeCode, shape.a, shape.b, t + 0.004, shape.round, shape.open);
+  const dx = ax2 - lx, dz = az2 - lz, len = Math.hypot(dx, dz);
+  if (len < 1e-6) return base;
+  let nx = -dz / len, nz = dx / len;
+  if (nx * -lx + nz * -lz < 0) { nx = -nx; nz = -nz; }
+  const basis = basisOfProfile(profile);
+  const ax = basis.x, az = basis.z;
+  const wx = ax[0] * nx + az[0] * nz, wy = ax[1] * nx + az[1] * nz, wz = ax[2] * nx + az[2] * nz;
+  const c = Math.cos(sweep), s = Math.sin(sweep);
+  const rx = base[0] * c + wx * s, ry = base[1] * c + wy * s, rz = base[2] * c + wz * s;
+  const rl = Math.hypot(rx, ry, rz) || 1;
+  return [rx / rl, ry / rl, rz / rl];
+}
+
 const activeOf = src => src.rawIntensity > 0 || src.current > 0 || src.target > 0;
 
 /** Active records in slot order (bounded by LINE_SLOTS). */
@@ -198,6 +232,7 @@ export function clearLineSources() {
   lineUniforms.uLinePower.value.fill(0);
   lineUniforms.uLineBeamCos.value.fill(-2);
   lineUniforms.uLineBeamOuter.value.fill(-2);
+  lineUniforms.uLineBeamSweep.value.fill(0);
   for (const extra of lineUniforms.uLineExtra.value) extra.set(0, 0, 0, 0);
   lineUniforms.uLineAxisX.value.forEach(axis => axis.set(1, 0, 0));
   lineUniforms.uLineAxisZ.value.forEach(axis => axis.set(0, 0, 1));
@@ -227,6 +262,7 @@ export function writeLineUniforms() {
       lineUniforms.uLinePower.value[i] = 0;
       lineUniforms.uLineBeamCos.value[i] = -2;
       lineUniforms.uLineBeamOuter.value[i] = -2;
+      lineUniforms.uLineBeamSweep.value[i] = 0;
       lineUniforms.uLineExtra.value[i].set(0, 0, 0, 0);
       lineUniforms.uLineAxisX.value[i].set(1, 0, 0);
       lineUniforms.uLineAxisZ.value[i].set(0, 0, 1);
@@ -244,9 +280,11 @@ export function writeLineUniforms() {
       lineUniforms.uLineBeamDir.value[i].set(src.beam.dir[0], src.beam.dir[1], src.beam.dir[2]);
       lineUniforms.uLineBeamCos.value[i] = src.beam.cos;
       lineUniforms.uLineBeamOuter.value[i] = src.beam.outer ?? src.beam.cos - .30;
+      lineUniforms.uLineBeamSweep.value[i] = src.beam.sweep || 0;
     } else {
       lineUniforms.uLineBeamCos.value[i] = -2;
       lineUniforms.uLineBeamOuter.value[i] = -2;
+      lineUniforms.uLineBeamSweep.value[i] = 0;
     }
   }
   return lastActive;

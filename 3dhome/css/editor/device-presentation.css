@@ -82,6 +82,9 @@ body.device-dragging .device-placeholder { pointer-events: none !important; }
 .device-beam-field .field-hint { margin: 6px 0 0; }
 .device-beam-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .device-beam-actions [hidden] { display: none; }
+.device-beam-sweep-field { margin-top: 8px; margin-bottom: 0; }
+.device-beam-sweep-field[hidden] { display: none; }
+.device-beam-sweep-field .field-hint { margin: 4px 0 0; font-size: 12px; }
 .device-loop-field[hidden], .device-pose-field[hidden] { display: none; }
 .device-loop-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: 8px; margin-bottom: 6px; }
 .device-loop-row label { margin: 0; }
