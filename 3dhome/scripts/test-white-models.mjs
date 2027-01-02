@@ -45,7 +45,7 @@ function checkGeometry(id, build, light = false) {
 }
 
 test('white furniture covers all groups, layers and installation heights', () => {
-  assert.equal(WHITE_FURNITURE.length, 58);
+  assert.equal(WHITE_FURNITURE.length, 59);
   assert.equal(new Set(WHITE_FURNITURE.map(v => v.type)).size, WHITE_FURNITURE.length);
   for (const item of FURNITURE_CATALOG) assert.equal(furnitureModel(item.type)?.key, item.type);
   const geometry = new Set();
@@ -209,7 +209,7 @@ test('white collection: catalog search, thumbnails, placement, undo/redo and SQL
       const original = await snapshot(), expected = [];
       assert.deepEqual(original.map(item => item.model), ['sofa', 'sofaOak']);
       const capture = await page.evaluateHandle(async () => (await import('/js/features/floors/floors.js')).captureCurrentFloorData);
-      for (const [workspace, count] of Object.entries({ furnish: 15, appliances: 19, lighting: 6, sensors: 10 })) {
+      for (const [workspace, count] of Object.entries({ furnish: 16, appliances: 19, lighting: 6, sensors: 10 })) {
         const available = models.filter(m => m.workspace === workspace);
         const choices = available.filter(m => !hasTouch || sample.includes(m.id));
         // The appliance catalog contains both furniture and device-model rows.

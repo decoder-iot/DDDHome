@@ -86,7 +86,7 @@ function createThumbnails(panel) {
           }
           const model = buildFurnitureParts(item.type);
           sizeLabel(item, model);
-          if (['wardrobe', 'sideboard', 'curtain', 'rollerBlind', 'rack'].includes(item.group)) {
+          if (['wardrobe', 'sideboard', 'curtain', 'rollerBlind', 'rack', 'tapestry'].includes(item.group)) {
             model.rotation.y = -Math.PI / 2;
           }
           if (item.group === 'treadmill') model.rotation.y = Math.PI;

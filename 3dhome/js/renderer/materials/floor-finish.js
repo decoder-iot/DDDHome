@@ -30,7 +30,7 @@ function paintSurface(ctx, span, segments, furniture) {
     walls.lineTo((wall.x2 - minX) * scale, (wall.z2 - minZ) * scale);
   }
   for (const item of furniture) {
-    if (item.userData.kind !== 'furniture' || !item.visible || item.userData.type === 'rug') continue;
+    if (item.userData.kind !== 'furniture' || !item.visible || ['rug', 'tapestry'].includes(item.userData.type)) continue;
     const bounds = contactFootprint(item);
     if (!bounds) continue;
     const { min, max } = bounds;

@@ -196,7 +196,18 @@ function rug() {
   return root;
 }
 
+// Same three concentric woven layers as rug(), stood upright: X = width,
+// Y = height (bottom at local Y=0, so position.y is the bottom's height),
+// Z = depth off the wall.
+function tapestry() {
+  const root = group();
+  face(root, mist, 1.78, 1.3, .014, 0, .65, .007, 0, .004);
+  face(root, white, 1.724, 1.244, .008, 0, .65, .016, 0, .003);
+  face(root, pearl, 1.614, 1.134, .008, 0, .65, .019, 0, .003);
+  return root;
+}
+
 export const whiteLiving = {
   sofa, coffeeTable, loungeChair, diningSet, bed, singleBed: () => bed(true),
-  bunkBed, roundBed, nightstand, wardrobe, sideboard, bench, rug,
+  bunkBed, roundBed, nightstand, wardrobe, sideboard, bench, rug, tapestry,
 };
