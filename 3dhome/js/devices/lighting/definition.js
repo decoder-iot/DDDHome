@@ -15,15 +15,18 @@ export const lights = [
     aliases: ['pendant-light-oak'],
     light: { form: 'pendant', shape: 'point', origin: { drop: .735 }, face: [0, -1, 0], power: 1, beam: null },
     card: 'light', bounds: [-.71, 0], detail: '直径 56 cm' },
+  // Strips keep a fixed 6 cm cross-section: `span` gives their local X/Z half
+  // extents (metres at scale 1) so the installation range can follow the 3-D
+  // pose, and `fixedY` pins the thickness regardless of scale.y.
   { id: 'light-strip', name: '灯带', category: 'lighting', type: 'light', mount: 'ceiling', icon: '━',
     light: { form: 'strip', shape: 'line', origin: { drop: .078 }, face: [0, -1, 0], power: 1, beam: null },
-    card: 'strip', bounds: [-.053, 0], detail: '长度 100 cm' },
+    card: 'strip', bounds: [-.053, 0], span: { x: .5, z: .03, fixedY: true }, detail: '长度 100 cm' },
   // Closed band driven by a single light entity, resizable in width/depth.
   // The 6 cm strip cross-section stays fixed; dev.light.radius rounds the
   // corners (up to a circle / stadium) and dev.light.openSide omits one side.
   { id: 'loop-light-strip', name: '矩形/圆形灯带', category: 'lighting', type: 'light', mount: 'ceiling', icon: '▢',
     light: { form: 'strip', shape: 'rect', origin: { drop: .078 }, face: [0, -1, 0], power: 1, beam: null },
-    card: 'loop-strip', bounds: [-.053, 0], detail: '外框 100 × 100 cm · 可圆角 / 三边' },
+    card: 'loop-strip', bounds: [-.053, 0], span: { x: .5, z: .5, fixedY: true }, detail: '外框 100 × 100 cm · 可圆角 / 三边' },
   // The table lamp's diffuser sits 0.28 m above its base (negative drop).
   { id: 'table-lamp', name: '台灯', category: 'lighting', type: 'light', mount: 'floor', height: .75, icon: '☀',
     light: { form: 'table', shape: 'point', origin: { drop: -.28 }, face: [0, -1, 0], power: 1, beam: null },

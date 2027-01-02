@@ -40,7 +40,9 @@ export function updateDeviceModel(root, device) {
   root.rotation.set(Number.isFinite(device.rotX) ? device.rotX : 0,
     Number.isFinite(device.rotY) ? device.rotY : 0,
     Number.isFinite(device.rotZ) ? device.rotZ : 0);
-  root.scale.set(device.scale?.x || 1, device.scale?.y || 1, device.scale?.z || 1);
+  // Strips keep a fixed cross-section: scale.y never stretches their thickness.
+  const fixedY = !!deviceModel(device.modelId)?.span?.fixedY;
+  root.scale.set(device.scale?.x || 1, fixedY ? 1 : device.scale?.y || 1, device.scale?.z || 1);
   root.userData.loopRounding = device.type === 'light' && device.light ? {
     radius: Number.isFinite(device.light.radius) ? device.light.radius : 0,
     open: device.light.openSide ?? 'none',

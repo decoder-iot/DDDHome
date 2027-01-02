@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { localModelBounds, applyAnchoredScale } from './anchored-transform.js';
-import { deviceScaleYLimit } from '../../domain/devices/device-presentation.js';
-import { updateLoopStrip } from '../../devices/lighting/models.js';
+import { deviceModel, deviceScaleYLimit } from '../../domain/devices/device-presentation.js';
 import { WALL_H } from '../../core/constants.js';
 import { snapWallLength } from '../../domain/layout/draw-geom.js';
 import { furnitureMount, limitMountedScale } from '../../domain/furniture/furniture-mount.js';
+import { updateLoopStrip } from '../../devices/lighting/models.js';
 
 export function selectionBounds(object) {
   const u = object.userData;
@@ -69,9 +69,13 @@ export function applySelectionResize(start, { axis, sign = 1, distance = 0, fact
   const { object, kind } = start;
   const u = object.userData;
   if (kind === 'device') {
+    // Strip models keep a fixed cross-section: neither a side handle nor a
+    // corner drag may stretch their thickness (scale.y).
+    const fixedY = !!deviceModel(u.modelId)?.span?.fixedY;
     object.position.copy(start.position);
     object.scale.copy(start.scale);
     if (axis) {
+      if (fixedY && axis === 'y') return true;
       const size = Math.max(.001, start.bounds.max[axis] - start.bounds.min[axis]);
       object.scale[axis] = Math.max(.1, snapped(start.scale[axis] + sign * distance / size, .05, snap));
     } else {
@@ -79,6 +83,7 @@ export function applySelectionResize(start, { axis, sign = 1, distance = 0, fact
       const minimum = Math.min(1, .1 / Math.min(start.scale.x, start.scale.y, start.scale.z));
       factor = Math.max(minimum, snapped(factor, .05, snap));
       object.scale.multiplyScalar(factor);
+      if (fixedY) object.scale.y = start.scale.y;
     }
     const maxY = Math.max(.001, deviceScaleYLimit(u.modelId, start.position.y, start.wallHeight));
     if (!axis && object.scale.y > maxY) object.scale.multiplyScalar(maxY / object.scale.y);
