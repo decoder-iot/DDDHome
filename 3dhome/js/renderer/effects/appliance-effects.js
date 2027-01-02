@@ -7,7 +7,9 @@ import { kitchenPowerId } from '../../domain/bindings/kitchen-bindings.js';
 import { furnitureActivity } from '../../furniture/furniture-controls.js';
 import { getDeviceModel } from '../../devices/device-models.js';
 import { deviceModel } from '../../domain/devices/device-presentation.js';
+import { metricBindingsOf } from '../../domain/devices/metric-device.js';
 import { fanRunningFromHa, fanSpeedRatioFromHa } from '../../domain/devices/home-logic.js';
+import { createHaloRing, paintHaloRing } from './speaker-halo.js';
 import { createFloorHeating } from './floor-heating.js';
 import { createAirflow, createVerticalAirflow } from './airflow.js';
 import { createPowerIndicator, hasPower } from './power-feedback.js';
@@ -27,16 +29,22 @@ function attach(obj, base, mode) {
   group.matrixAutoUpdate = false;
   group.userData.applianceId = obj.userData.id;
   const power = mode === 'power';
-  let paint;
-  if (power) paint = createPowerIndicator(group, base);
-  else if (obj.userData.kind === 'device') {
+  const effect = { group, paint: null, power, progress: 0, phase: 0 };
+  if (power) effect.paint = createPowerIndicator(group, base);
+  else if (mode === 'halo') {
+    const mesh = createHaloRing();
+    group.add(mesh);
+    effect.paint = (dt, strength, still) => {
+      if (!still) effect.phase += dt * (.25 + .75 * (effect.speed ?? 1));
+      paintHaloRing(mesh, effect.phase, strength);
+    };
+  } else if (obj.userData.kind === 'device') {
     const exhaust = base === 'exhaust-fan';
     const room = exhaust ? obj.position.y : (state.floorHeight ?? WALL_H) - obj.position.y;
-    paint = createVerticalAirflow(group, exhaust, room / obj.scale.y);
-  } else paint = createAirflow(group, base === 'fan');
+    effect.paint = createVerticalAirflow(group, exhaust, room / obj.scale.y);
+  } else effect.paint = createAirflow(group, base === 'fan');
   for (const mesh of group.children) mesh.raycast = () => {};
   root.add(group);
-  const effect = { group, paint, power, progress: 0 };
   active.set(obj, effect);
   return effect;
 }
@@ -104,11 +112,26 @@ export function tickApplianceEffects(dt, ha, ready) {
     if (mode) activate(obj, base, mode, data.fanSpeed ?? 1);
   }
   for (const device of state.devices) {
-    if (device.type !== 'fan' || !device.modelId || device.modelHidden) continue;
+    if (!device.modelId || device.modelHidden) continue;
     const obj = getDeviceModel(device.id);
     if (!obj?.visible || obj.userData.modelHidden || obj.parent !== furnitureGroup) continue;
     const base = deviceModel(obj.userData.modelId)?.groupId;
-    if (base !== 'air-purifier' && base !== 'exhaust-fan') continue;
+    if (base === 'smart-speaker') {
+      // A bound light-effect switch drives the halo directly; without one it
+      // mirrors the speaker's media playback state. Pure read-only: no service
+      // calls are issued from the effects layer.
+      const effectId = metricBindingsOf(device).lightEffect;
+      let lit;
+      if (effectId?.startsWith('switch.') && ha.ready && ha.status === 'connected') {
+        lit = ha.getState(effectId)?.state === 'on';
+      } else if (device.type === 'media_player' && !device.haUnavailable && !!device.entityId) {
+        lit = ha.ready && ha.status === 'connected'
+          && ['on', 'playing', 'paused'].includes(ha.getState(device.entityId)?.state);
+      } else lit = !device.entityId && device.on;
+      if (lit) activate(obj, base, 'halo', 1);
+      continue;
+    }
+    if (device.type !== 'fan' || (base !== 'air-purifier' && base !== 'exhaust-fan')) continue;
     const speed = deviceFanSpeed(device, ha);
     if (speed > 0) activate(obj, base, base, speed);
   }
@@ -126,6 +149,7 @@ export function tickApplianceEffects(dt, ha, ready) {
     group.matrixWorldNeedsUpdate = true;
     const strength = THREE.MathUtils.smoothstep(effect.progress, 0, 1);
     if (power) effect.paint(strength);
+    else if (group.userData.mode === 'halo') effect.paint(dt, strength, still);
     else effect.paint(dt, group.userData.mode, effect.speed, strength, still);
     if (progress !== effect.progress || (!power && !still)) changed = true;
   }

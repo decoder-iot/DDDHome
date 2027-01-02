@@ -176,6 +176,26 @@ function build(ctx) {
       row.append(button);
     }
   }
+  if (caps.mute) {
+    const row = field(main, '静音');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.dataset.cardField = 'mute';
+    input.setAttribute('aria-label', '静音');
+    row.append(input);
+  }
+  if (caps.vacuumActions?.returnHome || caps.vacuumActions?.locate) {
+    const row = field(main, '扫地机', 'div');
+    for (const [key, label] of [['returnHome', '回充'], ['locate', '定位']]) {
+      if (!caps.vacuumActions[key]) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.vacuum = key;
+      button.textContent = label;
+      button.addEventListener('click', () => commit(ctx, key, true));
+      row.append(button);
+    }
+  }
   if (caps.coverSpeeds?.length && (caps.open || caps.close || caps.position)) {
     select(extras, 'coverSpeed', '开合速度', caps.coverSpeeds, '设备默认');
   }
@@ -256,7 +276,7 @@ function syncFields(ctx) {
   power.textContent = dev.on ? '关闭' : '开启';
   power.disabled = !enabled || !(dev.on ? caps.turnOff : caps.turnOn);
   power.hidden = ctx.hidePower || !(dev.on ? caps.turnOff : caps.turnOn);
-  for (const button of ctx.panel.querySelectorAll('[data-tilt],[data-hvac-mode]')) {
+  for (const button of ctx.panel.querySelectorAll('[data-tilt],[data-hvac-mode],[data-vacuum]')) {
     button.disabled = !enabled;
     if (button.dataset.hvacMode) button.setAttribute('aria-pressed', String(button.dataset.hvacMode === dev.hvacMode));
   }
@@ -311,6 +331,7 @@ export function renderCardFields(panel, dev, caps, attrs, enabled, submit) {
   Object.assign(ctx, { enabled, attrs, dev, submit });
   if (!enabled) ctx.dragging = null;
   ctx.values.temperature = dev.temperature;
+  ctx.values.mute = dev.muted;
   if (dev.type === 'climate') ambient(ctx, attrs);
   else ctx.readouts.replaceChildren();
   syncFields(ctx);
