@@ -34,7 +34,7 @@ export function initDeviceInspector(advanced, onModelChange) {
       <div class="field device-beam-sweep-field" id="device-beam-sweep-field" hidden>
         <label for="device-beam-sweep">光束收放（°）</label>
         <input id="device-beam-sweep" type="number" min="-85" max="85" step="1" placeholder="0">
-        <p class="field-hint">正值内收：各点光束向灯带轴线聚拢（重点照明）；负值外放：沿轴线方向散开；0 沿发光面法线</p>
+        <p class="field-hint">正值内收：各点光束向轴线聚拢（重点照明）；负值外放：沿轴线方向散开；0 沿发光面法线</p>
       </div>
       <p class="field-hint" id="device-beam-hint"></p>
       <div class="device-beam-actions">
@@ -267,10 +267,10 @@ function resetBeam() {
   if (!enabled() || device?.type !== 'light' || !device.light || !('beam' in device.light)) return;
   setBeamOverride(undefined);
 }
-// Strips are the first models allowed to take a full 3D pose (stand on a wall,
-// tilt against it). Pose fields hold radians like rotY; the panel shows degrees.
+// Strips and down/spot lights take a full 3D pose (stand on a wall, aim at a
+// target). Pose fields hold radians like rotY; the panel shows degrees.
 function isPose3dModel(model) {
-  return model?.light?.form === 'strip';
+  return model?.light?.form === 'strip' || model?.light?.form === 'downlight';
 }
 function commitPose(key, input, title) {
   const device = current();
@@ -290,7 +290,7 @@ function commitPose(key, input, title) {
 function applyPosePreset(kind) {
   const device = current();
   if (!enabled() || device?.type !== 'light' || !isPose3dModel(deviceModel(device.modelId))) return;
-  transactDeviceOrganization('调整灯带姿态', () => {
+  transactDeviceOrganization('调整灯具姿态', () => {
     if (kind === 'level') { delete device.rotX; delete device.rotZ; }
     else if (kind === 'vertical') { delete device.rotX; device.rotZ = Math.PI / 2; }
     else if (kind === 'face') { delete device.rotZ; device.rotX = Math.PI / 2; }
@@ -354,8 +354,9 @@ export function syncDeviceInspector(reset = false) {
   }
   const presetModel = deviceModel(device.modelId);
   const sourceShape = presetModel?.lightShape ?? (device.type === 'light' ? 'point' : null);
-  const sourceNote = device.type !== 'light' ? ''
-    : `光源形态：${SHAPE_NAMES[sourceShape] || '点光源'}`;
+  const shapeName = sourceShape === 'ring' && presetModel?.light?.form === 'downlight'
+    ? '圆盘光' : (SHAPE_NAMES[sourceShape] || '点光源');
+  const sourceNote = device.type !== 'light' ? '' : `光源形态：${shapeName}`;
   $('device-model-source').textContent = sourceNote;
   $('device-model-source').hidden = !sourceNote;
   syncEditorField(model, presetModel?.id || '', owner, reset);
@@ -407,7 +408,7 @@ export function syncDeviceInspector(reset = false) {
   poseField.hidden = !pose3d;
   if (pose3d) {
     syncPoseFields(device, reset);
-    poseHint.textContent = `当前：${poseStateLabel(device)} · 出光方向沿发光面法线（默认向下）；「竖贴墙」把灯带竖起，「面贴墙」把环面朝向前方（-Z），再用朝向对准墙面`;
+    poseHint.textContent = `当前：${poseStateLabel(device)} · 出光方向沿发光面法线（默认向下）；「竖贴墙」把灯体竖起，「面贴墙」把发光面朝向前方（-Z），再用朝向对准目标`;
   }
   // Strips use the unified pose block above; other devices keep the simple yaw field.
   rotationField.hidden = !device.modelId || pose3d;

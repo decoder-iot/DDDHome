@@ -8,8 +8,10 @@ export const lights = [
   { id: 'ceiling-light', name: '吸顶灯', category: 'lighting', type: 'light', mount: 'ceiling', icon: '◉',
     light: { form: 'ceiling', shape: 'point', origin: { drop: .115 }, face: [0, -1, 0], power: 1, beam: null },
     card: 'ceiling', bounds: [-.09, 0], detail: '边长 56 cm' },
-  { id: 'downlight', name: '筒灯', category: 'lighting', type: 'light', mount: 'ceiling', icon: '◎',
-    light: { form: 'downlight', shape: 'point', origin: { drop: .08 }, face: [0, -1, 0], power: 1, beam: { angle: 60 } },
+  // Round 9 cm emitting disc sampled by the same 48-point fragment integrator
+  // as the strips: colour, 3-D pose, cone angle and beam sweep share one path.
+  { id: 'downlight', name: '筒/射灯', category: 'lighting', type: 'light', mount: 'ceiling', icon: '◎',
+    light: { form: 'downlight', shape: 'ring', size: { r: .045 }, origin: { drop: .08 }, face: [0, -1, 0], power: 1, beam: { angle: 60 } },
     card: 'spot', bounds: [-.055, 0], detail: '直径 16 cm' },
   { id: 'pendant-light', name: '吊灯', category: 'lighting', type: 'light', mount: 'ceiling', icon: '♧',
     aliases: ['pendant-light-oak'],
