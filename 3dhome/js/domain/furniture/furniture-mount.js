@@ -7,6 +7,8 @@ const mounts = new Map([
   ['wallCabinet', { bottom: 1.5, height: .72 }],
   ['steamOven', { bottom: .9, height: .45 }],
   ['dishwasher', { bottom: 0, height: .82 }],
+  // Tapestry hangs flat on a wall: bottom at 1 m, 1.3 m tall, 2.3 cm off the wall.
+  ['tapestry', { bottom: 1, height: 1.3 }],
 ]);
 
 export function furnitureMount(type, floorHeight = WALL_H, scaleY = 1, y) {

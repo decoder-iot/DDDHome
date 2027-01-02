@@ -24,6 +24,7 @@ export const FURNITURE_CATALOG = [
   { type: "curtain", name: "窗帘" },
   { type: "rollerBlind", name: "卷帘" },
   { type: "rug", name: "地毯" },
+  { type: "tapestry", name: "挂毯" },
   { type: "box", name: "方块" },
 ];
 
@@ -82,6 +83,7 @@ export const FURNITURE_GROUPS = [
   collection('treadmill'),
   collection('curtain', '窗帘', [['curtain'], ['rollerBlind']]),
   collection('rug'),
+  collection('wallDecor', '墙面装饰', [['tapestry', '挂毯']]),
   collection('box'),
 ];
 export const WHITE_FURNITURE = FURNITURE_GROUPS.flatMap(entry => entry.models);
